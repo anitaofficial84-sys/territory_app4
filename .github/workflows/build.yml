@@ -1,24 +1,31 @@
 name: Build APK
+
 on: workflow_dispatch
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Unzip project
         run: |
           unzip -q "$(ls *.zip | head -1)" -d unz
           P=$(dirname "$(find unz -name pubspec.yaml | head -1)")
           mkdir app
           cp -r "$P"/. app/
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+
       - name: Prepare Android project
         working-directory: app
         run: |
@@ -27,13 +34,23 @@ jobs:
           cp /tmp/m.xml android/app/src/main/AndroidManifest.xml
           rm -f test/widget_test.dart
           flutter pub get
+
       - name: Build APK
         working-directory: app
-        run: flutter build apk --release 2>&1 | tee build.log
+        run: |
+          flutter build apk --release 2>&1 | tee build.log
+
+      - name: Find APK
+        run: |
+          echo "APK files found:"
+          find app -type f -name "*.apk" -print
+
       - uses: actions/upload-artifact@v4
         with:
           name: territory-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: app/**/*.apk
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
