@@ -1,5 +1,10 @@
 name: Build APK
-on: workflow_dispatch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,13 +17,14 @@ jobs:
 
       - name: Unzip project
         run: |
-          set -eo pipefail
+          set -euo pipefail
           Z="$(ls *.zip | sort -V | tail -1)"
           echo "Using $Z"
           unzip -q "$Z" -d unz
-          P=$(dirname "$(find unz -name pubspec.yaml | head -1)")
+          P="$(dirname "$(find unz -name pubspec.yaml | head -1)")"
           mkdir app
           cp -r "$P"/. app/
+          python3 patches/apply_gps_fix.py app/lib/main.dart app/pubspec.yaml
 
       - uses: actions/setup-java@v4
         with:
@@ -28,21 +34,21 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Prepare Android project
         working-directory: app
         run: |
-          set -eo pipefail
-          cp android/app/src/main/AndroidManifest.xml /tmp/m.xml
+          set -euo pipefail
+          cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
           flutter create . --platforms=android --project-name territory_app --org com.territory
-          cp /tmp/m.xml android/app/src/main/AndroidManifest.xml
+          cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           rm -f test/widget_test.dart
           flutter pub get
 
       - name: Test
         working-directory: app
-        continue-on-error: true
-        run: flutter test test/hex_grid_test.dart
+        run: flutter test
 
       - name: Build APK
         working-directory: app
@@ -52,11 +58,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: territory-apk
+          name: territory-apk-v0.4.1
           path: app/build/app/outputs/flutter-apk/app-release.apk
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: build-log
           path: app/build.log
