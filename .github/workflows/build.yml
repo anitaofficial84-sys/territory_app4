@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   build:
@@ -15,17 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip project
-        run: |
-          set -euo pipefail
-          Z="$(ls *.zip | sort -V | tail -1)"
-          echo "Using $Z"
-          unzip -q "$Z" -d unz
-          P="$(dirname "$(find unz -name pubspec.yaml | head -1)")"
-          mkdir app
-          cp -r "$P"/. app/
-          python3 patches/apply_gps_fix.py app/lib/main.dart app/pubspec.yaml
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,8 +27,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Prepare Android project
-        working-directory: app
+      - name: Prepare Android project (keeps our manifest)
         run: |
           set -euo pipefail
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
@@ -46,24 +36,26 @@ jobs:
           rm -f test/widget_test.dart
           flutter pub get
 
+      - name: Analyze (informational)
+        continue-on-error: true
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
       - name: Test
-        working-directory: app
         run: flutter test
 
       - name: Build APK
-        working-directory: app
         run: |
           set -o pipefail
           flutter build apk --release 2>&1 | tee build.log
 
       - uses: actions/upload-artifact@v4
         with:
-          name: territory-apk-v0.4.1
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          name: territory-apk-${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-release.apk
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: build-log
-          path: app/build.log
+          path: build.log
           if-no-files-found: ignore
