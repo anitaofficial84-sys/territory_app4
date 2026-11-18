@@ -14,6 +14,7 @@ jobs:
     defaults:
       run:
         shell: bash
+
     steps:
       - uses: actions/checkout@v4
 
@@ -36,8 +37,7 @@ jobs:
           rm -f test/widget_test.dart
           flutter pub get
 
-      - name: Analyze (informational)
-        continue-on-error: true
+      - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Test
@@ -46,16 +46,21 @@ jobs:
       - name: Build APK
         run: |
           set -o pipefail
-          flutter build apk --release 2>&1 | tee build.log
+          flutter clean
+          flutter pub get
+          flutter build apk --release --no-shrink --no-tree-shake-icons 2>&1 | tee build.log
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
           name: territory-apk-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload build log
         if: failure()
+        uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log-${{ github.run_number }}
           path: build.log
           if-no-files-found: ignore
