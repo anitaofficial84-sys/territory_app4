@@ -23,6 +23,7 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
  void _record(){setState(()=>_tab=1);WidgetsBinding.instance.addPostFrameCallback((_)=>_tracker.currentState?.startRecording());}
  void _select(int i){if(i==2){_record();return;}setState((){_tab=i;if(i==0)_homeVersion++;});}
  void _openActivity(Activity a)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityDetailScreen(activity:a)));
+ void _openActivityHistory(List<Activity> activities)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityHistoryScreen(activities:activities,onOpen:_openActivity)));
  @override Widget build(BuildContext c)=>Scaffold(body:IndexedStack(index:_tab,children:[HomeScreen(key:ValueKey(_homeVersion),onRecord:_record,onOpenMap:()=>setState(()=>_tab=1),onOpenActivity:_openActivity,onOpenHistory:_openActivityHistory,Theme(data:_dark(),child:TrackerScreen(key:_tracker)),const SizedBox.shrink(),const _Soon('Groups',Icons.groups),ProfileScreen()]),bottomNavigationBar:NavigationBar(selectedIndex:_tab,onDestinationSelected:_select,destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),NavigationDestination(icon:Icon(Icons.map_outlined),selectedIcon:Icon(Icons.map),label:'Maps'),NavigationDestination(icon:Icon(Icons.radio_button_checked),label:'Record'),NavigationDestination(icon:Icon(Icons.groups_outlined),selectedIcon:Icon(Icons.groups),label:'Groups'),NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'You')]));}
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
@@ -46,7 +47,31 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
  List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();
  @override void dispose(){_gps?.cancel();super.dispose();}
- @override Widget build(BuildContext c){return Scaffold(body:SafeArea(child:Stack(children:[FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:()=>_mapReady=true),children:[TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),PolygonLayer(polygons:_polys),if(_route.length>1)PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))]),MarkerLayer(markers:[Marker(point:_center,width:20,height:20,child:Container(decoration:BoxDecoration(color:const Color(0xFFB8F36B),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3))))]),RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')])]),Positioned(left:16,right:16,top:14,child:_top()),Positioned(left:16,right:16,bottom:16,child:_bottom()),if(_loading)const Center(child:CircularProgressIndicator())])));}
+ @override Widget build(BuildContext c){
+  return Scaffold(
+    body:SafeArea(
+      child:Stack(
+        children:[
+          FlutterMap(
+            mapController:_map,
+            options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:()=>_mapReady=true),
+            children:[
+              TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),
+              PolygonLayer(polygons:_polys),
+              if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))]),
+              MarkerLayer(markers:[Marker(point:_center,width:20,height:20,child:Container(decoration:BoxDecoration(color:const Color(0xFFB8F36B),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3))))]),
+              RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),
+            ],
+          ),
+          Positioned(left:16,right:16,top:14,child:_top()),
+          Positioned(left:16,right:16,bottom:16,child:_bottom()),
+          if(_loading) const Center(child:CircularProgressIndicator()),
+        ],
+      ),
+    ),
+  );
+}
+
  Widget _top(){final xp=_xp;return Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xEE0B1118),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('TERRITORY',style:TextStyle(letterSpacing:3,fontWeight:FontWeight.w900,color:Color(0xFFB8F36B))),const SizedBox(height:12),Row(children:[_s('TERRITORY','${_claimed.length} cells'),const SizedBox(width:18),_s('DISTANCE','${_distanceKm.toStringAsFixed(2)} km'),const Spacer(),_s('XP','$xp')]),const SizedBox(height:8),LinearProgressIndicator(value:(_distanceKm*10)%1,minHeight:6)]));}
  Widget _s(String a,String b)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:9,color:Colors.white54,letterSpacing:1.1)),const SizedBox(height:3),Text(b,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]);
  String _pace(){if(_distanceKm<=0||_movingSeconds<=0)return '--:--';final m=_movingSeconds/60/_distanceKm;return '${m.floor()}:${((m-m.floor())*60).round().toString().padLeft(2,'0')}';}
