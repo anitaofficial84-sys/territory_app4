@@ -18,7 +18,7 @@ void main() {
     expect(r.decision, GpsSampleDecision.acceptedStationary); expect(e.isAutoPaused, isTrue);
   });
   test('resumes after meaningful movement', () {
-    final e = GpsEngine(); e.process(s(28, 77, 0)); e.process(s(28, 77.00001, 5, speed: .2)); e.process(s(28, 77.00001, 13, speed: .2)); e.process(s(28, 77.0002, 14, speed: 2));
+    final e = GpsEngine(); e.process(s(28, 77, 0)); e.process(s(28, 77.00001, 5, speed: .2)); e.process(s(28, 77.00001, 13, speed: .2)); e.process(s(28, 77.00002, 14, speed: 2));
     expect(e.isAutoPaused, isFalse); expect(e.isMoving, isTrue);
   });
   test('does not bridge signal-loss gap', () {
