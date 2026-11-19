@@ -15,6 +15,19 @@ void main() {
     expect(HexGrid.keyFor(const LatLng(29.14921, 75.72171)), HexGrid.keyFor(p));
   });
 
+
+  test('each valid hex has six unique neighboring cells', () {
+    final key = HexGrid.keyFor(const LatLng(29.1492, 75.7217));
+    final neighbors = HexGrid.neighbors(key);
+    expect(neighbors, hasLength(6));
+    expect(neighbors.toSet(), hasLength(6));
+    expect(neighbors, isNot(contains(key)));
+  });
+
+  test('invalid cell key has no neighbors', () {
+    expect(HexGrid.neighbors('bad'), isEmpty);
+  });
+
   test('invalid key returns null', () {
     expect(HexGrid.boundary('bad'), isNull);
   });

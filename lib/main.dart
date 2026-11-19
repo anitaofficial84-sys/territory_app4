@@ -126,6 +126,18 @@ Future<void> _saveProgress()async{final p=await SharedPreferences.getInstance();
  Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();final list=decodeActivities(p.getString(_activitiesKey));list.add(a);await p.setString(_activitiesKey,encodeActivities(list));final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
  List<Polygon> _buildPolys()=>_territory.claimedCells.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();
+ List<Polygon> _buildNearbyPolys(){
+  final currentKey=HexGrid.keyFor(_center);
+  final keys=<String>{currentKey,...HexGrid.neighbors(currentKey)};
+  return keys.where((key)=>!_territory.claimedCells.contains(key)).map((key){
+   final current=key==currentKey;
+   final points=HexGrid.boundary(key);
+   if(points==null)return null;
+   return Polygon(points:points,color:current?const Color(0x227ED957):Colors.transparent,
+    borderColor:current?const Color(0xFFB8F36B):const Color(0x66FFFFFF),
+    borderStrokeWidth:current?1.8:0.8);
+  }).whereType<Polygon>().toList(growable:false);
+ }
  @override void dispose(){_gps?.cancel();super.dispose();}
  @override Widget build(BuildContext c){
   return Scaffold(
@@ -137,7 +149,7 @@ Future<void> _saveProgress()async{final p=await SharedPreferences.getInstance();
             options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:()=>_mapReady=true),
             children:[
               TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),
-              PolygonLayer(polygons:_polys),
+              PolygonLayer(polygons:[..._polys,..._buildNearbyPolys()]),
               if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))]),
               MarkerLayer(markers:[Marker(point:_center,width:20,height:20,child:Container(decoration:BoxDecoration(color:const Color(0xFFB8F36B),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3))))]),
               RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),

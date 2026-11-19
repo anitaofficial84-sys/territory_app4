@@ -60,6 +60,19 @@ class HexGrid {
     return LatLng(_toLat(y), _toLng(x));
   }
 
+  /// The six immediately adjacent cells around [key].
+  /// Returns an empty list when [key] is invalid.
+  static List<String> neighbors(String key) {
+    final qr = _parse(key);
+    if (qr == null) return const <String>[];
+    const directions = <(int, int)>[
+      (1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1),
+    ];
+    return directions
+        .map((direction) => '${qr.$1 + direction.$1}:${qr.$2 + direction.$2}')
+        .toList(growable: false);
+  }
+
   /// The six corners of a cell, or null if [key] is invalid.
   static List<LatLng>? boundary(String key) {
     final qr = _parse(key);
