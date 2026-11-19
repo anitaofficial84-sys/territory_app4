@@ -21,12 +21,12 @@ class GpsEngineConfig {
   final double minimumMovementM;
   const GpsEngineConfig({
     this.maxSpeedMps = 12.5,
-    this.maxAccuracyM = 35,
+    this.maxAccuracyM = 15,
     this.stationarySpeedMps = 0.8,
     this.stationaryTimeout = const Duration(seconds: 12),
     this.resumeSpeedMps = 1.5,
     this.maxGap = const Duration(seconds: 15),
-    this.minimumMovementM = 2.5,
+    this.minimumMovementM = 1.5,
   });
 }
 
