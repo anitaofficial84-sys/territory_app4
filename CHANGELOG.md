@@ -1,7 +1,13 @@
-# Territory changelog
+# Changelog
 
-## 0.4.1+10
-- GPS outlier checks now compare consecutive raw GPS fixes before smoothing.
-- Rejects non-monotonic GPS timestamps.
-- Prevents a rejected smoothed segment from leaving the smoother in a changed state.
-- Keeps the existing Territory interface and gameplay concept unchanged.
+## 0.4.4+13
+- Show persisted Territory XP on the tracking screen.
+- Reduce GPS altitude noise counted as elevation gain.
+- Auto-pause now resumes automatically when movement is detected.
+- Manual pause/resume behavior remains unchanged.
+
+## 0.4.3+12
+- Fixed build-breaking Dart syntax errors.
+- Fixed resume-after-pause distance and max-speed contamination.
+- Improved location status updates.
+- Moved Flutter source to repository root layout and cleaned obsolete zip/patch files.

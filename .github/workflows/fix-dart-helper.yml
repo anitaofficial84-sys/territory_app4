@@ -1,0 +1,55 @@
+name: Fix Dart helper scope
+
+on:
+  push:
+    branches:
+      - fix/build-and-source-layout
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: fix/build-and-source-layout
+          fetch-depth: 0
+
+      - name: Patch _s helper scope
+        shell: python
+        run: |
+          from pathlib import Path
+          p = Path("lib/main.dart")
+          s = p.read_text(encoding="utf-8")
+
+          old = "Widget _s(String a,String b)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:9,color:Colors.white54,letterSpacing:1.1)),const SizedBox(height:3),Text(b,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]);"
+          if old not in s:
+              print("_s helper already fixed or not present; no source change needed")
+              raise SystemExit(0)
+
+          s = s.replace(old, "", 1)
+
+          marker = "Widget _top(){final xp=_xp;return Container("
+          if marker not in s:
+              raise SystemExit("_top marker not found; refusing to modify source")
+
+          helper = "Widget _stat(String a,String b)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:9,color:Colors.white54,letterSpacing:1.1)),const SizedBox(height:3),Text(b,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]);"
+          s = s.replace(marker, "Widget _top(){final xp=_xp;" + helper + "return Container(", 1)
+          s = s.replace("_s(", "_stat(")
+          p.write_text(s, encoding="utf-8")
+
+      - name: Commit source fix
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/main.dart
+          git diff --cached --check
+          if git diff --cached --quiet; then
+            echo "No source change needed"
+            exit 0
+          fi
+          git commit -m "fix: scope tracker stat helper"
+          git push origin HEAD:fix/build-and-source-layout
