@@ -36,7 +36,7 @@ void main(){
  });
  test('moving time counts accepted moving intervals',(){
   final e=GpsEngine();e.process(sample(28,77,0));e.process(sample(28,77.00002,5,speed:2));
-  e.process(sample(28,77.00004,10,speed:2));expect(e.movingSeconds,10);
+  e.process(sample(28,77.00004,10,speed:2));expect(e.movingSeconds,5);
  });
  test('manual segment break preserves totals and prevents pause bridging',(){
   final e=GpsEngine();e.process(sample(28,77,0));e.process(sample(28,77.00002,5,speed:2));

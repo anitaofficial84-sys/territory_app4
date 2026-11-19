@@ -43,16 +43,10 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
  Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
   void _onPosition(Position p) {
     if (!mounted || !_recording) return;
-    if (!p.latitude.isFinite || !p.longitude.isFinite ||
-        !p.accuracy.isFinite || p.accuracy <= 0 || p.accuracy > 15) {
-      setState(() => _rejected++);
-      return;
-    }
     final timestamp = p.timestamp ?? DateTime.now();
-    final smoothed = _smoother.update(p.latitude, p.longitude, p.accuracy, timestamp);
-    final point = LatLng(smoothed.$1, smoothed.$2);
+    final rawPoint = LatLng(p.latitude, p.longitude);
     final result = _gpsEngine.process(GpsSample(
-      position: point, timestamp: timestamp, accuracyM: p.accuracy, speedMps: p.speed,
+      position: rawPoint, timestamp: timestamp, accuracyM: p.accuracy, speedMps: p.speed,
     ));
     if (result.decision == GpsSampleDecision.rejectedInvalid ||
         result.decision == GpsSampleDecision.rejectedSpeed) {
@@ -60,13 +54,17 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
       return;
     }
     if (result.decision == GpsSampleDecision.ignoredSignalGap) {
+      _smoother.reset();
       setState(() { _rejected++; _resumeGap = true; });
       return;
     }
     if (result.autoPaused) {
+      _smoother.reset();
       if (!_paused) unawaited(pauseRecording(automatic: true));
       return;
     }
+    final smoothed = _smoother.update(p.latitude, p.longitude, p.accuracy, timestamp);
+    final point = LatLng(smoothed.$1, smoothed.$2);
     if (_paused && _autoPaused) {
       setState(() {
         _paused = false; _autoPaused = false; _resumeGap = true;

@@ -27,7 +27,7 @@ class GpsEngine {
   GpsEngineResult process(GpsSample sample) {
     if(!_valid(sample))return _result(GpsSampleDecision.rejectedInvalid,0,'invalid sample');
     final previous=_lastAccepted;
-    if(previous==null){_lastAccepted=sample;_lastMovingAt=sample.timestamp;return _result(GpsSampleDecision.accepted,0,'first fix');}
+    if(previous==null){_lastAccepted=sample;_lastMovingAt=null;_hasMovement=false;return _result(GpsSampleDecision.accepted,0,'first fix');}
     final elapsed=sample.timestamp.difference(previous.timestamp);
     if(elapsed<=Duration.zero)return _result(GpsSampleDecision.rejectedInvalid,0,'timestamp moved backwards');
     if(elapsed>_config.maxGap){
@@ -42,6 +42,7 @@ class GpsEngine {
     if(derivedSpeed>_config.maxSpeedMps||(hasReported&&reported>_config.maxSpeedMps))
       return _result(GpsSampleDecision.rejectedSpeed,0,'unrealistic speed');
     if(effective<=_config.stationarySpeedMps){
+      _lastMovingAt=null;_hasMovement=false;
       _stationarySince??=previous.timestamp;
       if(sample.timestamp.difference(_stationarySince!)>=_config.stationaryTimeout)_autoPaused=true;
     }else if(_autoPaused&&effective>=_config.resumeSpeedMps){
