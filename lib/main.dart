@@ -39,7 +39,7 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
  void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
  void _set(String s){if(mounted)setState(()=>_status=s);}
  Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
- void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_smoother.reset();_status='Recording activity';});_subscribe();}
+ void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();_territory.resetCandidate();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_smoother.reset();_status='Recording activity';});_subscribe();}
  Future<void> finishRecording()async{if(!_recording)return;await _gps?.cancel();_gps=null;final a=_buildActivity();if(a!=null)await _saveActivity(a);await _saveCells();await _saveProgress();if(mounted){final p=await SharedPreferences.getInstance();setState((){_recording=false;_paused=false;_autoPaused=false;_xp=p.getInt(_xpKey)??_xp;_status='Activity saved';});}if(a!=null&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Activity saved to your phone')));}}
  Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
   void _onPosition(Position p) {
@@ -55,11 +55,13 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
       return;
     }
     if (result.decision == GpsSampleDecision.ignoredSignalGap) {
+      _territory.resetCandidate();
       _smoother.reset();
       setState(() { _rejected++; _resumeGap = true; });
       return;
     }
     if (result.autoPaused) {
+      _territory.resetCandidate();
       _smoother.reset();
       if (!_paused) unawaited(pauseRecording(automatic: true));
       return;

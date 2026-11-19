@@ -84,7 +84,7 @@ class TerritoryEngine {
 
   /// Sum of the approximate ground areas of all currently owned cells.
   double get areaSquareMeters => claimedCells.fold<double>(
-        0,
+        0.0,
         (total, key) => total + cellAreaSquareMeters(key),
       );
 
