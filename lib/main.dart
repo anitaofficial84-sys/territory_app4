@@ -16,7 +16,7 @@ import 'progression.dart';
 import 'activity_history_screen.dart';
 import 'territory_engine.dart';
 
-const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
+const _cellsKey='territory_hex_cells', _captureHistoryKey='territory_capture_history', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const TerritoryApp());}
 class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const RootShell());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
@@ -30,10 +30,10 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
-class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _territory=TerritoryEngine();final _smoother=GpsSmoother(processNoiseMps: 1.8);
+class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _territory=TerritoryEngine();final List<TerritoryCaptureRecord> _captureHistory=<TerritoryCaptureRecord>[];final _smoother=GpsSmoother(processNoiseMps: 1.8);
   final _gpsEngine = GpsEngine(config: const GpsEngineConfig(maxAccuracyM: 15, minimumMovementM: 1.5));List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started;int _movingSeconds=0,_rejected=0,_newCells=0;
  @override void initState(){super.initState();_load();_locate();}
- Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_territory.claimedCells.addAll(p.getStringList(_cellsKey)??[]);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_territory.claimedCells.addAll(p.getStringList(_cellsKey)??[]);final rawHistory=p.getString(_captureHistoryKey);if(rawHistory!=null){try{final decoded=jsonDecode(rawHistory);if(decoded is List){_captureHistory.addAll(decoded.map(TerritoryCaptureRecord.fromJson).whereType<TerritoryCaptureRecord>());}}catch(_){_captureHistory.clear();}}_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});}
  Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_lastAccuracy=p.accuracy;_status='Ready';});_move(_center,16);}catch(_){_set('Could not get GPS fix');}}
  Future<void> startRecording()async{if(!_recording){final q=await Geolocator.checkPermission();if(q!=LocationPermission.always&&q!=LocationPermission.whileInUse){await _locate();return;}setState((){_recording=true;_paused=false;_autoPaused=false;_started=DateTime.now();_route.clear();_distanceKm=0;_movingSeconds=0;_elevationGain=0;_lastAltitude=0;_maxSpeed=0;_newCells=0;_rejected=0;_territory.resetCandidate();_resumeGap=false;_smoother.reset();_gpsEngine.reset();_status='Recording activity';});_subscribe();}}
  void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
@@ -112,8 +112,10 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
     final capture = _territory.capture(point);
     if (capture.newlyClaimed) {
       _newCells++;
+      _captureHistory.add(TerritoryCaptureRecord(cellKey:capture.cellKey,capturedAt:timestamp.toUtc()));
       _polys = _buildPolys();
       unawaited(_saveCells());
+      unawaited(_saveCaptureHistory());
     }
     setState(() {
       _center = point; _lastAccuracy = p.accuracy;
@@ -123,6 +125,7 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
   }
 Future<void> _saveProgress()async{final p=await SharedPreferences.getInstance();await p.setInt(_coinsKey,(p.getInt(_coinsKey)??0)+0);await p.setDouble(_carryKey,_carryM);}
  Future<void> _saveCells()async{final p=await SharedPreferences.getInstance();await p.setStringList(_cellsKey,_territory.claimedCells.toList());}
+ Future<void> _saveCaptureHistory()async{final p=await SharedPreferences.getInstance();await p.setString(_captureHistoryKey,jsonEncode(_captureHistory.map((event)=>event.toJson()).toList()));}
  Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();final list=decodeActivities(p.getString(_activitiesKey));list.add(a);await p.setString(_activitiesKey,encodeActivities(list));final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
  List<Polygon> _buildPolys()=>_territory.claimedCells.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();

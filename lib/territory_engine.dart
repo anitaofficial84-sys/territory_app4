@@ -17,6 +17,30 @@ class TerritoryCaptureResult {
   final int confirmations;
 }
 
+
+/// Immutable local record of a successfully claimed territory cell.
+class TerritoryCaptureRecord {
+  const TerritoryCaptureRecord({required this.cellKey, required this.capturedAt});
+
+  final String cellKey;
+  final DateTime capturedAt;
+
+  Map<String, Object> toJson() => <String, Object>{
+        'cellKey': cellKey,
+        'capturedAt': capturedAt.toUtc().toIso8601String(),
+      };
+
+  static TerritoryCaptureRecord? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final key = value['cellKey'];
+    final time = value['capturedAt'];
+    if (key is! String || key.isEmpty || time is! String) return null;
+    final parsed = DateTime.tryParse(time);
+    if (parsed == null) return null;
+    return TerritoryCaptureRecord(cellKey: key, capturedAt: parsed.toUtc());
+  }
+}
+
 /// Local territory ownership and capture rules.
 ///
 /// A cell is only claimed after two consecutive accepted GPS positions map to

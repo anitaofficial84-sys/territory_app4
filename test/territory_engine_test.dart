@@ -3,6 +3,23 @@ import 'package:latlong2/latlong.dart';
 import 'package:territory_app/territory_engine.dart';
 
 void main() {
+  group('TerritoryCaptureRecord', () {
+    test('round trips a capture timestamp in UTC', () {
+      final record = TerritoryCaptureRecord(
+        cellKey: '12:-4',
+        capturedAt: DateTime.utc(2026, 11, 19, 10, 30),
+      );
+      final restored = TerritoryCaptureRecord.fromJson(record.toJson());
+      expect(restored?.cellKey, '12:-4');
+      expect(restored?.capturedAt, DateTime.utc(2026, 11, 19, 10, 30));
+    });
+
+    test('ignores malformed capture history records', () {
+      expect(TerritoryCaptureRecord.fromJson('bad'), isNull);
+      expect(TerritoryCaptureRecord.fromJson({'cellKey': '', 'capturedAt': 'bad'}), isNull);
+    });
+  });
+
   group('TerritoryEngine capture', () {
     test('requires two accepted positions before claiming a new cell', () {
       final engine = TerritoryEngine();
