@@ -67,6 +67,7 @@ class TrackerScreenState extends State<TrackerScreen> {
   int _movingSeconds = 0;
   int _rejected = 0;
   int _newCells = 0;
+  String? _selectedCellKey;
 
   @override
   void initState() {
@@ -471,6 +472,94 @@ class TrackerScreenState extends State<TrackerScreen> {
     super.dispose();
   }
 
+  Widget _cellDetailsCard(String key) {
+    final center = HexGrid.center(key);
+    final owned = _territory.claimedCells.contains(key);
+    final neighbors = HexGrid.neighbors(key);
+    final ownedNeighbors = neighbors.where(_territory.claimedCells.contains).length;
+    final capture = _captureHistory.where((event) => event.cellKey == key).toList();
+    final lastCaptured = capture.isEmpty ? null : capture.last.capturedAt;
+    final area = owned ? _territory.cellAreaSquareMeters(key) / 10000 : 0.0;
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFF121922),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: owned ? const Color(0x667ED957) : Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.hexagon_outlined, color: Color(0xFFB8F36B), size: 19),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('CELL DETAILS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.1))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: owned ? const Color(0xFF26351F) : const Color(0xFF252B33),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(owned ? 'OWNED' : 'UNCLAIMED', style: TextStyle(color: owned ? const Color(0xFFB8F36B) : Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          SelectableText(key, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: _detailValue('CENTER LAT', center?.latitude.toStringAsFixed(6) ?? 'Unavailable')),
+            Expanded(child: _detailValue('CENTER LNG', center?.longitude.toStringAsFixed(6) ?? 'Unavailable')),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _detailValue('CELL AREA', owned ? '${area.toStringAsFixed(3)} ha' : 'Not owned')),
+            Expanded(child: _detailValue('OWNED NEIGHBOURS', '$ownedNeighbors / 6')),
+          ]),
+          if (lastCaptured != null) ...[
+            const SizedBox(height: 12),
+            _detailValue('CAPTURED', _captureDate(lastCaptured)),
+          ],
+          const SizedBox(height: 13),
+          const Text('NEIGHBOUR CELLS', style: TextStyle(color: Colors.white54, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final neighbour in neighbors)
+                InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => setState(() => _selectedCellKey = neighbour),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: _territory.claimedCells.contains(neighbour) ? const Color(0xFF26351F) : const Color(0xFF202832),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _territory.claimedCells.contains(neighbour) ? const Color(0x667ED957) : Colors.white12),
+                    ),
+                    child: Text(neighbour, style: TextStyle(fontSize: 10, color: _territory.claimedCells.contains(neighbour) ? const Color(0xFFB8F36B) : Colors.white70, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Text('Area is an estimate based on the hex grid and latitude.', style: TextStyle(color: Colors.white38, fontSize: 10)),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailValue(String label, String value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.white38, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+          const SizedBox(height: 4),
+          Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final recentCaptures = _captureHistory.reversed.take(5).toList();
@@ -641,6 +730,8 @@ class TrackerScreenState extends State<TrackerScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            _cellDetailsCard(_selectedCellKey ?? HexGrid.keyFor(_center)),
+            const SizedBox(height: 16),
             if (_recording)
               Row(
                 children: [
@@ -726,6 +817,7 @@ class TrackerScreenState extends State<TrackerScreen> {
                   children: [
                     for (var index = 0; index < recentCaptures.length; index++) ...[
                       ListTile(
+                        onTap: () => setState(() => _selectedCellKey = recentCaptures[index].cellKey),
                         dense: true,
                         leading: const CircleAvatar(
                           radius: 17,
