@@ -422,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _quickActions() {
     final items = <List<dynamic>>[
       [Icons.play_circle_fill_rounded, 'Start', 'Activity', widget.onRecord],
-      [Icons.location_on_rounded, 'Explore', 'Map', widget.onOpenMap],
+      [Icons.hexagon_rounded, 'Territory', 'Cells', widget.onOpenMap],
       [Icons.emoji_events_rounded, 'Challenges', '', () => _soon('Challenges')],
       [Icons.bar_chart_rounded, 'Stats', '', () => widget.onOpenHistory(_activities)],
       [Icons.person_rounded, 'Profile', '', () => _soon('Profile')],
