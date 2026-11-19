@@ -1,0 +1,74 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:territory_app/territory_engine.dart';
+
+void main() {
+  group('TerritoryEngine capture', () {
+    test('requires two accepted positions before claiming a new cell', () {
+      final engine = TerritoryEngine();
+      const point = LatLng(29.1492, 75.7217);
+      final first = engine.capture(point);
+      expect(first.newlyClaimed, isFalse);
+      expect(first.confirmations, 1);
+      expect(engine.claimedCells, isEmpty);
+      final second = engine.capture(point);
+      expect(second.newlyClaimed, isTrue);
+      expect(second.confirmations, 2);
+      expect(engine.claimedCells, contains(first.cellKey));
+    });
+
+    test('revisiting an owned cell does not claim it twice', () {
+      final engine = TerritoryEngine();
+      const point = LatLng(29.1492, 75.7217);
+      engine.capture(point);
+      final captured = engine.capture(point);
+      final revisit = engine.capture(point);
+      expect(captured.newlyClaimed, isTrue);
+      expect(revisit.newlyClaimed, isFalse);
+      expect(engine.claimedCells, hasLength(1));
+    });
+
+    test('changing cells restarts confirmation for the new candidate', () {
+      final engine = TerritoryEngine();
+      const firstPoint = LatLng(29.1492, 75.7217);
+      const otherCellPoint = LatLng(29.1510, 75.7240);
+      final first = engine.capture(firstPoint);
+      final second = engine.capture(otherCellPoint);
+      expect(first.newlyClaimed, isFalse);
+      expect(second.newlyClaimed, isFalse);
+      expect(second.confirmations, 1);
+    });
+
+    test('resetCandidate clears an incomplete capture', () {
+      final engine = TerritoryEngine();
+      const point = LatLng(29.1492, 75.7217);
+      engine.capture(point);
+      engine.resetCandidate();
+      final next = engine.capture(point);
+      expect(next.newlyClaimed, isFalse);
+      expect(next.confirmations, 1);
+    });
+  });
+
+  group('TerritoryEngine area', () {
+    test('owned cell area is positive and invalid keys have zero area', () {
+      final engine = TerritoryEngine();
+      const point = LatLng(29.1492, 75.7217);
+      final key = engine.capture(point).cellKey;
+      expect(engine.cellAreaSquareMeters(key), greaterThan(0));
+      expect(engine.cellAreaSquareMeters('bad'), 0);
+      expect(engine.areaSquareMeters, 0);
+      engine.capture(point);
+      expect(engine.areaSquareMeters, greaterThan(0));
+      expect(engine.areaHectares, greaterThan(0));
+    });
+
+    test('ground cell area decreases at higher latitude', () {
+      final engine = TerritoryEngine();
+      final equatorKey = engine.capture(const LatLng(0, 0)).cellKey;
+      final highLatitudeKey = engine.capture(const LatLng(60, 0)).cellKey;
+      expect(engine.cellAreaSquareMeters(equatorKey),
+          greaterThan(engine.cellAreaSquareMeters(highLatitudeKey)));
+    });
+  });
+}

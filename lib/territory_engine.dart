@@ -1,0 +1,92 @@
+import 'dart:math' as math;
+
+import 'package:latlong2/latlong.dart';
+
+import 'hex_grid.dart';
+
+/// Result of processing one accepted GPS position for territory capture.
+class TerritoryCaptureResult {
+  const TerritoryCaptureResult({
+    required this.cellKey,
+    required this.newlyClaimed,
+    required this.confirmations,
+  });
+
+  final String cellKey;
+  final bool newlyClaimed;
+  final int confirmations;
+}
+
+/// Local territory ownership and capture rules.
+///
+/// A cell is only claimed after two consecutive accepted GPS positions map to
+/// the same unowned cell. Re-visiting an owned cell never awards it again.
+class TerritoryEngine {
+  TerritoryEngine({this.requiredConfirmations = 2})
+      : assert(requiredConfirmations >= 1);
+
+  final int requiredConfirmations;
+  final Set<String> claimedCells = <String>{};
+
+  String? _candidateCell;
+  int _candidateConfirmations = 0;
+
+  void resetCandidate() {
+    _candidateCell = null;
+    _candidateConfirmations = 0;
+  }
+
+  TerritoryCaptureResult capture(LatLng position) {
+    final key = HexGrid.keyFor(position);
+
+    if (claimedCells.contains(key)) {
+      resetCandidate();
+      return TerritoryCaptureResult(
+        cellKey: key,
+        newlyClaimed: false,
+        confirmations: 0,
+      );
+    }
+
+    if (_candidateCell == key) {
+      _candidateConfirmations++;
+    } else {
+      _candidateCell = key;
+      _candidateConfirmations = 1;
+    }
+
+    if (_candidateConfirmations < requiredConfirmations) {
+      return TerritoryCaptureResult(
+        cellKey: key,
+        newlyClaimed: false,
+        confirmations: _candidateConfirmations,
+      );
+    }
+
+    claimedCells.add(key);
+    final confirmations = _candidateConfirmations;
+    resetCandidate();
+    return TerritoryCaptureResult(
+      cellKey: key,
+      newlyClaimed: true,
+      confirmations: confirmations,
+    );
+  }
+
+  /// Approximate ground area of one hex, accounting for Mercator scale.
+  double cellAreaSquareMeters(String key) {
+    final center = HexGrid.center(key);
+    if (center == null) return 0;
+    final scale = math.cos(center.latitude * math.pi / 180);
+    final groundEdge = HexGrid.edge * scale;
+    return (3 * math.sqrt(3) / 2) * groundEdge * groundEdge;
+  }
+
+  /// Sum of the approximate ground areas of all currently owned cells.
+  double get areaSquareMeters => claimedCells.fold<double>(
+        0,
+        (total, key) => total + cellAreaSquareMeters(key),
+      );
+
+  double get areaHectares => areaSquareMeters / 10000;
+}
