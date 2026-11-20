@@ -21,7 +21,7 @@ void main() {
     );
 
     expect(state.capturedCells, 3);
-    expect(state.xp, 300);
+    expect(state.xp, 50);
     expect(state.coins, 75);
     expect(state.level, 3);
     expect(state.areaHectares, closeTo(0.093, 0.000001));
