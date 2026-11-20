@@ -36,7 +36,6 @@ class _RootShellState extends State<RootShell>{
   void _select(int i){
     if(i==1||i==2){
       setState((){_trackerView=i==2?TrackerView.record:TrackerView.territory;_tab=1;});
-      if(i==2) WidgetsBinding.instance.addPostFrameCallback((_)=>_tracker.currentState?.startRecording());
       return;
     }
     setState((){_tab=i;if(i==0)_homeVersion++;});
@@ -661,6 +660,21 @@ class TrackerScreenState extends State<TrackerScreen> {
         ],
       );
 
+  String _formatMovingTime(int seconds) {
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final remainder = seconds % 60;
+    return hours > 0
+        ? '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}'
+        : '${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
+  }
+
+  String _currentPace() {
+    if (_distanceKm <= 0 || _movingSeconds <= 0) return '--:--';
+    final totalSeconds = (_movingSeconds / _distanceKm).round();
+    return '${(totalSeconds ~/ 60).toString()}:${(totalSeconds % 60).toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final recentCaptures = _captureHistory.reversed.take(5).toList();
@@ -676,9 +690,9 @@ class TrackerScreenState extends State<TrackerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'TERRITORY',
-                        style: TextStyle(
+                      Text(
+                        isRecord ? 'RECORD' : 'TERRITORY',
+                        style: const TextStyle(
                           color: Color(0xFFB8F36B),
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
@@ -715,6 +729,21 @@ class TrackerScreenState extends State<TrackerScreen> {
               ],
             ),
             const SizedBox(height: 18),
+            if (isRecord)
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 1.75,
+                children: [
+                  _metricCard(Icons.route, 'DISTANCE', '${_distanceKm.toStringAsFixed(2)} km', 'Current activity'),
+                  _metricCard(Icons.timer_outlined, 'MOVING TIME', _formatMovingTime(_movingSeconds), _paused ? 'Paused' : (_recording ? 'Recording' : 'Ready to record')),
+                  _metricCard(Icons.speed, 'AVG PACE', _currentPace(), 'Per kilometre'),
+                  _metricCard(Icons.terrain, 'ELEVATION', '${_elevationGain.round()} m', 'Elevation gained'),
+                ],
+              ),
             if (!isRecord)
               GridView.count(
               crossAxisCount: 2,
@@ -730,12 +759,14 @@ class TrackerScreenState extends State<TrackerScreen> {
                 _metricCard(Icons.bolt, 'EXPERIENCE', '$_xp XP', 'Territory progress'),
               ],
             ),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: _metricCard(Icons.monetization_on_outlined, 'COINS', '$_coins', 'Kingdom treasury')),
-            ]),
-            const SizedBox(height: 10),
-            _buildKingdomProgress(),
+            if (!isRecord) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: _metricCard(Icons.monetization_on_outlined, 'COINS', '$_coins', 'Kingdom treasury')),
+              ]),
+              const SizedBox(height: 10),
+              _buildKingdomProgress(),
+            ],
             const SizedBox(height: 22),
             _sectionTitle(isRecord ? 'LIVE ROUTE' : 'LIVE TERRITORY MAP', isRecord ? 'GPS route in progress' : 'Real map + nearby hexagons'),
             const SizedBox(height: 10),
@@ -760,8 +791,8 @@ class TrackerScreenState extends State<TrackerScreen> {
                           urlTemplate: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
                           userAgentPackageName: 'com.territory.app',
                         ),
-                        PolygonLayer(polygons: [..._polys, ..._buildNearbyPolys()]),
-                        if (_route.length > 1)
+                        if (!isRecord) PolygonLayer(polygons: [..._polys, ..._buildNearbyPolys()]),
+                        if (isRecord && _route.length > 1)
                           PolylineLayer(
                             polylines: [
                               Polyline(
@@ -792,7 +823,7 @@ class TrackerScreenState extends State<TrackerScreen> {
                         ),
                       ],
                     ),
-                    Positioned(
+                    if (!isRecord) Positioned(
                       left: 12,
                       top: 12,
                       child: Container(
@@ -825,7 +856,7 @@ class TrackerScreenState extends State<TrackerScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            Row(
+            if (!isRecord) Row(
               children: [
                 Icon(Icons.circle, size: 9, color: const Color(0xFFB8F36B)),
                 const SizedBox(width: 5),
