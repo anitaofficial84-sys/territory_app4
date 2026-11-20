@@ -767,8 +767,9 @@ class TrackerScreenState extends State<TrackerScreen> {
               const SizedBox(height: 10),
               _buildKingdomProgress(),
             ],
+            if (!isRecord) ...[
             const SizedBox(height: 22),
-            _sectionTitle(isRecord ? 'LIVE ROUTE' : 'LIVE TERRITORY MAP', isRecord ? 'GPS route in progress' : 'Real map + nearby hexagons'),
+            _sectionTitle('LIVE TERRITORY MAP', 'Real map + nearby hexagons'),
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(22),
@@ -856,6 +857,7 @@ class TrackerScreenState extends State<TrackerScreen> {
               ),
             ),
             const SizedBox(height: 10),
+            ],
             if (!isRecord) Row(
               children: [
                 Icon(Icons.circle, size: 9, color: const Color(0xFFB8F36B)),
