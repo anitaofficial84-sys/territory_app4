@@ -87,5 +87,19 @@ void main() {
       expect(engine.cellAreaSquareMeters(equatorKey),
           greaterThan(engine.cellAreaSquareMeters(highLatitudeKey)));
     });
+
+
+    test('stale confirmation expires after five seconds', () {
+      final engine = TerritoryEngine();
+      const point = LatLng(29.1492, 75.7217);
+      final t0 = DateTime(2026, 11, 20, 10, 0, 0);
+      final first = engine.captureAt(point, t0);
+      final stale = engine.captureAt(point, t0.add(const Duration(seconds: 6)));
+      expect(first.confirmations, 1);
+      expect(first.remainingConfirmations, 1);
+      expect(stale.newlyClaimed, isFalse);
+      expect(stale.confirmations, 1);
+      expect(stale.remainingConfirmations, 1);
+    });
   });
 }

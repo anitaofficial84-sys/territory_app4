@@ -10,11 +10,13 @@ class TerritoryCaptureResult {
     required this.cellKey,
     required this.newlyClaimed,
     required this.confirmations,
+    required this.remainingConfirmations,
   });
 
   final String cellKey;
   final bool newlyClaimed;
   final int confirmations;
+  final int remainingConfirmations;
 }
 
 
@@ -54,13 +56,19 @@ class TerritoryEngine {
 
   String? _candidateCell;
   int _candidateConfirmations = 0;
+  DateTime? _candidateAt;
+
+  static const Duration confirmationWindow = Duration(seconds: 5);
 
   void resetCandidate() {
     _candidateCell = null;
     _candidateConfirmations = 0;
+    _candidateAt = null;
   }
 
-  TerritoryCaptureResult capture(LatLng position) {
+  TerritoryCaptureResult capture(LatLng position) => captureAt(position, DateTime.now());
+
+  TerritoryCaptureResult captureAt(LatLng position, DateTime timestamp) {
     final key = HexGrid.keyFor(position);
 
     if (claimedCells.contains(key)) {
@@ -69,21 +77,26 @@ class TerritoryEngine {
         cellKey: key,
         newlyClaimed: false,
         confirmations: 0,
+        remainingConfirmations: requiredConfirmations,
       );
     }
 
-    if (_candidateCell == key) {
+    if (_candidateCell == key &&
+        _candidateAt != null &&
+        timestamp.difference(_candidateAt!).abs() <= confirmationWindow) {
       _candidateConfirmations++;
     } else {
       _candidateCell = key;
       _candidateConfirmations = 1;
     }
+    _candidateAt = timestamp;
 
     if (_candidateConfirmations < requiredConfirmations) {
       return TerritoryCaptureResult(
         cellKey: key,
         newlyClaimed: false,
         confirmations: _candidateConfirmations,
+        remainingConfirmations: requiredConfirmations - _candidateConfirmations,
       );
     }
 
@@ -94,6 +107,7 @@ class TerritoryEngine {
       cellKey: key,
       newlyClaimed: true,
       confirmations: confirmations,
+      remainingConfirmations: 0,
     );
   }
 

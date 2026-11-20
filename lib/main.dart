@@ -398,7 +398,7 @@ class TrackerScreenState extends State<TrackerScreen> {
       accuracy: position.accuracy,
       altitude: position.altitude,
     ));
-    final capture = _territory.capture(point);
+    final capture = _territory.captureAt(point, timestamp);
     if (capture.newlyClaimed) {
       _newCells++;
       _captureHistory.add(TerritoryCaptureRecord(
