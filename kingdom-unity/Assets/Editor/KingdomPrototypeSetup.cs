@@ -14,6 +14,7 @@ public static class KingdomPrototypeSetup
         if (!Directory.Exists("Assets/Scenes"))
         {
             Directory.CreateDirectory("Assets/Scenes");
+            AssetDatabase.Refresh();
         }
 
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

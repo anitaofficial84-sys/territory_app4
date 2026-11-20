@@ -183,7 +183,36 @@ public sealed class KingdomPrototypeController : MonoBehaviour
 
     private void HandleCameraInput()
     {
-        if (groundView) return;
+        if (groundView)
+        {
+            Quaternion heading = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 forward = heading * Vector3.forward;
+            Vector3 right = heading * Vector3.right;
+            float horizontal = Input.GetAxisRaw("Horizontal");
+            float vertical = Input.GetAxisRaw("Vertical");
+            cameraTarget.position += (right * horizontal + forward * vertical) * (8f * Time.deltaTime);
+
+            if (Input.GetMouseButton(0))
+            {
+                yaw += Input.GetAxis("Mouse X") * 3f;
+            }
+
+            if (Input.touchCount == 1)
+            {
+                Touch groundTouch = Input.GetTouch(0);
+                if (groundTouch.phase == TouchPhase.Moved && groundTouch.position.y < Screen.height - 240f)
+                {
+                    Vector3 swipeMove = (right * -groundTouch.deltaPosition.x + forward * -groundTouch.deltaPosition.y) * 0.035f;
+                    cameraTarget.position += swipeMove;
+                }
+            }
+
+            cameraTarget.position = new Vector3(
+                Mathf.Clamp(cameraTarget.position.x, -14f, 14f),
+                0f,
+                Mathf.Clamp(cameraTarget.position.z, -14f, 14f));
+            return;
+        }
 
         if (Input.GetMouseButton(0))
         {
@@ -220,10 +249,12 @@ public sealed class KingdomPrototypeController : MonoBehaviour
 
     private void HandlePlacementInput()
     {
+        if (groundView) return;
+
         if (Input.GetMouseButtonDown(0))
         {
             Vector3 pointer = Input.mousePosition;
-            if (pointer.x > 300f || pointer.y < Screen.height - 170f)
+            if (pointer.x > 300f || pointer.y < Screen.height - 240f)
             {
                 TryPlaceAt(pointer);
             }
@@ -232,7 +263,7 @@ public sealed class KingdomPrototypeController : MonoBehaviour
         if (Input.touchCount == 1)
         {
             Touch touch = Input.GetTouch(0);
-            if (touch.phase == TouchPhase.Ended && touch.position.y < Screen.height - 170f)
+            if (touch.phase == TouchPhase.Ended && touch.position.y < Screen.height - 240f)
             {
                 TryPlaceAt(touch.position);
             }
@@ -288,8 +319,10 @@ public sealed class KingdomPrototypeController : MonoBehaviour
 
         if (groundView)
         {
-            kingdomCamera.transform.position = cameraTarget.position + new Vector3(0f, 2.8f, -10f);
-            kingdomCamera.transform.LookAt(new Vector3(0f, 2f, 0f));
+            Quaternion groundRotation = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 groundOffset = groundRotation * new Vector3(0f, 2.8f, -9f);
+            kingdomCamera.transform.position = cameraTarget.position + groundOffset;
+            kingdomCamera.transform.LookAt(cameraTarget.position + Vector3.up * 1.6f);
             return;
         }
 
