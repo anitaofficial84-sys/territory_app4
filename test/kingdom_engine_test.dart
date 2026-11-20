@@ -23,7 +23,7 @@ void main() {
     expect(state.capturedCells, 3);
     expect(state.xp, 300);
     expect(state.coins, 75);
-    expect(state.level, 2);
+    expect(state.level, 3);
     expect(state.areaHectares, closeTo(0.093, 0.000001));
     expect(state.buildings.map((b) => b.id), contains('resource_hut'));
   });
