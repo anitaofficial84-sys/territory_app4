@@ -19,7 +19,7 @@ import 'territory_engine.dart';
 
 const _cellsKey='territory_hex_cells', _captureHistoryKey='territory_capture_history', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m', _milestonesKey='territory_milestones_claimed';
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const TerritoryApp());}
-class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:isRecord ? 'RECORD' : 'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const RootShell());}
+class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const RootShell());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 class RootShell extends StatefulWidget{const RootShell({super.key});@override State<RootShell> createState()=>_RootShellState();}
 class _RootShellState extends State<RootShell>{
@@ -686,7 +686,7 @@ class TrackerScreenState extends State<TrackerScreen> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
+                      Text(
                         isRecord ? 'Track your activity.' : 'Your ground. Your progress.',
                         style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
                       ),
