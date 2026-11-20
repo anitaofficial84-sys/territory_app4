@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:territory_app/territory_engine.dart';
+import 'package:territory_app/progression_rewards.dart';
 
 void main() {
   group('TerritoryCaptureRecord', () {
@@ -17,6 +18,32 @@ void main() {
     test('ignores malformed capture history records', () {
       expect(TerritoryCaptureRecord.fromJson('bad'), isNull);
       expect(TerritoryCaptureRecord.fromJson({'cellKey': '', 'capturedAt': 'bad'}), isNull);
+    });
+  });
+
+  group('Progression rewards', () {
+    test('awards coins only when a new kingdom level is crossed', () {
+      expect(ProgressionRewards.levelUpReward(0, 99), isNull);
+      final reward = ProgressionRewards.levelUpReward(99, 100);
+      expect(reward?.newLevel, 2);
+      expect(reward?.coins, 100);
+      final multi = ProgressionRewards.levelUpReward(0, 300);
+      expect(multi?.newLevel, 3);
+      expect(multi?.coins, 200);
+    });
+
+    test('awards each territory milestone only once', () {
+      final first = ProgressionRewards.newlyReachedMilestones(10, <int>{});
+      expect(first.map((reward) => reward.threshold), containsAll(<int>[5, 10]));
+      expect(first.fold<int>(0, (sum, reward) => sum + reward.coins), 350);
+
+      final later = ProgressionRewards.newlyReachedMilestones(
+        25,
+        <int>{5, 10},
+      );
+      expect(later.map((reward) => reward.threshold), contains(25));
+      expect(later.map((reward) => reward.threshold), isNot(contains(5)));
+      expect(later.fold<int>(0, (sum, reward) => sum + reward.coins), 750);
     });
   });
 

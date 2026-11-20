@@ -13,10 +13,11 @@ import 'gps_engine.dart';
 import 'hex_grid.dart';
 import 'home_screen.dart';
 import 'progression.dart';
+import 'progression_rewards.dart';
 import 'activity_history_screen.dart';
 import 'territory_engine.dart';
 
-const _cellsKey='territory_hex_cells', _captureHistoryKey='territory_capture_history', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
+const _cellsKey='territory_hex_cells', _captureHistoryKey='territory_capture_history', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m', _milestonesKey='territory_milestones_claimed';
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const TerritoryApp());}
 class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:isRecord ? 'RECORD' : 'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const RootShell());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
@@ -104,6 +105,7 @@ class TrackerScreenState extends State<TrackerScreen> {
   double _maxSpeed = 0;
   int _xp = 0;
   int _coins = 0;
+  final Set<int> _awardedMilestones = <int>{};
   DateTime? _started;
   int _movingSeconds = 0;
   int _rejected = 0;
@@ -138,6 +140,11 @@ class TrackerScreenState extends State<TrackerScreen> {
       _carryM = prefs.getDouble(_carryKey) ?? 0;
       _xp = prefs.getInt(_xpKey) ?? 0;
       _coins = prefs.getInt(_coinsKey) ?? 0;
+      _awardedMilestones
+        ..clear()
+        ..addAll((prefs.getStringList(_milestonesKey) ?? const <String>[])
+            .map(int.tryParse)
+            .whereType<int>());
       _polys = _buildPolys();
       _loading = false;
     });
@@ -422,12 +429,61 @@ class TrackerScreenState extends State<TrackerScreen> {
 
   Future<void> _saveProgress({int coinsDelta = 0, int xpDelta = 0}) async {
     final prefs = await SharedPreferences.getInstance();
-    final newCoins = (prefs.getInt(_coinsKey) ?? _coins) + coinsDelta;
-    final newXp = (prefs.getInt(_xpKey) ?? _xp) + xpDelta;
+    final oldXp = prefs.getInt(_xpKey) ?? _xp;
+    final newXp = oldXp + xpDelta;
+    final levelReward = ProgressionRewards.levelUpReward(oldXp, newXp);
+    final milestoneRewards = ProgressionRewards.newlyReachedMilestones(
+      _territory.claimedCells.length,
+      _awardedMilestones,
+    );
+    final milestoneCoins = milestoneRewards.fold<int>(
+      0,
+      (total, reward) => total + reward.coins,
+    );
+    _awardedMilestones.addAll(
+      milestoneRewards.map((reward) => reward.threshold),
+    );
+    final totalCoinsDelta =
+        coinsDelta + (levelReward?.coins ?? 0) + milestoneCoins;
+    final newCoins = (prefs.getInt(_coinsKey) ?? _coins) + totalCoinsDelta;
+
     await prefs.setInt(_coinsKey, newCoins);
     await prefs.setInt(_xpKey, newXp);
+    await prefs.setStringList(
+      _milestonesKey,
+      _awardedMilestones.map((value) => value.toString()).toList(),
+    );
     await prefs.setDouble(_carryKey, _carryM);
-    if (mounted) setState(() { _coins = newCoins; _xp = newXp; });
+
+    if (mounted) {
+      setState(() {
+        _coins = newCoins;
+        _xp = newXp;
+      });
+      final messages = <String>[];
+      if (levelReward != null) {
+        messages.add(
+          'KINGDOM LEVEL ' +
+              levelReward.newLevel.toString() +
+              '! +' +
+              levelReward.coins.toString() +
+              ' coins',
+        );
+      }
+      for (final reward in milestoneRewards) {
+        messages.add(
+          reward.threshold.toString() +
+              ' CELLS MILESTONE! +' +
+              reward.coins.toString() +
+              ' coins',
+        );
+      }
+      if (messages.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(messages.join(' • '))),
+        );
+      }
+    }
   }
 
   Future<void> _saveCells() async {
@@ -448,13 +504,11 @@ class TrackerScreenState extends State<TrackerScreen> {
     final activities = decodeActivities(prefs.getString(_activitiesKey));
     activities.add(activity);
     await prefs.setString(_activitiesKey, encodeActivities(activities));
-    final oldCoins = prefs.getInt(_coinsKey) ?? 0;
     final earned = (activity.distanceKm * 100).floor();
-    await prefs.setInt(_coinsKey, oldCoins + earned);
-    final newXp = (prefs.getInt(_xpKey) ?? 0) +
-        earned + activity.movingSeconds ~/ 60;
-    await prefs.setInt(_xpKey, newXp);
-    if (mounted) setState(() => _xp = newXp);
+    await _saveProgress(
+      coinsDelta: earned,
+      xpDelta: earned + activity.movingSeconds ~/ 60,
+    );
   }
 
   void _move(LatLng point, double? zoom) {
