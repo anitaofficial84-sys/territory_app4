@@ -18,19 +18,59 @@ import 'territory_engine.dart';
 
 const _cellsKey='territory_hex_cells', _captureHistoryKey='territory_capture_history', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const TerritoryApp());}
-class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const RootShell());}
+class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:isRecord ? 'RECORD' : 'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const RootShell());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 class RootShell extends StatefulWidget{const RootShell({super.key});@override State<RootShell> createState()=>_RootShellState();}
-class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalKey<TrackerScreenState>();int _homeVersion=0;
- void _record(){setState(()=>_tab=1);WidgetsBinding.instance.addPostFrameCallback((_)=>_tracker.currentState?.startRecording());}
- void _select(int i){if(i==2){_record();return;}setState((){_tab=i;if(i==0)_homeVersion++;});}
- void _openActivity(Activity a)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityDetailScreen(activity:a)));
- void _openActivityHistory(List<Activity> activities)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityHistoryScreen(activities:activities,onOpen:_openActivity)));
- @override Widget build(BuildContext c)=>Scaffold(body:IndexedStack(index:_tab,children:[HomeScreen(key:ValueKey(_homeVersion),onRecord:_record,onOpenMap:()=>setState(()=>_tab=1),onOpenActivity:_openActivity,onOpenHistory:_openActivityHistory),Theme(data:_dark(),child:TrackerScreen(key:_tracker)),const SizedBox.shrink(),const _Soon('Groups',Icons.groups),ProfileScreen()]),bottomNavigationBar:NavigationBar(selectedIndex:_tab,onDestinationSelected:_select,destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),NavigationDestination(icon:Icon(Icons.hexagon_outlined),selectedIcon:Icon(Icons.hexagon),label:'Territory'),NavigationDestination(icon:Icon(Icons.radio_button_checked),label:'Record'),NavigationDestination(icon:Icon(Icons.groups_outlined),selectedIcon:Icon(Icons.groups),label:'Groups'),NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'You')]));}
+class _RootShellState extends State<RootShell>{
+  int _tab=0;
+  final _tracker=GlobalKey<TrackerScreenState>();
+  int _homeVersion=0;
+  TrackerView _trackerView=TrackerView.territory;
+
+  void _record(){
+    setState((){_trackerView=TrackerView.record;_tab=1;});
+    WidgetsBinding.instance.addPostFrameCallback((_)=>_tracker.currentState?.startRecording());
+  }
+
+  void _select(int i){
+    if(i==1||i==2){
+      setState((){_trackerView=i==2?TrackerView.record:TrackerView.territory;_tab=1;});
+      if(i==2) WidgetsBinding.instance.addPostFrameCallback((_)=>_tracker.currentState?.startRecording());
+      return;
+    }
+    setState((){_tab=i;if(i==0)_homeVersion++;});
+  }
+
+  void _openActivity(Activity a)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityDetailScreen(activity:a)));
+  void _openActivityHistory(List<Activity> activities)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityHistoryScreen(activities:activities,onOpen:_openActivity)));
+
+  @override Widget build(BuildContext c){
+    final selectedNav=_tab==1?(_trackerView==TrackerView.record?2:1):_tab;
+    return Scaffold(
+      body:IndexedStack(index:_tab,children:[
+        HomeScreen(key:ValueKey(_homeVersion),onRecord:_record,onOpenMap:()=>setState((){_trackerView=TrackerView.territory;_tab=1;}),onOpenActivity:_openActivity,onOpenHistory:_openActivityHistory),
+        Theme(data:_dark(),child:TrackerScreen(key:_tracker,view:_trackerView)),
+        const SizedBox.shrink(),const _Soon('Groups',Icons.groups),ProfileScreen()
+      ]),
+      bottomNavigationBar:NavigationBar(selectedIndex:selectedNav,onDestinationSelected:_select,destinations:const[
+        NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),
+        NavigationDestination(icon:Icon(Icons.hexagon_outlined),selectedIcon:Icon(Icons.hexagon),label:'Territory'),
+        NavigationDestination(icon:Icon(Icons.radio_button_checked),label:'Record'),
+        NavigationDestination(icon:Icon(Icons.groups_outlined),selectedIcon:Icon(Icons.groups),label:'Groups'),
+        NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'You')
+      ])
+    );
+  }
+}
+
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
+enum TrackerView { territory, record }
+
 class TrackerScreen extends StatefulWidget {
-  const TrackerScreen({super.key});
+  const TrackerScreen({super.key, required this.view});
+
+  final TrackerView view;
 
   @override
   State<TrackerScreen> createState() => TrackerScreenState();
@@ -563,6 +603,7 @@ class TrackerScreenState extends State<TrackerScreen> {
   @override
   Widget build(BuildContext context) {
     final recentCaptures = _captureHistory.reversed.take(5).toList();
+    final isRecord = widget.view == TrackerView.record;
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -585,7 +626,7 @@ class TrackerScreenState extends State<TrackerScreen> {
                       ),
                       const SizedBox(height: 5),
                       const Text(
-                        'Your ground. Your progress.',
+                        isRecord ? 'Track your activity.' : 'Your ground. Your progress.',
                         style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
                       ),
                     ],
@@ -613,7 +654,8 @@ class TrackerScreenState extends State<TrackerScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            GridView.count(
+            if (!isRecord)
+              GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -628,12 +670,12 @@ class TrackerScreenState extends State<TrackerScreen> {
               ],
             ),
             const SizedBox(height: 22),
-            _sectionTitle('LIVE TERRITORY MAP', 'Current cell and nearby hexagons'),
+            _sectionTitle(isRecord ? 'LIVE ROUTE' : 'LIVE TERRITORY MAP', isRecord ? 'GPS route in progress' : 'Real map + nearby hexagons'),
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(22),
               child: SizedBox(
-                height: 330,
+                height: isRecord ? 360 : 330,
                 child: Stack(
                   children: [
                     FlutterMap(
@@ -648,7 +690,7 @@ class TrackerScreenState extends State<TrackerScreen> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          urlTemplate: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
                           userAgentPackageName: 'com.territory.app',
                         ),
                         PolygonLayer(polygons: [..._polys, ..._buildNearbyPolys()]),
@@ -679,7 +721,7 @@ class TrackerScreenState extends State<TrackerScreen> {
                           ],
                         ),
                         RichAttributionWidget(
-                          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+                          attributions: [TextSourceAttribution('Sources: Esri, DeLorme, HERE, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), MapmyIndia, TomTom')],
                         ),
                       ],
                     ),
@@ -730,7 +772,7 @@ class TrackerScreenState extends State<TrackerScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            _cellDetailsCard(_selectedCellKey ?? HexGrid.keyFor(_center)),
+            if (!isRecord) _cellDetailsCard(_selectedCellKey ?? HexGrid.keyFor(_center)),
             const SizedBox(height: 16),
             if (_recording)
               Row(
@@ -762,7 +804,7 @@ class TrackerScreenState extends State<TrackerScreen> {
                   ),
                 ],
               )
-            else
+            else if (isRecord)
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -776,12 +818,34 @@ class TrackerScreenState extends State<TrackerScreen> {
                   ),
                 ),
               ),
+            if (!isRecord)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF121922),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white10),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.radio_button_checked, color: Color(0xFFB8F36B), size: 19),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Recording is kept on the Record tab. Territory stays focused on your map and kingdom progress.',
+                        style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 8),
             Text(
               _status,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: Colors.white54),
             ),
+            if (!isRecord) ...[
             const SizedBox(height: 24),
             _sectionTitle('CAPTURE HISTORY', '${_captureHistory.length} total captures'),
             const SizedBox(height: 10),
@@ -846,6 +910,7 @@ class TrackerScreenState extends State<TrackerScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white38, fontSize: 10),
             ),
+            ],
           ],
         ),
       ),
