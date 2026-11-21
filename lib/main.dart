@@ -48,35 +48,50 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
  List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();
  @override void dispose(){_gps?.cancel();super.dispose();}
  @override Widget build(BuildContext c){
-  return Scaffold(
-    body:SafeArea(
-      child:Stack(
-        children:[
-          FlutterMap(
-            mapController:_map,
-            options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:()=>_mapReady=true),
-            children:[
-              TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),
-              PolygonLayer(polygons:_polys),
-              if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))]),
-              MarkerLayer(markers:[Marker(point:_center,width:20,height:20,child:Container(decoration:BoxDecoration(color:const Color(0xFFB8F36B),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3))))]),
-              RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),
-            ],
-          ),
-          Positioned(left:16,right:16,top:14,child:_top()),
-          Positioned(left:16,right:16,bottom:16,child:_bottom()),
-          if(_loading) const Center(child:CircularProgressIndicator()),
-        ],
-      ),
-    ),
-  );
+ return Scaffold(backgroundColor:const Color(0xFF0B1118),body:SafeArea(child:Stack(children:[
+  ColorFiltered(colorFilter:const ColorFilter.matrix(<double>[.48,0,0,0,0,0,.52,0,0,0,0,0,.58,0,0,0,0,0,1,0]),child:FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:()=>_mapReady=true),children:[
+   TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),
+   PolygonLayer(polygons:_polys),
+   if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFF22D3EE))]),
+   MarkerLayer(markers:[Marker(point:_center,width:54,height:54,child:_locationMarker())]),
+   RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),
+  ])),
+  Positioned(left:12,right:12,top:10,child:_mapTop()),
+  Positioned(right:12,top:112,child:_mapFab()),
+  Positioned(right:12,bottom:_recording?260:170,child:Column(children:[_roundButton(Icons.my_location,()=>_move(_center,null)),const SizedBox(height:9),_roundButton(Icons.explore,()=>_set('Heading ready'))])),
+  Positioned(left:12,right:12,bottom:12,child:_recording?_recordingSheet():_suggestedSheet()),
+  if(_loading)const Center(child:CircularProgressIndicator()),
+ ])));
 }
 
- Widget _top(){final xp=_xp;return Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xEE0B1118),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('TERRITORY',style:TextStyle(letterSpacing:3,fontWeight:FontWeight.w900,color:Color(0xFFB8F36B))),const SizedBox(height:12),Row(children:[_s('TERRITORY','${_claimed.length} cells'),const SizedBox(width:18),_s('DISTANCE','${_distanceKm.toStringAsFixed(2)} km'),const Spacer(),_s('XP','$xp')]),const SizedBox(height:8),LinearProgressIndicator(value:(_distanceKm*10)%1,minHeight:6)]));}
- Widget _s(String a,String b)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:9,color:Colors.white54,letterSpacing:1.1)),const SizedBox(height:3),Text(b,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]);
- String _pace(){if(_distanceKm<=0||_movingSeconds<=0)return '--:--';final m=_movingSeconds/60/_distanceKm;return '${m.floor()}:${((m-m.floor())*60).round().toString().padLeft(2,'0')}';}
- Widget _bottom()=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xF20B1118),borderRadius:BorderRadius.circular(22)),child:Column(children:[Row(children:[Icon(_recording?Icons.radio_button_checked:Icons.gps_fixed,color:_recording?Colors.redAccent:const Color(0xFFB8F36B)),const SizedBox(width:8),Expanded(child:Text(_status,overflow:TextOverflow.ellipsis)),Text('${_lastAccuracy.toStringAsFixed(0)}m',style:const TextStyle(color:Colors.white54))]),const SizedBox(height:10),if(_recording)Row(children:[Expanded(child:FilledButton.icon(onPressed:_paused?resumeRecording:pauseRecording,icon:Icon(_paused?Icons.play_arrow:Icons.pause),label:Text(_paused?'RESUME':'PAUSE'),style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFF8A00),foregroundColor:Colors.white))),const SizedBox(width:8),Expanded(child:FilledButton.icon(onPressed:finishRecording,icon:const Icon(Icons.stop),label:const Text('FINISH'),style:FilledButton.styleFrom(backgroundColor:const Color(0xFFB84242),foregroundColor:Colors.white)))] ) else FilledButton.icon(onPressed:startRecording,icon:const Icon(Icons.play_arrow),label:const Text('START RUN'),style:FilledButton.styleFrom(backgroundColor:const Color(0xFFB8F36B),foregroundColor:const Color(0xFF10160C))),const SizedBox(height:5),Text('GPS ≤30m • route saved locally • ${_route.length} points',style:const TextStyle(color:Colors.white38,fontSize:10))]));
+Widget _locationMarker()=>Stack(alignment:Alignment.center,children:[Container(width:48,height:48,decoration:BoxDecoration(color:const Color(0x3322D3EE),shape:BoxShape.circle)),CustomPaint(size:const Size(34,40),painter:_ConePainter()),Container(width:17,height:17,decoration:BoxDecoration(color:const Color(0xFF3B82F6),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3)))]);
+
+Widget _mapTop()=>Column(children:[Container(height:48,padding:const EdgeInsets.symmetric(horizontal:14),decoration:BoxDecoration(color:const Color(0xEE0E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(14)),child:Row(children:[const Icon(Icons.search,color:Color(0xFF8696A8),size:20),const SizedBox(width:8),const Expanded(child:Text('Zone ya jagah khojo',style:TextStyle(color:Color(0xFF8696A8),fontSize:14))),const Text('Targets ★',style:TextStyle(color:Color(0xFF22D3EE),fontWeight:FontWeight.w700,fontSize:13))])),const SizedBox(height:8),SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:['Mine','Rival','Neutral','Contested','Size','Decaying soon'].map((x)=>Padding(padding:const EdgeInsets.only(right:7),child:_chip(x,x=='Rival'))).toList()))]);
+
+Widget _chip(String x,bool on)=>Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:const Color(0xEE0E151E),border:Border.all(color:on?const Color(0xFF22D3EE):const Color(0xFF223142)),borderRadius:BorderRadius.circular(99)),child:Text(x,style:TextStyle(color:on?const Color(0xFF22D3EE):Colors.white,fontSize:12,fontWeight:FontWeight.w600)));
+
+Widget _mapFab()=>Column(children:[_roundButton(Icons.layers,_showLayers),const SizedBox(height:9),_roundButton(Icons.view_in_ar,()=>_set('3D view ready')),const SizedBox(height:9),_roundButton(Icons.grid_view,()=>_set('${_claimed.length} zones')),const SizedBox(height:9),_roundButton(Icons.lock_outline,_showPrivacy)]);
+
+Widget _roundButton(IconData icon,VoidCallback onTap)=>Material(color:const Color(0xEE0E151E),shape:const CircleBorder(side:BorderSide(color:Color(0xFF223142))),child:InkWell(customBorder:const CircleBorder(),onTap:onTap,child:SizedBox(width:46,height:46,child:Icon(icon,color:Colors.white70,size:20))));
+
+Widget _suggestedSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14),decoration:BoxDecoration(color:const Color(0xF20E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(20)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFF223142),borderRadius:BorderRadius.circular(9))),const SizedBox(height:10),Row(children:[const Expanded(child:Text('Suggested captures',style:TextStyle(fontWeight:FontWeight.w800,fontSize:15))),Text('${_claimed.length} cells',style:const TextStyle(color:Colors.white54,fontSize:11))]),const SizedBox(height:8),_captureRow('0.8 km loop · 3 hex','Rival zone, kamzor 🔥'),_captureRow('1.9 km loop · 8 hex','Neutral + Rival, park ke aas-paas'),_captureRow('Defend run · 1.1 km','Tumhari zone protect karo')]));
+
+Widget _captureRow(String title,String sub)=>Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(10),decoration:BoxDecoration(border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(12)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700)),const SizedBox(height:2),Text(sub,style:const TextStyle(fontSize:11,color:Colors.white54))])),FilledButton(onPressed:startRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C),padding:const EdgeInsets.symmetric(horizontal:14,vertical:9)),child:const Text('Start'))]));
+
+Widget _recordingSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14),decoration:BoxDecoration(color:const Color(0xF20E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(20)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFF223142),borderRadius:BorderRadius.circular(9))),const SizedBox(height:8),LinearProgressIndicator(value:(_distanceKm/1.9).clamp(0,1),minHeight:6,backgroundColor:const Color(0xFF0F1822),color:const Color(0xFF22D3EE)),const SizedBox(height:10),Row(children:[_metric(_durShort(),'Time'),_metric(_pace(),'Pace /km'),_metric(_distanceKm.toStringAsFixed(2),'km')]),const SizedBox(height:8),Row(children:[_metric(_newCells.toString(),'Hex in progress'),_metric('${(_distanceKm*0.5).toStringAsFixed(2)}','km² capture'),_metric('${(_distanceKm/1.9*100).clamp(0,100).round()}%','Loop band')]),const SizedBox(height:9),Row(children:[Expanded(child:FilledButton(onPressed:_paused?resumeRecording:pauseRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C)),child:Text(_paused?'Resume':'Pause'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:finishRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFF4D5E),foregroundColor:Colors.white),child:const Text('Finish')))])));
+
+Widget _metric(String v,String l)=>Expanded(child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(vertical:9,horizontal:5),decoration:BoxDecoration(color:const Color(0xFF0F1822),borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(v,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:2),Text(l,style:const TextStyle(fontSize:10,color:Colors.white54))])));
+
+String _durShort(){final s=_started==null?0:DateTime.now().difference(_started!).inSeconds;return '${(s~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';}
+
+void _showLayers(){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF0E151E),shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(_)=>Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Map style',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),const SizedBox(height:10),Wrap(spacing:8,children:['Standard','Heat','Winter','3D'].map((x)=>_option(x)).toList()),const SizedBox(height:14),const Text('Territory skin',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),const SizedBox(height:10),Wrap(spacing:8,children:['Neon','Lava','Ice','Camo'].map((x)=>_option(x)).toList())])));}
+
+Widget _option(String x)=>OutlinedButton(onPressed:()=>Navigator.pop(context),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF22D3EE),side:const BorderSide(color:Color(0xFF223142)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),child:Text(x));
+
+void _showPrivacy(){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF0E151E),shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(_)=>Column(mainAxisSize:MainAxisSize.min,children:[const Padding(padding:EdgeInsets.only(top:18),child:Text('Territory privacy',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800))),SwitchListTile(title:const Text('Fuzzy edges'),value:false,onChanged:(_){ }),SwitchListTile(title:const Text('Home zone mask (200 m)'),value:true,onChanged:(_){ }),SwitchListTile(title:const Text('Start/End hide'),value:true,onChanged:(_){ }),const SizedBox(height:12)]));}
 }
+
+class _ConePainter extends CustomPainter{ @override void paint(Canvas c,Size s){final p=Paint()..color=const Color(0x553B82F6);final q=Path()..moveTo(s.width/2,0)..lineTo(s.width*.05,s.height*.9)..quadraticBezierTo(s.width/2,s.height*.55,s.width*.95,s.height*.9)..close();c.drawPath(q,p);} @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false; }
 
 class ActivityDetailScreen extends StatelessWidget{const ActivityDetailScreen({super.key,required this.activity});final Activity activity;String _dur(int s)=>'${(s~/3600).toString().padLeft(2,'0')}:${((s%3600)~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';String _pace(){final m=activity.avgPaceMinPerKm;if(m<=0)return'--:--';return'${m.floor()}:${((m-m.floor())*60).round().toString().padLeft(2,'0')}';}
  @override Widget build(BuildContext c)=>Theme(data:_dark(),child:Scaffold(appBar:AppBar(title:Text('${activity.sport} • ${activity.distanceKm.toStringAsFixed(2)} km')),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:260,decoration:BoxDecoration(color:const Color(0xFF121922),borderRadius:BorderRadius.circular(20)),child:activity.points.length<2?const Center(child:Text('No route')):FlutterMap(options:MapOptions(initialCenter:activity.points[activity.points.length~/2].latLng,initialZoom:15,interactionOptions:const InteractionOptions(flags:InteractiveFlag.all)),children:[TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),PolylineLayer(polylines:[Polyline(points:activity.points.map((p)=>p.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))])])),const SizedBox(height:12),_grid([_m('Distance','${activity.distanceKm.toStringAsFixed(2)} km'),_m('Pace','${_pace()}/km'),_m('Moving time',_dur(activity.movingSeconds)),_m('Elapsed',_dur(activity.elapsedSeconds)),_m('Avg speed','${activity.avgSpeedKmh.toStringAsFixed(1)} km/h'),_m('Max speed','${activity.maxSpeedKmh.toStringAsFixed(1)} km/h'),_m('Elevation','${activity.elevationGainM.round()} m'),_m('Territory','+${activity.newCells} cells')]),const SizedBox(height:12),Card(child:ListTile(title:const Text('Route points'),trailing:Text('${activity.points.length}')))])));
