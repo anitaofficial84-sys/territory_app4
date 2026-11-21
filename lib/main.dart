@@ -99,8 +99,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Password recovery baad me connect hoga')),
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
                           );
                         },
                         child: const Text('Forgot password?'),
@@ -170,8 +170,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           const Text('New to Territory? ', style: TextStyle(color: Colors.white54)),
                           TextButton(
                             onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Sign up screen next phase me connect hoga')),
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => const SignUpScreen()),
                               );
                             },
                             child: const Text('Create account'),
@@ -247,6 +247,308 @@ class _LoginScreenState extends State<LoginScreen> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+        ),
+      ),
+    );
+  }
+}
+
+
+class SignUpScreen extends StatefulWidget {
+  const SignUpScreen({super.key});
+
+  @override
+  State<SignUpScreen> createState() => _SignUpScreenState();
+}
+
+class _SignUpScreenState extends State<SignUpScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
+  bool _hidePassword = true;
+  bool _hideConfirmPassword = true;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirmPassword.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Form valid hai. Account service abhi connect nahi hai.'),
+      ),
+    );
+  }
+
+  InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: const Color(0xFF121922),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF263445)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090D12),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF090D12),
+          foregroundColor: Colors.white,
+          title: const Text('Create account'),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(Icons.person_add_alt_1_rounded,
+                          color: Color(0xFFB8F36B), size: 48),
+                      const SizedBox(height: 18),
+                      const Text('Join Territory',
+                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 6),
+                      const Text('Apna account banane ke liye details bharo.',
+                          style: TextStyle(color: Colors.white54)),
+                      const SizedBox(height: 26),
+                      TextFormField(
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration('Full name', Icons.person_outline),
+                        validator: (value) => (value == null || value.trim().isEmpty)
+                            ? 'Name enter karo'
+                            : null,
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration('Email', Icons.mail_outline),
+                        validator: (value) {
+                          final email = value?.trim() ?? '';
+                          return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
+                              ? null
+                              : 'Valid email enter karo';
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _hidePassword,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration(
+                          'Password',
+                          Icons.lock_outline,
+                          suffix: IconButton(
+                            onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                            icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                        ),
+                        validator: (value) => (value ?? '').length >= 8
+                            ? null
+                            : 'Password kam se kam 8 characters ka ho',
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _confirmPassword,
+                        obscureText: _hideConfirmPassword,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: _decoration(
+                          'Confirm password',
+                          Icons.lock_reset_outlined,
+                          suffix: IconButton(
+                            onPressed: () => setState(() => _hideConfirmPassword = !_hideConfirmPassword),
+                            icon: Icon(_hideConfirmPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                        ),
+                        validator: (value) => value == _password.text
+                            ? null
+                            : 'Passwords match nahi karte',
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: _submit,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFB8F36B),
+                            foregroundColor: const Color(0xFF09110A),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Text('Create account',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Already have an account? Login'),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Account creation will work after authentication is connected.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white38, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ForgotPasswordScreen extends StatefulWidget {
+  const ForgotPasswordScreen({super.key});
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Email valid hai. Password reset service abhi connect nahi hai.'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090D12),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF090D12),
+          foregroundColor: Colors.white,
+          title: const Text('Reset password'),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(Icons.mark_email_read_outlined,
+                          color: Color(0xFFB8F36B), size: 52),
+                      const SizedBox(height: 20),
+                      const Text('Forgot password?',
+                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Apne account ka email enter karo. Reset link bhejne ki service authentication setup ke baad chalegi.',
+                        style: TextStyle(color: Colors.white54, height: 1.5),
+                      ),
+                      const SizedBox(height: 26),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: const Icon(Icons.mail_outline),
+                          filled: true,
+                          fillColor: const Color(0xFF121922),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: Color(0xFF263445)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+                          ),
+                        ),
+                        validator: (value) {
+                          final email = value?.trim() ?? '';
+                          return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
+                              ? null
+                              : 'Valid email enter karo';
+                        },
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: _submit,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFB8F36B),
+                            foregroundColor: const Color(0xFF09110A),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Text('Continue',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Back to login'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
