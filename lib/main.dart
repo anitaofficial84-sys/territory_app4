@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -12,7 +11,6 @@ import 'activity_model.dart';
 import 'gps_smoother.dart';
 import 'hex_grid.dart';
 import 'home_screen.dart';
-import 'progression.dart';
 import 'activity_history_screen.dart';
 
 const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
@@ -21,24 +19,238 @@ class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@over
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 
 class LoginScreen extends StatefulWidget{const LoginScreen({super.key});@override State<LoginScreen> createState()=>_LoginScreenState();}
-class _LoginScreenState extends State<LoginScreen>{bool _obscure=true;bool _busy=false;final _email=TextEditingController();final _password=TextEditingController();
- @override void dispose(){_email.dispose();_password.dispose();super.dispose();}
- void _login(){final e=_email.text.trim(),p=_password.text;if(e.isEmpty||p.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Email aur password enter karo')));return;}setState(()=>_busy=true);Future.delayed(const Duration(milliseconds:450),(){if(!mounted)return;Navigator.of(context).pushReplacement(MaterialPageRoute(builder:(_)=>const RootShell()));});}
- @override Widget build(BuildContext c)=>Theme(data:_dark(),child:Scaffold(backgroundColor:const Color(0xFF090D12),body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(24,28,24,24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Center(child:Container(width:68,height:68,decoration:BoxDecoration(color:const Color(0xFF121922),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xFF263445))),child:const Icon(Icons.explore_rounded,color:Color(0xFFB8F36B),size:34))),
- const SizedBox(height:24),const Text('Welcome back',style:TextStyle(fontSize:30,fontWeight:FontWeight.w900,letterSpacing:-.5)),
- const SizedBox(height:6),const Text('Territory me continue karne ke liye login karo.',style:TextStyle(color:Colors.white54,fontSize:14)),
- const SizedBox(height:28),_field(_email,'Email',Icons.mail_outline,TextInputType.emailAddress),
- const SizedBox(height:14),_passwordField(),
- Align(alignment:Alignment.centerRight,child:TextButton(onPressed:(){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Password recovery baad me connect hoga')));},child:const Text('Forgot password?'))),
- const SizedBox(height:8),SizedBox(width:double.infinity,height:52,child:FilledButton(onPressed:_busy?null:_login,style:FilledButton.styleFrom(backgroundColor:const Color(0xFFB8F36B),foregroundColor:const Color(0xFF09110A),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),child:_busy?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Login',style:TextStyle(fontSize:15,fontWeight:FontWeight.w800)))),
- const SizedBox(height:20),Row(children:[const Expanded(child:Divider(color:Color(0xFF263445))),Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Text('OR',style:const TextStyle(color:Colors.white38,fontSize:11,fontWeight:FontWeight.w700))),const Expanded(child:Divider(color:Color(0xFF263445)))]),
- const SizedBox(height:18),SizedBox(width:double.infinity,height:50,child:OutlinedButton(onPressed:(){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Google login baad me connect hoga')));},style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Color(0xFF263445)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),child:const Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.g_mobiledata,size:25),SizedBox(width:6),Text('Continue with Google',style:TextStyle(fontWeight:FontWeight.w700))]))),
- const SizedBox(height:26),Center(child:Wrap(alignment:WrapAlignment.center,children:[const Text('New to Territory? ',style:TextStyle(color:Colors.white54)),TextButton(onPressed:(){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign up screen next phase me connect hoga')));},child:const Text('Create account'))])),
- const SizedBox(height:12),const Center(child:Text('Your activity data stays on your device.',style:TextStyle(color:Colors.white30,fontSize:11))),
- ])))));
- Widget _field(TextEditingController c,String label,IconData icon,TextInputType type)=>TextField(controller:c,keyboardType:type,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:label,prefixIcon:Icon(icon),filled:true,fillColor:const Color(0xFF121922),border:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14)),borderSide:BorderSide.none),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14)),borderSide:BorderSide(color:Color(0xFF263445))),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14)),borderSide:BorderSide(color:Color(0xFFB8F36B)))));
- Widget _passwordField()=>TextField(controller:_password,obscureText:_obscure,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:'Password',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(onPressed:()=>setState(()=>_obscure=!_obscure),icon:Icon(_obscure?Icons.visibility_outlined:Icons.visibility_off_outlined)),filled:true,fillColor:const Color(0xFF121922),border:const OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14)),borderSide:BorderSide.none),enabledBorder:const OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14)),borderSide:BorderSide(color:Color(0xFF263445))),focusedBorder:const OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14)),borderSide:BorderSide(color:Color(0xFFB8F36B))));
+class _LoginScreenState extends State<LoginScreen> {
+  bool _obscure = true;
+  bool _busy = false;
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _login() {
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email aur password enter karo')),
+      );
+      return;
+    }
+    setState(() => _busy = true);
+    Future.delayed(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const RootShell()),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090D12),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF121922),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFF263445)),
+                        ),
+                        child: const Icon(
+                          Icons.explore_rounded,
+                          color: Color(0xFFB8F36B),
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Welcome back',
+                      style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Territory me continue karne ke liye login karo.',
+                      style: TextStyle(color: Colors.white54, fontSize: 14),
+                    ),
+                    const SizedBox(height: 28),
+                    _field(_email, 'Email', Icons.mail_outline, TextInputType.emailAddress),
+                    const SizedBox(height: 14),
+                    _passwordField(),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Password recovery baad me connect hoga')),
+                          );
+                        },
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: _busy ? null : _login,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFB8F36B),
+                          foregroundColor: const Color(0xFF09110A),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: _busy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Login', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('OR', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ),
+                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Google login baad me connect hoga')),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFF263445)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.g_mobiledata, size: 25),
+                            SizedBox(width: 6),
+                            Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    Center(
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          const Text('New to Territory? ', style: TextStyle(color: Colors.white54)),
+                          TextButton(
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Sign up screen next phase me connect hoga')),
+                              );
+                            },
+                            child: const Text('Create account'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Center(
+                      child: Text(
+                        'Your activity data stays on your device.',
+                        style: TextStyle(color: Colors.white30, fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(TextEditingController controller, String label, IconData icon, TextInputType type) {
+    return TextField(
+      controller: controller,
+      keyboardType: type,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        filled: true,
+        fillColor: const Color(0xFF121922),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF263445)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+        ),
+      ),
+    );
+  }
+
+  Widget _passwordField() {
+    return TextField(
+      controller: _password,
+      obscureText: _obscure,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        labelText: 'Password',
+        prefixIcon: const Icon(Icons.lock_outline),
+        suffixIcon: IconButton(
+          onPressed: () => setState(() => _obscure = !_obscure),
+          icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+        ),
+        filled: true,
+        fillColor: const Color(0xFF121922),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF263445)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+        ),
+      ),
+    );
+  }
 }
 
 class RootShell extends StatefulWidget{const RootShell({super.key});@override State<RootShell> createState()=>_RootShellState();}
