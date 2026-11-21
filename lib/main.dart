@@ -83,7 +83,7 @@ Widget _recordingSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14
  Expanded(child:FilledButton(onPressed:_paused?resumeRecording:()=>pauseRecording(),style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C)),child:Text(_paused?'Resume':'Pause'))),
  const SizedBox(width:8),
  Expanded(child:FilledButton(onPressed:finishRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFF4D5E),foregroundColor:Colors.white),child:const Text('Finish')))
-])]);
+])]));
 
 Widget _metric(String v,String l)=>Expanded(child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(vertical:9,horizontal:5),decoration:BoxDecoration(color:const Color(0xFF0F1822),borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(v,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:2),Text(l,style:const TextStyle(fontSize:10,color:Colors.white54))])));
 
