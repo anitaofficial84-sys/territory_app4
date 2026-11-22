@@ -91,7 +91,19 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
-          printf "%s" "$ANDROID_KEYSTORE_B64" | tr -d "\r\n[:space:]" | base64 --decode > android/app/territory-release.jks
+          python3 - <<'PY'
+import base64, os, re
+raw = os.environ["ANDROID_KEYSTORE_B64"]
+raw = re.sub(r"\s+", "", raw).replace("-", "+").replace("_", "/")
+raw += "=" * (-len(raw) % 4)
+try:
+    data = base64.b64decode(raw, validate=True)
+except Exception as exc:
+    raise SystemExit(f"ANDROID_KEYSTORE_B64 is not valid Base64: {exc}")
+if not data:
+    raise SystemExit("ANDROID_KEYSTORE_B64 decoded to an empty keystore.")
+open("android/app/territory-release.jks", "wb").write(data)
+PY
           export ANDROID_KEYSTORE_FILE="$PWD/android/app/territory-release.jks"
 
           python3 - <<'PY'
