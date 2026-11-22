@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'firebase_options.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -72,6 +73,51 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Login nahi ho paya. Dobara try karo.')),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static final Future<void> _googleSignInInitialization =
+      GoogleSignIn.instance.initialize();
+
+  Future<void> _googleLogin() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _googleSignInInitialization;
+      if (!GoogleSignIn.instance.supportsAuthenticate()) {
+        throw StateError('Google sign-in is unavailable on this platform.');
+      }
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      final googleAuth = googleUser.authentication;
+      final idToken = googleAuth.idToken;
+      if (idToken == null) {
+        throw StateError('Google did not return an ID token.');
+      }
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      await FirebaseAuth.instance.signInWithCredential(credential);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const RootShell()),
+      );
+    } on GoogleSignInException catch (e) {
+      if (!mounted || e.code == GoogleSignInExceptionCode.canceled) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google login setup check karo. Firebase settings verify karo.')),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      final message = e.code == 'network-request-failed'
+          ? 'Internet connection check karo.'
+          : 'Google account se login nahi ho paya. Dobara try karo.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Google login nahi ho paya. Dobara try karo.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -169,11 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: double.infinity,
                       height: 50,
                       child: OutlinedButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Google login baad me connect hoga')),
-                          );
-                        },
+                        onPressed: _busy ? null : _googleLogin,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
                           side: const BorderSide(color: Color(0xFF263445)),
