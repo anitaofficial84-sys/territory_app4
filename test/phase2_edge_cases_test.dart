@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:territory_app4/challenge_system.dart';
-import 'package:territory_app4/daily_activity.dart';
-import 'package:territory_app4/performance_engine.dart';
+import 'package:territory_app/challenge_system.dart';
+import 'package:territory_app/daily_activity.dart';
+import 'package:territory_app/performance_engine.dart';
 
 void main() {
   const engine = PerformanceEngine();
@@ -75,5 +75,36 @@ void main() {
     expect(invalidDuration.progress([], DateTime(2026, 11, 22)), 0);
     expect(invalidDuration.completion([], DateTime(2026, 11, 22)), 0);
     expect(invalidTarget.completion([], DateTime(2026, 11, 22)), 0);
+  });
+
+  test('challenge progress does not double count duplicate daily snapshots', () {
+    const challenge = Challenge(
+      id: 'steps_dupes',
+      title: 'Steps',
+      description: 'Duplicate snapshot test',
+      metric: ChallengeMetric.steps,
+      target: 10000,
+      durationDays: 7,
+    );
+    final history = [
+      DailyActivity(
+        date: DateTime(2026, 11, 22, 8),
+        steps: 4000,
+        distanceKm: 2,
+        activeSeconds: 1800,
+        activeCalories: 100,
+        sessions: 1,
+      ),
+      DailyActivity(
+        date: DateTime(2026, 11, 22, 20),
+        steps: 6000,
+        distanceKm: 3,
+        activeSeconds: 2400,
+        activeCalories: 150,
+        sessions: 1,
+      ),
+    ];
+
+    expect(challenge.progress(history, DateTime(2026, 11, 22)), 6000);
   });
 }
