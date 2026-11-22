@@ -91,7 +91,7 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
-          echo "$ANDROID_KEYSTORE_B64" | base64 --decode > android/app/territory-release.jks
+          printf "%s" "$ANDROID_KEYSTORE_B64" | tr -d "\r\n[:space:]" | base64 --decode > android/app/territory-release.jks
           export ANDROID_KEYSTORE_FILE="$PWD/android/app/territory-release.jks"
 
           python3 - <<'PY'
