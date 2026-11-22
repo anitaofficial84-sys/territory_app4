@@ -38,7 +38,6 @@ jobs:
 
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           settings_candidates = list(Path("android").glob("settings.gradle*"))
           app_candidates = list(Path("android/app").glob("build.gradle*"))
@@ -48,35 +47,32 @@ jobs:
           settings = settings_candidates[0]
           app_gradle = app_candidates[0]
           kotlin_dsl = settings.suffix == ".kts"
-          settings_text = settings.read_text()
-          app_text = app_gradle.read_text()
+          settings_lines = settings.read_text().splitlines(keepends=True)
+          app_lines = app_gradle.read_text().splitlines(keepends=True)
 
-          if "com.google.gms.google-services" not in settings_text:
-              if kotlin_dsl:
-                  settings_line = '    id("com.google.gms.google-services") version "4.4.2" apply false\n'
-              else:
-                  settings_line = '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
-              match = re.search(r"(?m)^plugins\\s*\\{\\s*$", settings_text)
-              if not match:
+          if not any("com.google.gms.google-services" in line for line in settings_lines):
+              plugin_index = next((i for i, line in enumerate(settings_lines) if line.strip() == "plugins {"), None)
+              if plugin_index is None:
                   raise SystemExit("Gradle settings plugins block not found.")
-              settings_text = settings_text[:match.end()] + "\n" + settings_line + settings_text[match.end():]
+              plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false\\n' if kotlin_dsl else '    id "com.google.gms.google-services" version "4.4.2" apply false\\n'
+              settings_lines.insert(plugin_index + 1, plugin_line)
 
-          if "com.google.gms.google-services" not in app_text:
-              app_line = '    id("com.google.gms.google-services")\n' if app_gradle.suffix == ".kts" else '    id "com.google.gms.google-services"\n'
-              match = re.search(r"(?m)^plugins\\s*\\{\\s*$", app_text)
-              if not match:
+          if not any("com.google.gms.google-services" in line for line in app_lines):
+              plugin_index = next((i for i, line in enumerate(app_lines) if line.strip() == "plugins {"), None)
+              if plugin_index is None:
                   raise SystemExit("App Gradle plugins block not found.")
-              app_text = app_text[:match.end()] + "\n" + app_line + app_text[match.end():]
+              plugin_line = '    id("com.google.gms.google-services")\\n' if app_gradle.suffix == ".kts" else '    id "com.google.gms.google-services"\\n'
+              app_lines.insert(plugin_index + 1, plugin_line)
 
-          if app_gradle.suffix == ".kts":
-              app_text, count = re.subn(r'(?m)^(\\s*applicationId\\s*=\\s*)["\\'][^"\\']+["\\']', r'\\1"com.territory"', app_text, count=1)
-          else:
-              app_text, count = re.subn(r'(?m)^(\\s*applicationId\\s+)["\\'][^"\\']+["\\']', r'\\1"com.territory"', app_text, count=1)
-          if count != 1:
-              raise SystemExit("Could not set Android applicationId to com.territory.")
+          app_id_index = next((i for i, line in enumerate(app_lines) if line.lstrip().startswith("applicationId")), None)
+          if app_id_index is None:
+              raise SystemExit("Android applicationId setting not found.")
+          indent = app_lines[app_id_index][:len(app_lines[app_id_index]) - len(app_lines[app_id_index].lstrip())]
+          app_id_setting = 'applicationId = "com.territory"\\n' if app_gradle.suffix == ".kts" else 'applicationId "com.territory"\\n'
+          app_lines[app_id_index] = indent + app_id_setting
 
-          settings.write_text(settings_text)
-          app_gradle.write_text(app_text)
+          settings.write_text("".join(settings_lines))
+          app_gradle.write_text("".join(app_lines))
           print(f"Firebase Gradle plugin configured; applicationId set to com.territory ({app_gradle}).")
           PY
 
