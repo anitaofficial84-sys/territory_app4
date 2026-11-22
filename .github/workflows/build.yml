@@ -11,6 +11,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android/app/territory-release.jks
     defaults:
       run:
         shell: bash
@@ -80,11 +86,6 @@ jobs:
           flutter pub get
 
       - name: Configure permanent release signing
-        env:
-          ANDROID_KEYSTORE_B64: \${{ secrets.ANDROID_KEYSTORE_B64 }}
-          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$ANDROID_KEYSTORE_B64"
@@ -92,19 +93,18 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
           python3 - <<'PY'
-import base64, os, re
-raw = os.environ["ANDROID_KEYSTORE_B64"]
-raw = re.sub(r"\s+", "", raw).replace("-", "+").replace("_", "/")
-raw += "=" * (-len(raw) % 4)
-try:
-    data = base64.b64decode(raw, validate=True)
-except Exception as exc:
-    raise SystemExit(f"ANDROID_KEYSTORE_B64 is not valid Base64: {exc}")
-if not data:
-    raise SystemExit("ANDROID_KEYSTORE_B64 decoded to an empty keystore.")
-open("android/app/territory-release.jks", "wb").write(data)
-PY
-          export ANDROID_KEYSTORE_FILE="$PWD/android/app/territory-release.jks"
+          import base64, os, re
+          raw = os.environ["ANDROID_KEYSTORE_B64"]
+          raw = re.sub(r"\s+", "", raw).replace("-", "+").replace("_", "/")
+          raw += "=" * (-len(raw) % 4)
+          try:
+              data = base64.b64decode(raw, validate=True)
+          except Exception as exc:
+              raise SystemExit(f"ANDROID_KEYSTORE_B64 is not valid Base64: {exc}")
+          if not data:
+              raise SystemExit("ANDROID_KEYSTORE_B64 decoded to an empty keystore.")
+          open("android/app/territory-release.jks", "wb").write(data)
+          PY
 
           python3 - <<'PY'
           from pathlib import Path
