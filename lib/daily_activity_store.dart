@@ -7,6 +7,9 @@ import 'daily_activity.dart';
 class DailyActivityStore {
   static const key = 'territory_daily_activity_v1';
 
+  DateTime _day(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
   Future<List<DailyActivity>> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(key);
@@ -38,37 +41,43 @@ class DailyActivityStore {
 
   Future<void> upsert(DailyActivity item) async {
     final items = await load();
-    final index = items.indexWhere((existing) =>
-        existing.date.year == item.date.year &&
-        existing.date.month == item.date.month &&
-        existing.date.day == item.date.day);
+    final normalized = item.copyWith(date: _day(item.date));
+    final index = items.indexWhere(
+      (existing) => _day(existing.date) == normalized.date,
+    );
 
     if (index == -1) {
-      items.add(item);
+      items.add(normalized);
     } else {
-      items[index] = item;
+      items[index] = normalized;
     }
 
     await saveAll(items);
   }
 
   Future<DailyActivity?> forDate(DateTime date) async {
-    final day = DateTime(date.year, date.month, date.day);
+    final day = _day(date);
     final items = await load();
 
     for (final item in items) {
-      if (item.date == day) return item;
+      if (_day(item.date) == day) {
+        return item;
+      }
     }
     return null;
   }
 
   Future<List<DailyActivity>> range(DateTime start, DateTime end) async {
-    final first = DateTime(start.year, start.month, start.day);
-    final last = DateTime(end.year, end.month, end.day);
+    final first = _day(start);
+    final last = _day(end);
+    if (last.isBefore(first)) return [];
 
     final items = await load();
     return items
-        .where((item) => !item.date.isBefore(first) && !item.date.isAfter(last))
+        .where((item) {
+          final day = _day(item.date);
+          return !day.isBefore(first) && !day.isAfter(last);
+        })
         .toList();
   }
 }

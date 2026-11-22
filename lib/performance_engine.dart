@@ -13,6 +13,14 @@ class PerformanceEngine {
     required DateTime periodEnd,
     int periodDays = 7,
   }) {
+    if (periodDays <= 0) {
+      throw ArgumentError.value(
+        periodDays,
+        'periodDays',
+        'Must be greater than zero.',
+      );
+    }
+
     final end = DateTime(periodEnd.year, periodEnd.month, periodEnd.day);
     final start = end.subtract(Duration(days: periodDays - 1));
     final current = _range(history, start, end);
@@ -26,15 +34,15 @@ class PerformanceEngine {
     final totals = _totals(current);
     final previousTotals = _totals(previous);
 
-    final avgSteps = activeDays == 0 ? 0 : totals.steps / activeDays;
+    final avgSteps =
+        activeDays == 0 ? 0.0 : totals.steps / activeDays;
     final avgDistance =
-        activeDays == 0 ? 0 : totals.distanceKm / activeDays;
+        activeDays == 0 ? 0.0 : totals.distanceKm / activeDays;
     final avgMinutes =
-        activeDays == 0 ? 0 : totals.activeMinutes / activeDays;
+        activeDays == 0 ? 0.0 : totals.activeMinutes / activeDays;
 
-    final consistencyScore = periodDays == 0
-        ? 0
-        : (activeDays / periodDays * 100).clamp(0, 100).toDouble();
+    final consistencyScore =
+        (activeDays / periodDays * 100).clamp(0, 100).toDouble();
 
     final stepChange = _percentChange(totals.steps, previousTotals.steps);
     final distanceChange =
@@ -68,11 +76,17 @@ class PerformanceEngine {
   ) {
     final startDay = DateTime(start.year, start.month, start.day);
     final endDay = DateTime(end.year, end.month, end.day);
+    final byDay = <DateTime, DailyActivity>{};
 
-    return history.where((item) {
+    // DailyActivity is a per-day aggregate. If legacy data contains duplicate
+    // dates, keep the last supplied snapshot instead of double-counting it.
+    for (final item in history) {
       final day = DateTime(item.date.year, item.date.month, item.date.day);
-      return !day.isBefore(startDay) && !day.isAfter(endDay);
-    }).toList();
+      if (!day.isBefore(startDay) && !day.isAfter(endDay)) {
+        byDay[day] = item;
+      }
+    }
+    return byDay.values.toList();
   }
 
   _Totals _totals(List<DailyActivity> days) {

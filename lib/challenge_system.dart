@@ -21,12 +21,14 @@ class Challenge {
   });
 
   double progress(List<DailyActivity> history, DateTime endDate) {
-    final start = DateTime(endDate.year, endDate.month, endDate.day)
-        .subtract(Duration(days: durationDays - 1));
+    if (durationDays <= 0) return 0;
+
+    final end = DateTime(endDate.year, endDate.month, endDate.day);
+    final start = end.subtract(Duration(days: durationDays - 1));
 
     final days = history.where((d) {
       final day = DateTime(d.date.year, d.date.month, d.date.day);
-      return !day.isBefore(start) && !day.isAfter(endDate);
+      return !day.isBefore(start) && !day.isAfter(end);
     });
 
     switch (metric) {
@@ -42,7 +44,7 @@ class Challenge {
   }
 
   double completion(List<DailyActivity> history, DateTime endDate) {
-    if (target <= 0) return 0;
+    if (target <= 0 || durationDays <= 0) return 0;
     return (progress(history, endDate) / target).clamp(0, 1).toDouble();
   }
 
@@ -66,6 +68,8 @@ class ChallengeSystem {
     required PerformanceSnapshot performance,
     int count = 3,
   }) {
+    if (count <= 0) return [];
+
     final candidates = <Challenge>[
       Challenge(
         id: 'consistency_7d',
@@ -97,7 +101,7 @@ class ChallengeSystem {
       candidates[2] = const Challenge(
         id: 'distance_7d_plus',
         title: 'Distance builder+',
-        description: 'Push your weekly distance a little further.',
+        description: 'Progress gradually at a comfortable pace.',
         metric: ChallengeMetric.distanceKm,
         target: 15,
         durationDays: 7,

@@ -9,7 +9,8 @@ import 'daily_activity_store.dart';
 class ActivityHistoryRepository {
   final DailyActivityStore store;
 
-  const ActivityHistoryRepository({this.store = const DailyActivityStore()});
+  ActivityHistoryRepository({DailyActivityStore? store})
+      : store = store ?? DailyActivityStore();
 
   Future<List<DailyActivity>> loadAll() => store.load();
 
