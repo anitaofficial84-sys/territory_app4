@@ -100,8 +100,11 @@ jobs:
           if len(apps) != 1:
               raise SystemExit("Could not uniquely identify app Gradle file.")
           p = apps[0]
-          if "PERMANENT_RELEASE_SIGNING" in p.read_text():
-              raise SystemExit("Permanent release signing block already exists.")
+          existing = p.read_text()
+          marker = "// PERMANENT_RELEASE_SIGNING"
+          if marker in existing:
+              existing = existing[:existing.index(marker)].rstrip() + "\n"
+              p.write_text(existing)
           kotlin = p.suffix == ".kts"
           if kotlin:
               block = '''
