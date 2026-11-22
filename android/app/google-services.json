@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "309474298503-tv4en1tuu8mt958q1cm367fvtbultv5i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.territory",
+            "certificate_hash": "dc2fd835752f080653f1b078da0c1a0a3aebd707"
+          }
+        },
+        {
           "client_id": "309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com",
           "client_type": 3
         }
