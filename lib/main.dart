@@ -79,7 +79,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   static final Future<void> _googleSignInInitialization =
-      GoogleSignIn.instance.initialize();
+      GoogleSignIn.instance.initialize(
+        serverClientId: '309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com',
+      );
 
   Future<void> _googleLogin() async {
     if (_busy) return;
@@ -102,20 +104,20 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (_) => const RootShell()),
       );
     } on GoogleSignInException catch (e) {
-      if (!mounted || e.code == GoogleSignInExceptionCode.canceled) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google login setup check karo. Firebase settings verify karo.')),
+        SnackBar(content: Text('Google Sign-In error: ${e.code.name}')),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       final message = e.code == 'network-request-failed'
           ? 'Internet connection check karo.'
-          : 'Google account se login nahi ho paya. Dobara try karo.';
+          : 'Firebase Auth error: ${e.code}';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Google login nahi ho paya. Dobara try karo.')),
+          SnackBar(content: Text('Google login error: ${e.runtimeType}')),
         );
       }
     } finally {
