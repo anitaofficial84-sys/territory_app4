@@ -23,8 +23,32 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
   runApp(const TerritoryApp());
 }
-class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const LoginScreen());}
+class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const AuthGate());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+  @override State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  late final Future<User?> _initialUser;
+  @override void initState() {
+    super.initState();
+    _initialUser = FirebaseAuth.instance.authStateChanges().first;
+  }
+  @override Widget build(BuildContext context) => FutureBuilder<User?>(
+    future: _initialUser,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return Theme(data: _dark(), child: const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ));
+      }
+      return snapshot.data == null ? const LoginScreen() : const RootShell();
+    },
+  );
+}
 
 class LoginScreen extends StatefulWidget{const LoginScreen({super.key});@override State<LoginScreen> createState()=>_LoginScreenState();}
 class _LoginScreenState extends State<LoginScreen> {
@@ -676,29 +700,84 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
-class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
+class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
  @override void initState(){super.initState();_load();_locate();}
  Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});}
  Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_lastAccuracy=p.accuracy;_status='Ready';});_move(_center,16);}catch(_){_set('Could not get GPS fix');}}
- Future<void> startRecording()async{if(!_recording){final q=await Geolocator.checkPermission();if(q!=LocationPermission.always&&q!=LocationPermission.whileInUse){await _locate();return;}setState((){_recording=true;_paused=false;_autoPaused=false;_started=DateTime.now();_lastTimestamp=null;_lastMoveAt=DateTime.now();_route.clear();_distanceKm=0;_movingSeconds=0;_elevationGain=0;_lastAltitude=0;_maxSpeed=0;_newCells=0;_rejected=0;_candidate=null;_candidateHits=0;_lastRawFix=null;_lastRawTimestamp=null;_resumeGap=false;_smoother.reset();_status='Recording activity';});_subscribe();}}
- void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:2,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:3);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
+ Future<void> startRecording() async {
+    if (_recording || _starting || _finishing) return;
+    _starting = true;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) { _set('Location is off'); return; }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.deniedForever) {
+        _set('Location blocked. Allow it in app settings.');
+        await Geolocator.openAppSettings();
+        return;
+      }
+      if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) {
+        _set('Location permission required');
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _recording=true; _paused=false; _autoPaused=false; _started=DateTime.now();
+        _lastTimestamp=null; _lastMoveAt=DateTime.now(); _route.clear(); _distanceKm=0;
+        _movingSeconds=0; _elevationGain=0; _lastAltitude=0; _maxSpeed=0; _newCells=0;
+        _rejected=0; _candidate=null; _candidateHits=0; _lastRawFix=null;
+        _lastRawTimestamp=null; _resumeGap=false; _smoother.reset(); _status='Recording activity';
+      });
+      _subscribe();
+    } catch (_) { _set('Could not start GPS recording'); }
+    finally { _starting = false; }
+  }
+  void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:2,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:3);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
  void _set(String s){if(mounted)setState(()=>_status=s);}
  Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
  void resumeRecording(){if(!_recording||!_paused)return;setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
- Future<void> finishRecording()async{if(!_recording)return;await _gps?.cancel();_gps=null;final a=_buildActivity();if(a!=null)await _saveActivity(a);await _saveCells();await _saveProgress();if(mounted){final p=await SharedPreferences.getInstance();setState((){_recording=false;_paused=false;_autoPaused=false;_xp=p.getInt(_xpKey)??_xp;_status='Activity saved';});}if(a!=null&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Activity saved to your phone')));}}
- Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
+ Future<void> finishRecording() async {
+    if (!_recording || _finishing) return;
+    setState(() => _finishing = true);
+    try {
+      await _gps?.cancel();
+      _gps = null;
+      final activity = _pendingActivity ??= _buildActivity();
+      await _saveCells();
+      await _saveProgress();
+      if (activity != null) await _saveActivity(activity);
+      if (!mounted) return;
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _recording=false; _paused=false; _autoPaused=false; _finishing=false;
+        _xp=prefs.getInt(_xpKey)??_xp; _status='Activity saved';
+        _pendingActivity = null;
+      });
+      if (activity != null) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Activity saved to your phone')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _finishing=false; _status='Could not save activity. Try Finish again.'; });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Activity save nahi ho payi. Dobara try karo.')),
+      );
+    }
+  }
+  Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
  void _onPosition(Position p){if(!mounted||!_recording)return;if(!p.latitude.isFinite||!p.longitude.isFinite||!p.accuracy.isFinite||p.accuracy<=0||p.accuracy>30){setState(()=>_rejected++);return;}final t=p.timestamp??DateTime.now();final raw=LatLng(p.latitude,p.longitude);if(_lastRawTimestamp!=null&&_lastRawFix!=null){final rawSec=t.difference(_lastRawTimestamp!).inMilliseconds/1000;if(rawSec<=0){setState(()=>_rejected++);return;}final rawMeters=const Distance().as(LengthUnit.Meter,_lastRawFix!,raw);if(rawMeters/rawSec>10){setState(()=>_rejected++);return;}}_lastRawFix=raw;_lastRawTimestamp=t;final sm=_smoother.update(p.latitude,p.longitude,p.accuracy,t);final point=LatLng(sm.$1,sm.$2);if(_paused&&_autoPaused){final metersFromLast=_route.isEmpty?0:const Distance().as(LengthUnit.Meter,_route.last.latLng,point);final resumeJitter=math.min(6.0,math.max(2.5,p.accuracy*.35));if(metersFromLast<resumeJitter)return;setState((){_paused=false;_autoPaused=false;_resumeGap=true;_status='Recording activity';});}if(_resumeGap){_resumeGap=false;_lastTimestamp=t;_lastMoveAt=DateTime.now();_lastAltitude=p.altitude.isFinite?p.altitude:0;_route.add(ActivityPoint(lat:point.latitude,lng:point.longitude,time:t,accuracy:p.accuracy,altitude:p.altitude));setState((){_center=point;_lastAccuracy=p.accuracy;});_move(point,null);return;}if(_route.isNotEmpty){final prev=_route.last.latLng;final meters=const Distance().as(LengthUnit.Meter,prev,point);final jitter=math.min(4.0,math.max(1.8,p.accuracy*.18));if(meters<jitter){if(_lastMoveAt!=null&&DateTime.now().difference(_lastMoveAt!).inSeconds>=10){unawaited(pauseRecording(automatic:true));}return;}final sec=_lastTimestamp==null?0:t.difference(_lastTimestamp!).inMilliseconds/1000;if(sec<=0)return;_distanceKm+=meters/1000;_movingSeconds+=sec.round();_lastMoveAt=DateTime.now();_carryM+=meters;final earned=_carryM~/100;_carryM-=earned*100;_maxSpeed=math.max(_maxSpeed,meters/sec*3.6);if(earned>0)_saveProgress();if(p.altitude.isFinite&&_lastAltitude!=0&&p.accuracy<=15){final d=p.altitude-_lastAltitude;if(d>3)_elevationGain+=d;}_lastAltitude=p.altitude;}
  _lastTimestamp=t;_route.add(ActivityPoint(lat:point.latitude,lng:point.longitude,time:t,accuracy:p.accuracy,altitude:p.altitude));final cell=HexGrid.keyFor(point);if(!_claimed.contains(cell)){if(_candidate==cell)_candidateHits++;else{_candidate=cell;_candidateHits=1;}if(_candidateHits>=2){_claimed.add(cell);_newCells++;_candidate=null;_candidateHits=0;_polys=_buildPolys();_saveCells();}}setState((){_center=point;_lastAccuracy=p.accuracy;_status='Recording • ${_route.length} GPS points';});_move(point,null);}
  Future<void> _saveProgress()async{final p=await SharedPreferences.getInstance();await p.setInt(_coinsKey,(p.getInt(_coinsKey)??0)+0);await p.setDouble(_carryKey,_carryM);}
  Future<void> _saveCells()async{final p=await SharedPreferences.getInstance();await p.setStringList(_cellsKey,_claimed.toList());}
- Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();final list=decodeActivities(p.getString(_activitiesKey));list.add(a);await p.setString(_activitiesKey,encodeActivities(list));final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
+ Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();final list=decodeActivities(p.getString(_activitiesKey));if(list.any((item)=>item.id==a.id))return;list.add(a);await p.setString(_activitiesKey,encodeActivities(list));final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
  List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();
  @override void dispose(){_gps?.cancel();super.dispose();}
  @override Widget build(BuildContext c){
  return Scaffold(backgroundColor:const Color(0xFF0B1118),body:SafeArea(child:Stack(children:[
-  ColorFiltered(colorFilter:const ColorFilter.matrix(<double>[.48,0,0,0,0,0,.52,0,0,0,0,0,.58,0,0,0,0,0,1,0]),child:FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:()=>_mapReady=true),children:[
-   TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),
+  ColorFiltered(colorFilter:const ColorFilter.matrix(<double>[.48,0,0,0,0,0,.52,0,0,0,0,0,.58,0,0,0,0,0,1,0]),child:FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:(){_mapReady=true;_move(_center,16);}),children:[
+   TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),
    PolygonLayer(polygons:_polys),
    if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFF22D3EE))]),
    MarkerLayer(markers:[Marker(point:_center,width:54,height:54,child:_locationMarker())]),
@@ -727,9 +806,9 @@ Widget _suggestedSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14
 Widget _captureRow(String title,String sub)=>Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(10),decoration:BoxDecoration(border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(12)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700)),const SizedBox(height:2),Text(sub,style:const TextStyle(fontSize:11,color:Colors.white54))])),FilledButton(onPressed:startRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C),padding:const EdgeInsets.symmetric(horizontal:14,vertical:9)),child:const Text('Start'))]));
 
 Widget _recordingSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14),decoration:BoxDecoration(color:const Color(0xF20E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(20)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFF223142),borderRadius:BorderRadius.circular(9))),const SizedBox(height:8),LinearProgressIndicator(value:(_distanceKm/1.9).clamp(0,1),minHeight:6,backgroundColor:const Color(0xFF0F1822),color:const Color(0xFF22D3EE)),const SizedBox(height:10),Row(children:[_metric(_durShort(),'Time'),_metric(_pace(),'Pace /km'),_metric(_distanceKm.toStringAsFixed(2),'km')]),const SizedBox(height:8),Row(children:[_metric(_newCells.toString(),'Hex in progress'),_metric('${(_distanceKm*0.5).toStringAsFixed(2)}','km² capture'),_metric('${(_distanceKm/1.9*100).clamp(0,100).round()}%','Loop band')]),const SizedBox(height:9),Row(children:[
- Expanded(child:FilledButton(onPressed:_paused?resumeRecording:()=>pauseRecording(),style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C)),child:Text(_paused?'Resume':'Pause'))),
+ Expanded(child:FilledButton(onPressed:(_finishing||_pendingActivity!=null)?null:(_paused?resumeRecording:()=>pauseRecording()),style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C)),child:Text(_paused?'Resume':'Pause'))),
  const SizedBox(width:8),
- Expanded(child:FilledButton(onPressed:finishRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFF4D5E),foregroundColor:Colors.white),child:const Text('Finish')))
+ Expanded(child:FilledButton(onPressed:_finishing?null:finishRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFF4D5E),foregroundColor:Colors.white),child:Text(_finishing?'Saving…':'Finish')))
 ])]));
 
 Widget _metric(String v,String l)=>Expanded(child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(vertical:9,horizontal:5),decoration:BoxDecoration(color:const Color(0xFF0F1822),borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(v,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:2),Text(l,style:const TextStyle(fontSize:10,color:Colors.white54))])));
@@ -747,7 +826,7 @@ void _showPrivacy(){showModalBottomSheet(context:context,backgroundColor:const C
 class _ConePainter extends CustomPainter{ @override void paint(Canvas c,Size s){final p=Paint()..color=const Color(0x553B82F6);final q=ui.Path()..moveTo(s.width/2,0)..lineTo(s.width*.05,s.height*.9)..quadraticBezierTo(s.width/2,s.height*.55,s.width*.95,s.height*.9)..close();c.drawPath(q,p);} @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false; }
 
 class ActivityDetailScreen extends StatelessWidget{const ActivityDetailScreen({super.key,required this.activity});final Activity activity;String _dur(int s)=>'${(s~/3600).toString().padLeft(2,'0')}:${((s%3600)~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';String _pace(){final m=activity.avgPaceMinPerKm;if(m<=0)return'--:--';return'${m.floor()}:${((m-m.floor())*60).round().toString().padLeft(2,'0')}';}
- @override Widget build(BuildContext c)=>Theme(data:_dark(),child:Scaffold(appBar:AppBar(title:Text('${activity.sport} • ${activity.distanceKm.toStringAsFixed(2)} km')),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:260,decoration:BoxDecoration(color:const Color(0xFF121922),borderRadius:BorderRadius.circular(20)),child:activity.points.length<2?const Center(child:Text('No route')):FlutterMap(options:MapOptions(initialCenter:activity.points[activity.points.length~/2].latLng,initialZoom:15,interactionOptions:const InteractionOptions(flags:InteractiveFlag.all)),children:[TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory.app'),PolylineLayer(polylines:[Polyline(points:activity.points.map((p)=>p.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))])])),const SizedBox(height:12),_grid([_m('Distance','${activity.distanceKm.toStringAsFixed(2)} km'),_m('Pace','${_pace()}/km'),_m('Moving time',_dur(activity.movingSeconds)),_m('Elapsed',_dur(activity.elapsedSeconds)),_m('Avg speed','${activity.avgSpeedKmh.toStringAsFixed(1)} km/h'),_m('Max speed','${activity.maxSpeedKmh.toStringAsFixed(1)} km/h'),_m('Elevation','${activity.elevationGainM.round()} m'),_m('Territory','+${activity.newCells} cells')]),const SizedBox(height:12),Card(child:ListTile(title:const Text('Route points'),trailing:Text('${activity.points.length}')))])));
+ @override Widget build(BuildContext c)=>Theme(data:_dark(),child:Scaffold(appBar:AppBar(title:Text('${activity.sport} • ${activity.distanceKm.toStringAsFixed(2)} km')),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:260,decoration:BoxDecoration(color:const Color(0xFF121922),borderRadius:BorderRadius.circular(20)),child:activity.points.length<2?const Center(child:Text('No route')):FlutterMap(options:MapOptions(initialCenter:activity.points[activity.points.length~/2].latLng,initialZoom:15,interactionOptions:const InteractionOptions(flags:InteractiveFlag.all)),children:[TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),PolylineLayer(polylines:[Polyline(points:activity.points.map((p)=>p.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))])])),const SizedBox(height:12),_grid([_m('Distance','${activity.distanceKm.toStringAsFixed(2)} km'),_m('Pace','${_pace()}/km'),_m('Moving time',_dur(activity.movingSeconds)),_m('Elapsed',_dur(activity.elapsedSeconds)),_m('Avg speed','${activity.avgSpeedKmh.toStringAsFixed(1)} km/h'),_m('Max speed','${activity.maxSpeedKmh.toStringAsFixed(1)} km/h'),_m('Elevation','${activity.elevationGainM.round()} m'),_m('Territory','+${activity.newCells} cells')]),const SizedBox(height:12),Card(child:ListTile(title:const Text('Route points'),trailing:Text('${activity.points.length}')))])));
  Widget _grid(List<Widget> x)=>GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),childAspectRatio:2.5,children:x);Widget _m(String a,String b)=>Card(color:const Color(0xFF121922),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(color:Colors.white54,fontSize:11)),Text(b,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))])));
 }
 
