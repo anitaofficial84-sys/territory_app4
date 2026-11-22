@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "309474298503",
+    "project_id": "territory-b1bd7",
+    "storage_bucket": "territory-b1bd7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:309474298503:android:465cd8eb0949fdb8df8622",
+        "android_client_info": {
+          "package_name": "com.territory"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "309474298503-p15o88ioh84h87as5inckr91dq4nh8l8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.territory",
+            "certificate_hash": "507bf8e57fa508f5ac5aa01378c9fc820fd1e192"
+          }
+        },
+        {
+          "client_id": "309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDqXdja4BJXL8N6SbI5xGD-MSD71mVAj9k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
