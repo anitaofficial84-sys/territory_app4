@@ -79,6 +79,72 @@ jobs:
 
           flutter pub get
 
+      - name: Configure permanent release signing
+        env:
+          ANDROID_KEYSTORE_B64: \${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_B64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_B64" | base64 --decode > android/app/territory-release.jks
+          export ANDROID_KEYSTORE_FILE="$PWD/android/app/territory-release.jks"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          apps = list(Path("android/app").glob("build.gradle*"))
+          if len(apps) != 1:
+              raise SystemExit("Could not uniquely identify app Gradle file.")
+          p = apps[0]
+          if "PERMANENT_RELEASE_SIGNING" in p.read_text():
+              raise SystemExit("Permanent release signing block already exists.")
+          kotlin = p.suffix == ".kts"
+          if kotlin:
+              block = '''
+          // PERMANENT_RELEASE_SIGNING
+          android {
+              signingConfigs {
+                  create("release") {
+                      storeFile = file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          '''
+          else:
+              block = '''
+          // PERMANENT_RELEASE_SIGNING
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          '''
+          p.write_text(p.read_text() + block)
+          print(f"Permanent release signing configured in {p}.")
+          PY
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
