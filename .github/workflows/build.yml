@@ -49,26 +49,27 @@ jobs:
           kotlin_dsl = settings.suffix == ".kts"
           settings_lines = settings.read_text().splitlines(keepends=True)
           app_lines = app_gradle.read_text().splitlines(keepends=True)
+          nl = chr(10)
 
           if not any("com.google.gms.google-services" in line for line in settings_lines):
               plugin_index = next((i for i, line in enumerate(settings_lines) if line.strip() == "plugins {"), None)
               if plugin_index is None:
                   raise SystemExit("Gradle settings plugins block not found.")
-              plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false\\n' if kotlin_dsl else '    id "com.google.gms.google-services" version "4.4.2" apply false\\n'
+              plugin_line = ('    id("com.google.gms.google-services") version "4.4.2" apply false' if kotlin_dsl else '    id "com.google.gms.google-services" version "4.4.2" apply false') + nl
               settings_lines.insert(plugin_index + 1, plugin_line)
 
           if not any("com.google.gms.google-services" in line for line in app_lines):
               plugin_index = next((i for i, line in enumerate(app_lines) if line.strip() == "plugins {"), None)
               if plugin_index is None:
                   raise SystemExit("App Gradle plugins block not found.")
-              plugin_line = '    id("com.google.gms.google-services")\\n' if app_gradle.suffix == ".kts" else '    id "com.google.gms.google-services"\\n'
+              plugin_line = ('    id("com.google.gms.google-services")' if app_gradle.suffix == ".kts" else '    id "com.google.gms.google-services"') + nl
               app_lines.insert(plugin_index + 1, plugin_line)
 
           app_id_index = next((i for i, line in enumerate(app_lines) if line.lstrip().startswith("applicationId")), None)
           if app_id_index is None:
               raise SystemExit("Android applicationId setting not found.")
           indent = app_lines[app_id_index][:len(app_lines[app_id_index]) - len(app_lines[app_id_index].lstrip())]
-          app_id_setting = 'applicationId = "com.territory"\\n' if app_gradle.suffix == ".kts" else 'applicationId "com.territory"\\n'
+          app_id_setting = ('applicationId = "com.territory"' if app_gradle.suffix == ".kts" else 'applicationId "com.territory"') + nl
           app_lines[app_id_index] = indent + app_id_setting
 
           settings.write_text("".join(settings_lines))
