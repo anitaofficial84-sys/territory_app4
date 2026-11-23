@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
 import 'progression.dart';
+import 'challenge_system.dart';
+import 'path_suggestion_engine.dart';
+import 'performance_snapshot.dart';
+import 'phase2_runtime.dart';
 
 const _green = Color(0xFF12A150);
 const _greenDark = Color(0xFF087A3D);
@@ -39,6 +43,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int _cells = 0;
   int _coins = 0;
   int _xp = 0;
+  PerformanceSnapshot? _performance;
+  PathSuggestion? _pathSuggestion;
+  Challenge? _primaryChallenge;
+  double _challengeProgress = 0;
 
   @override
   void initState() {
@@ -49,11 +57,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     if (!mounted) return;
+    final performance = await Phase2Runtime.snapshot();
+    final suggestion = await Phase2Runtime.suggestion();
+    final challenge = await Phase2Runtime.primaryChallenge();
+    final challengeProgress = await Phase2Runtime.primaryChallengeProgress();
     setState(() {
       _activities = decodeActivities(p.getString(_activitiesKey));
       _cells = (p.getStringList(_cellsKey) ?? <String>[]).length;
       _coins = p.getInt(_coinsKey) ?? 0;
       _xp = p.getInt(_xpKey) ?? 0;
+      _performance = performance;
+      _pathSuggestion = suggestion;
+      _primaryChallenge = challenge;
+      _challengeProgress = challengeProgress;
     });
   }
 
@@ -119,6 +135,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _profileCard(),
             const SizedBox(height: 14),
             _weeklyCard(),
+            const SizedBox(height: 14),
+            _phase2Card(),
             const SizedBox(height: 14),
             _quickActions(),
             const SizedBox(height: 18),
@@ -276,6 +294,108 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: _ink)),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _phase2Card() {
+    final p = _performance;
+    final suggestion = _pathSuggestion;
+    final challenge = _primaryChallenge;
+    if (p == null || suggestion == null || challenge == null) {
+      return _card(
+        child: const Row(
+          children: [
+            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: 10),
+            Text('Building your performance path...',
+                style: TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+          ],
+        ),
+      );
+    }
+
+    return _card(
+      padding: const EdgeInsets.fromLTRB(17, 16, 17, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.insights_rounded, color: _green, size: 23),
+              const SizedBox(width: 7),
+              const Expanded(
+                child: Text('Performance Path',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
+              ),
+              Text(p.trend.toUpperCase(),
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: _greenDark)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _phaseMetric(p.activeDays.toString() + '/' +
+                  ((p.periodEnd.difference(p.periodStart).inDays) + 1).toString(), 'Active days'),
+              _vDivider(),
+              _phaseMetric(p.consistencyScore.round().toString() + '%', 'Consistency'),
+              _vDivider(),
+              _phaseMetric(p.totalDistanceKm.toStringAsFixed(1) + ' km', '7-day distance'),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: _softGreen, borderRadius: BorderRadius.circular(14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(suggestion.title,
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: _ink)),
+                const SizedBox(height: 4),
+                Text(suggestion.action,
+                    style: const TextStyle(fontSize: 11, height: 1.35, color: _muted)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              Expanded(
+                child: Text(challenge.title + '  •  ' +
+                    (_challengeProgress * 100).round().toString() + '%',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _ink)),
+              ),
+              Text(challenge.target.toString(),
+                  style: const TextStyle(fontSize: 10, color: _muted)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: _challengeProgress,
+              minHeight: 7,
+              backgroundColor: _line,
+              valueColor: const AlwaysStoppedAnimation<Color>(_green),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _phaseMetric(String value, String label) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _ink)),
+          const SizedBox(height: 3),
+          Text(label, style: const TextStyle(fontSize: 9, color: _muted)),
         ],
       ),
     );
