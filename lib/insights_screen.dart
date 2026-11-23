@@ -31,7 +31,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final history = await _store.load();
     if (!mounted) return;
     final snapshot = _engine.calculate(
-      history: history, periodEnd: DateTime.now());
+      history: history,
+      periodEnd: DateTime.now(),
+    );
     setState(() {
       _snapshot = snapshot;
       _path = _paths.suggest(snapshot);
@@ -58,9 +60,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   const SizedBox(height: 12),
                   _pathCard(_path!),
                   const SizedBox(height: 12),
-                  const Text('Challenges',
-                      style: TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w800)),
+                  const Text(
+                    'Challenges',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 8),
                   ..._ch.map(_challenge),
                 ],
@@ -75,19 +78,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Performance',
-                  style: TextStyle(color: Colors.grey)),
+              const Text('Performance', style: TextStyle(color: Colors.grey)),
               const SizedBox(height: 6),
-              Text(s.performanceScore.toStringAsFixed(0),
-                  style: const TextStyle(
-                      fontSize: 42, fontWeight: FontWeight.w900)),
+              Text(
+                s.consistencyScore.toStringAsFixed(0),
+                style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w900),
+              ),
               const Text('current performance score'),
               const SizedBox(height: 16),
-              Row(children: [
-                _stat(s.activeDays.toString(), 'Active days'),
-                _stat(s.totalSteps.toString(), 'Steps'),
-                _stat(s.totalDistanceKm.toStringAsFixed(1) + ' km', 'Distance'),
-              ]),
+              Row(
+                children: [
+                  _stat(s.activeDays.toString(), 'Active days'),
+                  _stat(s.totalSteps.toString(), 'Steps'),
+                  _stat('${s.totalDistanceKm.toStringAsFixed(1)} km', 'Distance'),
+                ],
+              ),
             ],
           ),
         ),
@@ -98,37 +103,33 @@ class _InsightsScreenState extends State<InsightsScreen> {
           leading: const Icon(Icons.trending_up),
           title: const Text('Recent trend'),
           subtitle: Text(
-            'Distance ' + s.distanceChangePercent.toStringAsFixed(0) +
-            '% • Active time ' +
-            s.activeMinutesChangePercent.toStringAsFixed(0) + '%',
+            'Distance ${s.distanceChangePercent.toStringAsFixed(0)}% • Active time ${s.activeMinutesChangePercent.toStringAsFixed(0)}%',
           ),
         ),
       );
 
   Widget _pathCard(PathSuggestion p) => Card(
         child: ListTile(
-          title: Text(p.title,
-              style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(p.reason + ' ' + p.action),
+          title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('${p.reason} ${p.action}'),
         ),
       );
 
   Widget _challenge(Challenge c) => Card(
         child: ListTile(
-          title: Text(c.title,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
+          title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(c.description),
           trailing: Text(c.target.toStringAsFixed(0)),
         ),
       );
 
   Widget _stat(String value, String label) => Expanded(
-        child: Column(children: [
-          Text(value,
-              style: const TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w800)),
-          Text(label,
-              style: const TextStyle(fontSize: 11, color: Colors.grey)),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          ],
+        ),
       );
 }
