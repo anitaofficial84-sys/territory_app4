@@ -1,5 +1,3 @@
-import 'daily_activity.dart';
-
 /// A calculated, UI-agnostic summary of recent activity performance.
 ///
 /// This class deliberately contains derived metrics only. Raw activity remains

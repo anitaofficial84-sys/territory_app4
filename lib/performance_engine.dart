@@ -22,12 +22,16 @@ class PerformanceEngine {
     }
 
     final end = DateTime(periodEnd.year, periodEnd.month, periodEnd.day);
-    final start = end.subtract(Duration(days: periodDays - 1));
+    // Calendar arithmetic (not Duration) so DST changes cannot shift the window.
+    final start = DateTime(end.year, end.month, end.day - (periodDays - 1));
     final current = _range(history, start, end);
 
-    final previousEnd = start.subtract(const Duration(days: 1));
-    final previousStart =
-        previousEnd.subtract(Duration(days: periodDays - 1));
+    final previousEnd = DateTime(start.year, start.month, start.day - 1);
+    final previousStart = DateTime(
+      previousEnd.year,
+      previousEnd.month,
+      previousEnd.day - (periodDays - 1),
+    );
     final previous = _range(history, previousStart, previousEnd);
 
     final activeDays = current.where((d) => d.hasActivity).length;

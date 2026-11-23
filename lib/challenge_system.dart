@@ -24,12 +24,19 @@ class Challenge {
     if (durationDays <= 0) return 0;
 
     final end = DateTime(endDate.year, endDate.month, endDate.day);
-    final start = end.subtract(Duration(days: durationDays - 1));
+    // Calendar arithmetic (not Duration) so DST changes cannot shift the window.
+    final start = DateTime(end.year, end.month, end.day - (durationDays - 1));
 
-    final days = history.where((d) {
+    // DailyActivity is a per-day aggregate: keep the last snapshot per day so
+    // duplicate legacy entries are not double counted (same as PerformanceEngine).
+    final byDay = <DateTime, DailyActivity>{};
+    for (final d in history) {
       final day = DateTime(d.date.year, d.date.month, d.date.day);
-      return !day.isBefore(start) && !day.isAfter(end);
-    });
+      if (!day.isBefore(start) && !day.isAfter(end)) {
+        byDay[day] = d;
+      }
+    }
+    final days = byDay.values;
 
     switch (metric) {
       case ChallengeMetric.steps:
