@@ -1,10 +1,11 @@
 import 'daily_activity.dart';
 import 'performance_snapshot.dart';
+import 'security/data_integrity.dart';
 
 /// Pure calculation layer for Territory performance tracking.
 ///
-/// No Firebase, UI, Health Connect, or external AI dependency lives here.
-/// This keeps the performance layer deterministic and testable.
+/// Input history is treated as untrusted. Invalid persisted/imported records
+/// are ignored before any performance score is calculated.
 class PerformanceEngine {
   const PerformanceEngine();
 
@@ -21,18 +22,33 @@ class PerformanceEngine {
       );
     }
 
-    final end = DateTime(periodEnd.year, periodEnd.month, periodEnd.day);
-    // Calendar arithmetic (not Duration) so DST changes cannot shift the window.
-    final start = DateTime(end.year, end.month, end.day - (periodDays - 1));
-    final current = _range(history, start, end);
+    final trustedHistory = history
+        .where(DataIntegrity.isValidDailyActivity)
+        .toList(growable: false);
 
-    final previousEnd = DateTime(start.year, start.month, start.day - 1);
+    final end = DateTime(
+      periodEnd.year,
+      periodEnd.month,
+      periodEnd.day,
+    );
+    final start = DateTime(
+      end.year,
+      end.month,
+      end.day - (periodDays - 1),
+    );
+    final current = _range(trustedHistory, start, end);
+
+    final previousEnd = DateTime(
+      start.year,
+      start.month,
+      start.day - 1,
+    );
     final previousStart = DateTime(
       previousEnd.year,
       previousEnd.month,
       previousEnd.day - (periodDays - 1),
     );
-    final previous = _range(history, previousStart, previousEnd);
+    final previous = _range(trustedHistory, previousStart, previousEnd);
 
     final activeDays = current.where((d) => d.hasActivity).length;
     final totals = _totals(current);
@@ -48,11 +64,18 @@ class PerformanceEngine {
     final consistencyScore =
         (activeDays / periodDays * 100).clamp(0, 100).toDouble();
 
-    final stepChange = _percentChange(totals.steps, previousTotals.steps);
-    final distanceChange =
-        _percentChange(totals.distanceKm, previousTotals.distanceKm);
-    final minutesChange =
-        _percentChange(totals.activeMinutes, previousTotals.activeMinutes);
+    final stepChange = _percentChange(
+      totals.steps,
+      previousTotals.steps,
+    );
+    final distanceChange = _percentChange(
+      totals.distanceKm,
+      previousTotals.distanceKm,
+    );
+    final minutesChange = _percentChange(
+      totals.activeMinutes,
+      previousTotals.activeMinutes,
+    );
 
     return PerformanceSnapshot(
       periodStart: start,
@@ -82,14 +105,13 @@ class PerformanceEngine {
     final endDay = DateTime(end.year, end.month, end.day);
     final byDay = <DateTime, DailyActivity>{};
 
-    // DailyActivity is a per-day aggregate. If legacy data contains duplicate
-    // dates, keep the last supplied snapshot instead of double-counting it.
     for (final item in history) {
       final day = DateTime(item.date.year, item.date.month, item.date.day);
       if (!day.isBefore(startDay) && !day.isAfter(endDay)) {
         byDay[day] = item;
       }
     }
+
     return byDay.values.toList();
   }
 
