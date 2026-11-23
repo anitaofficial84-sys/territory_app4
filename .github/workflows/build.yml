@@ -6,3 +6,199 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android/app/territory-release.jks
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: false
+
+      - name: Prepare Android project (keeps manifest and configures Firebase)
+        run: |
+          set -euo pipefail
+          cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
+          flutter create . --platforms=android --project-name territory_app --org com.territory
+          cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          rm -f test/widget_test.dart
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings_candidates = list(Path("android").glob("settings.gradle*"))
+          app_candidates = list(Path("android/app").glob("build.gradle*"))
+          if len(settings_candidates) != 1 or len(app_candidates) != 1:
+              raise SystemExit("Could not uniquely identify generated Android Gradle files.")
+
+          settings = settings_candidates[0]
+          app_gradle = app_candidates[0]
+          kotlin_dsl = settings.suffix == ".kts"
+          settings_lines = settings.read_text().splitlines(keepends=True)
+          app_lines = app_gradle.read_text().splitlines(keepends=True)
+          nl = chr(10)
+
+          if not any("com.google.gms.google-services" in line for line in settings_lines):
+              plugin_index = next((i for i, line in enumerate(settings_lines) if line.strip() == "plugins {"), None)
+              if plugin_index is None:
+                  raise SystemExit("Gradle settings plugins block not found.")
+              plugin_line = ('    id("com.google.gms.google-services") version "4.4.2" apply false' if kotlin_dsl else '    id "com.google.gms.google-services" version "4.4.2" apply false') + nl
+              settings_lines.insert(plugin_index + 1, plugin_line)
+
+          if not any("com.google.gms.google-services" in line for line in app_lines):
+              plugin_index = next((i for i, line in enumerate(app_lines) if line.strip() == "plugins {"), None)
+              if plugin_index is None:
+                  raise SystemExit("App Gradle plugins block not found.")
+              plugin_line = ('    id("com.google.gms.google-services")' if app_gradle.suffix == ".kts" else '    id "com.google.gms.google-services"') + nl
+              app_lines.insert(plugin_index + 1, plugin_line)
+
+          app_id_index = next((i for i, line in enumerate(app_lines) if line.lstrip().startswith("applicationId")), None)
+          if app_id_index is None:
+              raise SystemExit("Android applicationId setting not found.")
+          indent = app_lines[app_id_index][:len(app_lines[app_id_index]) - len(app_lines[app_id_index].lstrip())]
+          app_id_setting = ('applicationId = "com.territory"' if app_gradle.suffix == ".kts" else 'applicationId "com.territory"') + nl
+          app_lines[app_id_index] = indent + app_id_setting
+
+          settings.write_text("".join(settings_lines))
+          app_gradle.write_text("".join(app_lines))
+          print(f"Firebase Gradle plugin configured; applicationId set to com.territory ({app_gradle}).")
+          PY
+
+          flutter pub get
+
+      - name: Configure permanent release signing
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_B64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          python3 - <<'PY'
+          import base64, os, re
+          raw = os.environ["ANDROID_KEYSTORE_B64"]
+          raw = re.sub(r"\s+", "", raw).replace("-", "+").replace("_", "/")
+          raw += "=" * (-len(raw) % 4)
+          try:
+              data = base64.b64decode(raw, validate=True)
+          except Exception as exc:
+              raise SystemExit(f"ANDROID_KEYSTORE_B64 is not valid Base64: {exc}")
+          if not data:
+              raise SystemExit("ANDROID_KEYSTORE_B64 decoded to an empty keystore.")
+          open("android/app/territory-release.jks", "wb").write(data)
+          PY
+
+          python3 - <<'PY'
+          from pathlib import Path
+          apps = list(Path("android/app").glob("build.gradle*"))
+          if len(apps) != 1:
+              raise SystemExit("Could not uniquely identify app Gradle file.")
+          p = apps[0]
+          existing = p.read_text()
+          marker = "// PERMANENT_RELEASE_SIGNING"
+          if marker in existing:
+              existing = existing[:existing.index(marker)].rstrip() + "\n"
+              p.write_text(existing)
+          kotlin = p.suffix == ".kts"
+          if kotlin:
+              block = '''
+          // PERMANENT_RELEASE_SIGNING
+          android {
+              signingConfigs {
+                  create("release") {
+                      storeFile = file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          '''
+          else:
+              block = '''
+          // PERMANENT_RELEASE_SIGNING
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          '''
+          p.write_text(p.read_text() + block)
+          print(f"Permanent release signing configured in {p}.")
+          PY
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test
+        run: flutter test
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          flutter clean
+          flutter pub get
+          flutter build apk --release --no-shrink --no-tree-shake-icons 2>&1 | tee build.log
+
+      - name: Print APK signing certificate fingerprints
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK"
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: territory-apk-${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build.log
+          if-no-files-found: ignore
