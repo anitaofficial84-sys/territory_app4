@@ -57,10 +57,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final performance = await Phase2Runtime.snapshot();
-    final suggestion = await Phase2Runtime.suggestion();
-    final challenge = await Phase2Runtime.primaryChallenge();
-    final challengeProgress = await Phase2Runtime.primaryChallengeProgress();
+    PerformanceSnapshot? performance;
+    PathSuggestion? suggestion;
+    Challenge? challenge;
+    var challengeProgress = 0.0;
+    try {
+      performance = await Phase2Runtime.snapshot();
+      suggestion = await Phase2Runtime.suggestion();
+      challenge = await Phase2Runtime.primaryChallenge();
+      challengeProgress = await Phase2Runtime.primaryChallengeProgress();
+    } catch (_) {
+      // The core Home data remains usable if the Phase 2 layer is unavailable.
+    }
     setState(() {
       _activities = decodeActivities(p.getString(_activitiesKey));
       _cells = (p.getStringList(_cellsKey) ?? <String>[]).length;
