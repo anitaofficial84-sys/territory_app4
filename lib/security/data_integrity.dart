@@ -13,8 +13,8 @@ class DataIntegrity {
 
   static bool isValidDailyActivity(DailyActivity value, {DateTime? now}) {
     final reference = now ?? DateTime.now();
-    if (value.date.isAfter(reference.add(maxFutureSkew))) return false;
-    if (value.steps < 0 || value.steps > maxDailySteps) return false;
+    if (value.date.isAfter(reference.add(maxFutureSkew))) { return false; }
+    if (value.steps < 0 || value.steps > maxDailySteps) { return false; }
     if (!value.distanceKm.isFinite ||
         value.distanceKm < 0 ||
         value.distanceKm > maxDailyDistanceKm) return false;
@@ -23,7 +23,7 @@ class DataIntegrity {
     if (!value.activeCalories.isFinite ||
         value.activeCalories < 0 ||
         value.activeCalories > maxDailyCalories) return false;
-    if (value.sessions < 0 || value.sessions > maxDailySessions) return false;
+    if (value.sessions < 0 || value.sessions > maxDailySessions) { return false; }
     return true;
   }
 
@@ -32,7 +32,7 @@ class DataIntegrity {
     if (activity.started.isAfter(reference.add(const Duration(minutes: 5)))) {
       return false;
     }
-    if (activity.ended.isBefore(activity.started)) return false;
+    if (activity.ended.isBefore(activity.started)) { return false; }
     if (!activity.distanceKm.isFinite ||
         activity.distanceKm < 0 ||
         activity.distanceKm > maxDailyDistanceKm) return false;
@@ -46,7 +46,7 @@ class DataIntegrity {
     if (!activity.maxSpeedKmh.isFinite ||
         activity.maxSpeedKmh < 0 ||
         activity.maxSpeedKmh > 200) return false;
-    if (activity.points.length > 10000) return false;
+    if (activity.points.length > 10000) { return false; }
 
     DateTime? previous;
     for (final point in activity.points) {
@@ -59,8 +59,8 @@ class DataIntegrity {
 
   static bool isValidActivityPoint(ActivityPoint point, {DateTime? now}) {
     final reference = now ?? DateTime.now();
-    if (!point.lat.isFinite || point.lat < -90 || point.lat > 90) return false;
-    if (!point.lng.isFinite || point.lng < -180 || point.lng > 180) return false;
+    if (!point.lat.isFinite || point.lat < -90 || point.lat > 90) { return false; }
+    if (!point.lng.isFinite || point.lng < -180 || point.lng > 180) { return false; }
     if (point.time.isBefore(DateTime(2000)) ||
         point.time.isAfter(reference.add(const Duration(minutes: 5)))) {
       return false;

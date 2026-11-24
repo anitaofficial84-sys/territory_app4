@@ -93,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (_) => const RootShell()),
       );
     } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
+      if (!mounted) { return; }
       final message = switch (e.code) {
         'user-not-found' || 'wrong-password' || 'invalid-credential' => 'Email ya password galat hai.',
         'invalid-email' => 'Email address valid nahi hai.',
@@ -103,9 +103,9 @@ class _LoginScreenState extends State<LoginScreen> {
       };
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Login nahi ho paya. Dobara try karo.')),
-      );
+      ); }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -409,9 +409,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
       };
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Account create nahi ho paya. Dobara try karo.')),
-      );
+      ); }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -709,7 +709,7 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
-class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _motionFusion=GpsMotionFusion();final _pathGuard=GpsPathGuard();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:15,minimumMovementM:1.5));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started;int _movingSeconds=0,_rejected=0,_newCells=0;bool _gpsFastMode=false,_gpsRestartPending=false;StreamSubscription<ServiceStatus>? _serviceStatus;
+class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _motionFusion=GpsMotionFusion();final _pathGuard=GpsPathGuard();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:15,minimumMovementM:1.5));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started;int _movingSeconds=0,_rejected=0,_newCells=0;bool _gpsFastMode=false,_gpsRestartPending=false;StreamSubscription<ServiceStatus>? _serviceStatus;
  @override void initState(){super.initState();_territoryEngine=TerritoryEngine();_load();_locate();
     _serviceStatus=Geolocator.getServiceStatusStream().listen((status){
       if(!mounted||!_recording)return;
@@ -718,7 +718,7 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
     },onError:(_){});
   }
  Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_territoryEngine.ownedCells.addAll(_claimed);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});}
- Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_lastAccuracy=p.accuracy;_status='Ready';});_move(_center,16);}catch(_){_set('Could not get GPS fix');}}
+ Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_status='Ready';});_move(_center,16);}catch(_){_set('Could not get GPS fix');}}
  Future<void> startRecording() async {
     if (_recording || _starting || _finishing) return;
     _starting = true;
@@ -741,8 +741,9 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
         _route.clear(); _distanceKm=0;
         _movingSeconds=0; _elevationGain=0; _lastAltitude=0; _maxSpeed=0; _newCells=0;
         _rejected=0; _lastRawFix=null;
-        _lastRawTimestamp=null; _resumeGap=false; _smoother.reset(); _pathGuard.reset(); _gpsEngine.reset(); await _motionFusion.start(); _gpsFastMode=false; _status='Recording activity';
+        _lastRawTimestamp=null; _resumeGap=false; _smoother.reset(); _pathGuard.reset(); _gpsEngine.reset(); _gpsFastMode=false; _status='Recording activity';
       });
+      await _motionFusion.start();
       _subscribe(fast:false);
     } catch (_) { _set('Could not start GPS recording'); }
     finally { _starting = false; }
@@ -824,9 +825,9 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
       hasFreshMotion:motion.isFresh,
       motionSuggestsStill:motion.supportsStillness,
     );
-    if(confidence.level==GpsConfidenceLevel.poor&&p.accuracy>20){_status='Recording • low GPS confidence';}
-    if(motion.isFresh&&(motion.supportsMovement||result.moving))_scheduleGpsMode(true);
-    else if(motion.isFresh&&motion.supportsStillness&&result.decision==GpsSampleDecision.acceptedStationary)_scheduleGpsMode(false);
+    if (confidence.level == GpsConfidenceLevel.poor && p.accuracy > 20) { _status='Recording • low GPS confidence'; }
+    if (motion.isFresh && (motion.supportsMovement || result.moving)) { _scheduleGpsMode(true); }
+    else if (motion.isFresh && motion.supportsStillness && result.decision == GpsSampleDecision.acceptedStationary) { _scheduleGpsMode(false); }
     if (result.decision != GpsSampleDecision.rejectedInvalid &&
         result.decision != GpsSampleDecision.rejectedSpeed &&
         p.latitude.isFinite &&

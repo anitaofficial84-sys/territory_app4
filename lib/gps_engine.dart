@@ -40,8 +40,9 @@ class GpsEngine {
     final reported=sample.speedMps;
     final hasReported=reported!=null&&reported.isFinite&&reported>=0;
     final effective=derivedSpeed;
-    if(derivedSpeed>_config.maxSpeedMps||(hasReported&&reported>_config.maxSpeedMps))
-      return _result(GpsSampleDecision.rejectedSpeed,0,'unrealistic speed');
+    if (derivedSpeed > _config.maxSpeedMps || (hasReported && reported > _config.maxSpeedMps)) {
+      return _result(GpsSampleDecision.rejectedSpeed, 0, 'unrealistic speed');
+    }
 
     var movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
     final motionStill=sample.motionAccelerationMps2!=null&&sample.motionAccelerationMps2!.isFinite&&sample.motionAccelerationMps2!<0.18;
