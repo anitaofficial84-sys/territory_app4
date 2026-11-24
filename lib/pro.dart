@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'billing.dart';
+
 /// Pro plan definition. Price is a single source of truth for the UI.
 class ProPlan {
   ProPlan._();
@@ -13,7 +15,11 @@ class ProPlan {
 
   /// Only features that are actually implemented are listed.
   static const List<String> features = <String>[
-    '30-day and 90-day performance windows with period comparison',
+    'Advanced stats: best 1/5/10 km, weekly pace trend, longest run',
+    'Custom goal with your own 7-day target',
+    'Data export: CSV and GPX tracks',
+    'Shareable weekly summary',
+    '30-day and 90-day performance windows',
   ];
 
   static const List<String> alwaysFree = <String>[
@@ -69,6 +75,7 @@ class BillingResult {
 abstract interface class BillingGateway {
   Future<BillingResult> purchase();
   Future<BillingResult> restore();
+  Future<String?> localizedPrice();
 }
 
 /// Used until a Google Play subscription product is configured.
@@ -85,12 +92,16 @@ class UnconfiguredBilling implements BillingGateway {
   @override
   Future<BillingResult> restore() async =>
       const BillingResult(success: false, message: _message);
+
+  @override
+  Future<String?> localizedPrice() async => null;
 }
 
 class ProScreen extends StatefulWidget {
-  const ProScreen({super.key, this.gateway = const UnconfiguredBilling()});
+  const ProScreen({super.key, this.gateway});
 
-  final BillingGateway gateway;
+  /// Defaults to Google Play Billing.
+  final BillingGateway? gateway;
 
   @override
   State<ProScreen> createState() => _ProScreenState();
@@ -99,6 +110,8 @@ class ProScreen extends StatefulWidget {
 class _ProScreenState extends State<ProScreen> {
   bool _busy = false;
   bool _active = false;
+  String? _price;
+  late final BillingGateway _gateway = widget.gateway ?? PlayBillingGateway();
 
   @override
   void initState() {
@@ -106,7 +119,19 @@ class _ProScreenState extends State<ProScreen> {
     ProEntitlement.isActive().then((v) {
       if (mounted) setState(() => _active = v);
     });
+    _gateway.localizedPrice().then((v) {
+      if (mounted && v != null) setState(() => _price = v);
+    });
   }
+
+  @override
+  void dispose() {
+    final g = _gateway;
+    if (widget.gateway == null && g is PlayBillingGateway) g.dispose();
+    super.dispose();
+  }
+
+  String get _priceText => '${_price ?? ProPlan.priceLabel} / ${ProPlan.periodLabel}';
 
   Future<void> _run(Future<BillingResult> Function() action) async {
     setState(() => _busy = true);
@@ -134,7 +159,7 @@ class _ProScreenState extends State<ProScreen> {
           const Icon(Icons.workspace_premium_rounded, size: 56, color: Colors.amber),
           const SizedBox(height: 12),
           Text(
-            '${ProPlan.priceLabel} / ${ProPlan.periodLabel}',
+            _priceText,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
           ),
@@ -163,11 +188,11 @@ class _ProScreenState extends State<ProScreen> {
             const Center(child: Chip(label: Text('Pro is active')))
           else ...[
             FilledButton(
-              onPressed: _busy ? null : () => _run(widget.gateway.purchase),
-              child: Text('Subscribe \u2022 ${ProPlan.priceLabel} / ${ProPlan.periodLabel}'),
+              onPressed: _busy ? null : () => _run(_gateway.purchase),
+              child: Text('Subscribe \u2022 $_priceText'),
             ),
             TextButton(
-              onPressed: _busy ? null : () => _run(widget.gateway.restore),
+              onPressed: _busy ? null : () => _run(_gateway.restore),
               child: const Text('Restore purchase'),
             ),
           ],

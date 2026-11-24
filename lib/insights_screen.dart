@@ -11,7 +11,9 @@ import 'health_sync.dart';
 import 'path_suggestion_engine.dart';
 import 'performance_engine.dart';
 import 'performance_snapshot.dart';
+import 'billing.dart';
 import 'pro.dart';
+import 'pro_tools.dart';
 
 const String _activitiesKey = 'territory_activities_v2';
 
@@ -51,6 +53,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     if (syncHealth) await _refreshHealth();
     final history = await _store.load();
     final pro = await ProEntitlement.isActive();
+    ProBilling.refreshQuietly().then((granted) {
+      if (granted && mounted) _load(syncHealth: false);
+    });
     if (!mounted) return;
     setState(() {
       _history = history;
@@ -232,6 +237,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               ),
               for (final c in challenges) _challengeCard(c, now),
+              ProToolsSection(isPro: _pro, history: _history, onUpgrade: _openPro),
               _card(
                 child: InkWell(
                   onTap: _openPro,
