@@ -54,7 +54,8 @@ class GpsEngine {
     if(movingNow){
       if(_lastMovingAt!=null){final seconds=sample.timestamp.difference(_lastMovingAt!).inSeconds;if(seconds>0)_movingSeconds+=seconds;}
       _lastMovingAt=sample.timestamp;_hasMovement=true;_maxSpeedMps=math.max(_maxSpeedMps,effective);
-      if(meters>=_config.minimumMovementM){acceptedDistance=meters;_distanceM+=meters;}
+      final movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
+      if(meters>=movementThreshold){acceptedDistance=meters;_distanceM+=meters;}
     }
     _lastAccepted=sample;
     return _result(_autoPaused?GpsSampleDecision.acceptedStationary:GpsSampleDecision.accepted,
