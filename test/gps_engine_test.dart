@@ -28,12 +28,18 @@ void main() {
 
   test('rejects poor, zero, and invalid-coordinate fixes', () {
     final e = GpsEngine();
-    expect(e.process(sample(28, 77, 0, accuracy: 80)).decision,
-        GpsSampleDecision.rejectedInvalid);
-    expect(e.process(sample(28, 77, 1, accuracy: 0)).decision,
-        GpsSampleDecision.rejectedInvalid);
-    expect(e.process(sample(91, 77, 2)).decision,
-        GpsSampleDecision.rejectedInvalid);
+    expect(
+      e.process(sample(28, 77, 0, accuracy: 80)).decision,
+      GpsSampleDecision.rejectedInvalid,
+    );
+    expect(
+      e.process(sample(28, 77, 1, accuracy: 0)).decision,
+      GpsSampleDecision.rejectedInvalid,
+    );
+    expect(
+      e.process(sample(91, 77, 2)).decision,
+      GpsSampleDecision.rejectedInvalid,
+    );
   });
 
   test('rejects impossible reported speed', () {
@@ -89,7 +95,7 @@ void main() {
     final r = e.process(
       sample(28, 77.00002, 1, accuracy: 10, speed: 1.0),
     );
-    expect(r.decision, GpsSampleDecision.accepted);
+    expect(r.decision, GpsSampleDecision.acceptedStationary);
     expect(e.distanceM, 0);
   });
 
