@@ -6,6 +6,8 @@ import 'activity_model.dart';
 import 'challenge_system.dart';
 import 'daily_activity.dart';
 import 'daily_activity_store.dart';
+import 'health_connect_source.dart';
+import 'health_sync.dart';
 import 'path_suggestion_engine.dart';
 import 'performance_engine.dart';
 import 'performance_snapshot.dart';
@@ -14,9 +16,10 @@ import 'pro.dart';
 const String _activitiesKey = 'territory_activities_v2';
 
 class InsightsScreen extends StatefulWidget {
-  const InsightsScreen({super.key, this.onRecord});
+  const InsightsScreen({super.key, this.onRecord, this.health});
 
   final VoidCallback? onRecord;
+  final HealthDataSource? health;
 
   @override
   State<InsightsScreen> createState() => _InsightsScreenState();
@@ -28,6 +31,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
   bool _pro = false;
   int _days = 7;
   List<DailyActivity> _history = <DailyActivity>[];
+  late final HealthDataSource _health = widget.health ?? HealthConnectSource();
+  HealthStatus _healthStatus = HealthStatus.unavailable;
+  bool _syncing = false;
+  String? _healthNote;
 
   @override
   void initState() {
@@ -35,12 +42,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool syncHealth = true}) async {
     final prefs = await SharedPreferences.getInstance();
     final activities = decodeActivities(prefs.getString(_activitiesKey));
     if (activities.isNotEmpty) {
       await DailyActivityBridge.recordSaved(activities, store: _store);
     }
+    if (syncHealth) await _refreshHealth();
     final history = await _store.load();
     final pro = await ProEntitlement.isActive();
     if (!mounted) return;
@@ -49,6 +57,82 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _pro = pro;
       _loading = false;
     });
+  }
+
+  Future<void> _refreshHealth({bool request = false}) async {
+    try {
+      var status = await _health.status();
+      if (request && status == HealthStatus.needsPermission) {
+        final granted = await _health.requestPermission();
+        status = granted ? HealthStatus.ready : HealthStatus.needsPermission;
+        if (!granted) _healthNote = 'Permission was not granted.';
+      }
+      if (status == HealthStatus.ready) {
+        final n = await HealthSync(source: _health, store: _store).sync();
+        _healthNote = n == 0 ? 'Connected. Up to date.' : 'Connected. Synced $n day${n == 1 ? '' : 's'}.';
+      }
+      _healthStatus = status;
+    } catch (_) {
+      _healthNote = 'Health Connect sync failed. Try again later.';
+    }
+  }
+
+  Future<void> _connectHealth() async {
+    setState(() => _syncing = true);
+    await _refreshHealth(request: true);
+    if (!mounted) return;
+    setState(() => _syncing = false);
+    await _load(syncHealth: false);
+  }
+
+  Widget _healthCard() {
+    final String text;
+    Widget? action;
+    switch (_healthStatus) {
+      case HealthStatus.unavailable:
+        text = _healthNote ?? 'Health Connect is not available on this device.';
+      case HealthStatus.needsInstall:
+        text = 'Install or update Health Connect to add steps and active calories.';
+        action = FilledButton(
+          onPressed: _syncing ? null : () => _health.openInstall(),
+          child: const Text('Open Play Store'),
+        );
+      case HealthStatus.needsPermission:
+        text = _healthNote ?? 'Add steps and active calories from your phone or watch.';
+        action = FilledButton(
+          onPressed: _syncing ? null : _connectHealth,
+          child: const Text('Connect'),
+        );
+      case HealthStatus.ready:
+        text = _healthNote ?? 'Connected.';
+        action = TextButton(
+          onPressed: _syncing ? null : _connectHealth,
+          child: const Text('Sync now'),
+        );
+    }
+    return _card(
+      child: Row(
+        children: [
+          const Icon(Icons.monitor_heart_outlined, size: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Health Connect',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(text, style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 2),
+                const Text('Stays on this device.',
+                    style: TextStyle(fontSize: 11, color: Colors.grey)),
+              ],
+            ),
+          ),
+          if (action != null) action,
+        ],
+      ),
+    );
   }
 
   DailyActivity? get _today {
@@ -113,6 +197,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   ],
                 ),
               ),
+              _healthCard(),
               _card(child: _performance(period)),
               _card(
                 child: Row(

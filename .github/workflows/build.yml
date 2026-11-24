@@ -85,6 +85,22 @@ jobs:
           app_id_setting = ('applicationId = "com.territory"' if app_gradle.suffix == ".kts" else 'applicationId "com.territory"') + nl
           app_lines[app_id_index] = indent + app_id_setting
 
+          import re
+          new_gradle, n_sdk = re.subn(r"minSdk(Version)?(\s*=\s*|\s+)flutter\.minSdkVersion", "minSdk = 26", "".join(app_lines))
+          if n_sdk != 1:
+              raise SystemExit("Could not set minSdk 26 (required by Health Connect).")
+          app_lines = new_gradle.splitlines(keepends=True)
+
+          activities = list(Path("android/app/src/main").rglob("MainActivity.kt"))
+          if len(activities) != 1:
+              raise SystemExit("Could not uniquely identify MainActivity.kt.")
+          src = activities[0].read_text()
+          src = src.replace("import io.flutter.embedding.android.FlutterActivity", "import io.flutter.embedding.android.FlutterFragmentActivity")
+          src = src.replace(": FlutterActivity()", ": FlutterFragmentActivity()")
+          if "FlutterFragmentActivity()" not in src:
+              raise SystemExit("MainActivity patch for Health Connect failed.")
+          activities[0].write_text(src)
+
           settings.write_text("".join(settings_lines))
           app_gradle.write_text("".join(app_lines))
           print(f"Firebase Gradle plugin configured; applicationId set to com.territory ({app_gradle}).")
