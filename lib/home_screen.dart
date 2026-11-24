@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
 import 'progression.dart';
+import 'app_flags.dart';
 import 'challenge_system.dart';
 import 'path_suggestion_engine.dart';
 import 'performance_snapshot.dart';
@@ -188,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontWeight: FontWeight.w900,
                       color: _ink)),
               SizedBox(height: 6),
-              Text('Explore • Track • Achieve',
+              Text('Explore â¢ Track â¢ Achieve',
                   style: TextStyle(
                       fontSize: 12,
                       color: _muted,
@@ -264,17 +265,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Level ' +
-                      level.toString() +
-                      '  •  ' +
-                      _cells.toString() +
-                      ' territory cells',
+                  gameConceptEnabled
+                      ? 'Level ' + level.toString() + ' \u2022 ' + _cells.toString() + ' territory cells'
+                      : 'Fitness tracker',
                   style: const TextStyle(
                       color: _muted,
                       fontSize: 11,
                       fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 9),
+                if (gameConceptEnabled) ...[const SizedBox(height: 9),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: LinearProgressIndicator(
@@ -284,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     valueColor:
                         const AlwaysStoppedAnimation<Color>(_green),
                   ),
-                ),
+                )],
               ],
             ),
           ),
@@ -372,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(challenge.title + '  •  ' +
+                child: Text(challenge.title + '  â¢  ' +
                     (_challengeProgress * 100).round().toString() + '%',
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _ink)),
               ),
@@ -661,9 +660,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               a.distanceKm.toStringAsFixed(1) +
-                                  ' km  •  ' +
+                                  ' km  â¢  ' +
                                   _duration(a.movingSeconds) +
-                                  '  •  ' +
+                                  '  â¢  ' +
                                   _pace(a.avgPaceMinPerKm) +
                                   '/km',
                               style: const TextStyle(
@@ -755,9 +754,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     _badge(Icons.directions_run_rounded,
                         _activities.length.toString(), 'Runs'),
-                    _badge(Icons.map_rounded, _cells.toString(), 'Cells'),
-                    _badge(Icons.workspace_premium_rounded,
-                        Progression.levelForXp(_xp).toString(), 'Level'),
+                    _badge(Icons.local_fire_department_rounded, _streak.toString(), 'Streak'),
+                    _badge(Icons.route_rounded,
+                        _activities.fold<double>(0, (s, a) => s + a.distanceKm).toStringAsFixed(0), 'Km'),
                   ],
                 ),
               ],
@@ -930,8 +929,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               _stat(_pace(avg), 'Avg Pace'),
-              _stat(_coins.toString(), 'Coins'),
-              _stat(_cells.toString(), 'Territory'),
+              if (gameConceptEnabled) _stat(_coins.toString(), 'Coins'),
+              if (gameConceptEnabled) _stat(_cells.toString(), 'Territory'),
               _stat(_duration(_moving), 'Moving Time'),
               _stat(_streak.toString(), 'Day Streak'),
             ],

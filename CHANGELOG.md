@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0+14
+- Fitness-first release: territory game layer (hex capture, XP, coins) switched off (flag: gameConceptEnabled).
+- Insights tab: today, 7/30/90d performance, path suggestion, challenges.
+- Territory Pro screen (₹599/month; Google Play billing not configured yet).
+- Phase 2 daily aggregation now preserves steps/calories (Health Connect ready).
+
 ## 0.4.4+13
 - Show persisted Territory XP on the tracking screen.
 - Reduce GPS altitude noise counted as elevation gain.
