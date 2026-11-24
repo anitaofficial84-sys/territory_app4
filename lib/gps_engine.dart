@@ -20,7 +20,9 @@ class GpsEngineResult {
 }
 class GpsEngine {
   GpsEngine({GpsEngineConfig config=const GpsEngineConfig()}):_config=config;
-  final GpsEngineConfig _config; final Distance _distance=const Distance();
+  // roundResult:false is essential: latlong2 rounds to whole metres by default, which turns a
+  // 1.3 m walking step into 1 m (and 2.6 m into 3 m) and corrupts both distance and speed.
+  final GpsEngineConfig _config; final Distance _distance=const Distance(roundResult:false);
   GpsSample? _lastAccepted; DateTime? _lastMovingAt,_stationarySince;
   /// Last position that was counted towards distance. Distance is measured from here, so slow
   /// steps (below the movement threshold) add up instead of being thrown away one by one.
