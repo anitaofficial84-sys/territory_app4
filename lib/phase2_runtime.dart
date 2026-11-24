@@ -28,8 +28,15 @@ class Phase2Runtime {
       activity.started.month,
       activity.started.day,
     );
+    // Keep steps/calories already stored for the day (e.g. Health Connect).
+    final existing = await _store.forDate(day);
     await _store.upsert(
-      DailyActivity.fromActivities(day, activities),
+      DailyActivity.fromActivities(
+        day,
+        activities,
+        steps: existing?.steps ?? 0,
+        activeCalories: existing?.activeCalories ?? 0,
+      ),
     );
   }
 
