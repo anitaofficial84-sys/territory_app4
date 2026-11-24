@@ -39,7 +39,7 @@ class GpsEngine {
     final derivedSpeed=meters/elapsed.inMilliseconds*1000;
     final reported=sample.speedMps;
     final hasReported=reported!=null&&reported.isFinite&&reported>=0;
-    final effective=hasReported?math.max(derivedSpeed,reported):derivedSpeed;
+    final effective=derivedSpeed;
     if(derivedSpeed>_config.maxSpeedMps||(hasReported&&reported>_config.maxSpeedMps))
       return _result(GpsSampleDecision.rejectedSpeed,0,'unrealistic speed');
     if(effective<=_config.stationarySpeedMps){

@@ -52,8 +52,13 @@ void main(){
   expect(e.distanceM,d);expect(e.movingSeconds,t);
   expect(e.process(sample(28,77.01002,101,speed:2)).distanceM,greaterThan(0));
  });
-}
-
+  test('reported speed cannot mark low-confidence positional jitter as moving',(){
+    final e=GpsEngine();e.process(sample(28,77,0,accuracy:10));
+    final r=e.process(sample(28,77.00002,1,accuracy:10,speed:2));
+    expect(r.decision,GpsSampleDecision.acceptedStationary);
+    expect(r.moving,isFalse);
+    expect(e.distanceM,0);
+  });
 test('motion stillness raises threshold for low-confidence jitter', () {
   final e = GpsEngine();
   e.process(sample(28,77,0,accuracy:10));
@@ -67,3 +72,4 @@ test('motion stillness raises threshold for low-confidence jitter', () {
   expect(r.decision, GpsSampleDecision.acceptedStationary);
   expect(e.distanceM, 0);
 });
+}

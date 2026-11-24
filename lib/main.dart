@@ -709,7 +709,7 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
-class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _motionFusion=GpsMotionFusion();final _pathGuard=GpsPathGuard();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:15,minimumMovementM:1.5));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;GpsConfidenceLevel _gpsConfidence=GpsConfidenceLevel.fair;bool _gpsFastMode=false,_gpsRestartPending=false;StreamSubscription<ServiceStatus>? _serviceStatus;
+class TrackerScreenState extends State<TrackerScreen>{final MapController _map=MapController();StreamSubscription<Position>? _gps;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _motionFusion=GpsMotionFusion();final _pathGuard=GpsPathGuard();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:15,minimumMovementM:1.5));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started;int _movingSeconds=0,_rejected=0,_newCells=0;bool _gpsFastMode=false,_gpsRestartPending=false;StreamSubscription<ServiceStatus>? _serviceStatus;
  @override void initState(){super.initState();_territoryEngine=TerritoryEngine();_load();_locate();
     _serviceStatus=Geolocator.getServiceStatusStream().listen((status){
       if(!mounted||!_recording)return;
@@ -738,9 +738,9 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
       if (!mounted) return;
       setState(() {
         _recording=true; _paused=false; _autoPaused=false; _started=DateTime.now();
-        _lastTimestamp=null; _lastMoveAt=DateTime.now(); _route.clear(); _distanceKm=0;
+        _route.clear(); _distanceKm=0;
         _movingSeconds=0; _elevationGain=0; _lastAltitude=0; _maxSpeed=0; _newCells=0;
-        _rejected=0; _candidate=null; _candidateHits=0; _lastRawFix=null;
+        _rejected=0; _lastRawFix=null;
         _lastRawTimestamp=null; _resumeGap=false; _smoother.reset(); _pathGuard.reset(); _gpsEngine.reset(); await _motionFusion.start(); _gpsFastMode=false; _status='Recording activity';
       });
       _subscribe(fast:false);
@@ -767,10 +767,9 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
     });
   }
 
- void _set(String s){if(!mounted)return;setState(()=>_status=s);}
-final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
+ void _set(String s){if(!mounted)return;setState(()=>_status=s);final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
  Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
- void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
+ void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
  Future<void> finishRecording() async {
     if (!_recording || _finishing) return;
     setState(() => _finishing = true);
@@ -805,6 +804,12 @@ final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBa
     if (!mounted || !_recording) return;
     final timestamp = p.timestamp;
     final motion=_motionFusion.snapshot;
+    final previousRawFix = _lastRawFix;
+    final previousRawTimestamp = _lastRawTimestamp;
+    final rawElapsed = previousRawTimestamp == null ? Duration.zero : timestamp.difference(previousRawTimestamp);
+    final rawMeters = previousRawFix == null ? 0.0 : const Distance().as(LengthUnit.Meter, previousRawFix, LatLng(p.latitude, p.longitude));
+    final rawDerivedSpeed = rawElapsed > Duration.zero ? rawMeters / (rawElapsed.inMilliseconds / 1000.0) : 0.0;
+
     final result = _gpsEngine.process(GpsSample(
       position: LatLng(p.latitude, p.longitude),
       timestamp: timestamp,
@@ -812,11 +817,24 @@ final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBa
       speedMps: p.speed,
       motionAccelerationMps2: motion.isFresh ? motion.linearAccelerationMps2 : null,
     ));
-    final derivedSpeed=result.distanceM>0?result.distanceM/math.max(.001,timestamp.difference(_lastTimestamp??timestamp).inMilliseconds/1000.0):0.0;
-    final confidence=GpsConfidenceAssessment.assess(accuracyM:p.accuracy,reportedSpeedMps:p.speed,derivedSpeedMps:derivedSpeed,hasFreshMotion:motion.isFresh,motionSuggestsStill:motion.supportsStillness);
-    _gpsConfidence=confidence.level;
+    final confidence=GpsConfidenceAssessment.assess(
+      accuracyM:p.accuracy,
+      reportedSpeedMps:p.speed,
+      derivedSpeedMps:rawDerivedSpeed,
+      hasFreshMotion:motion.isFresh,
+      motionSuggestsStill:motion.supportsStillness,
+    );
+    if(confidence.level==GpsConfidenceLevel.poor&&p.accuracy>20){_status='Recording • low GPS confidence';}
     if(motion.isFresh&&(motion.supportsMovement||result.moving))_scheduleGpsMode(true);
     else if(motion.isFresh&&motion.supportsStillness&&result.decision==GpsSampleDecision.acceptedStationary)_scheduleGpsMode(false);
+    if (result.decision != GpsSampleDecision.rejectedInvalid &&
+        result.decision != GpsSampleDecision.rejectedSpeed &&
+        p.latitude.isFinite &&
+        p.longitude.isFinite) {
+      _lastRawFix = LatLng(p.latitude, p.longitude);
+      _lastRawTimestamp = timestamp;
+    }
+
     if (result.decision == GpsSampleDecision.rejectedInvalid ||
         result.decision == GpsSampleDecision.rejectedSpeed) {
       setState(() => _rejected++);
