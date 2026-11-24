@@ -53,3 +53,17 @@ void main(){
   expect(e.process(sample(28,77.01002,101,speed:2)).distanceM,greaterThan(0));
  });
 }
+
+test('motion stillness raises threshold for low-confidence jitter', () {
+  final e = GpsEngine();
+  e.process(sample(28,77,0,accuracy:10));
+  final r = e.process(GpsSample(
+    position: LatLng(28,77.00002),
+    timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
+    accuracyM:10,
+    speedMps:1,
+    motionAccelerationMps2:0.05,
+  ));
+  expect(r.decision, GpsSampleDecision.acceptedStationary);
+  expect(e.distanceM, 0);
+});

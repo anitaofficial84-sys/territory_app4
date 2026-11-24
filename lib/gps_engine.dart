@@ -2,7 +2,8 @@ import 'dart:math' as math;
 import 'package:latlong2/latlong.dart';
 class GpsSample {
   final LatLng position; final DateTime timestamp; final double accuracyM; final double? speedMps;
-  const GpsSample({required this.position,required this.timestamp,required this.accuracyM,this.speedMps});
+  final double? motionAccelerationMps2;
+  const GpsSample({required this.position,required this.timestamp,required this.accuracyM,this.speedMps,this.motionAccelerationMps2});
 }
 enum GpsSampleDecision { accepted, rejectedInvalid, rejectedSpeed, ignoredSignalGap, acceptedStationary }
 class GpsEngineConfig {
@@ -54,7 +55,9 @@ class GpsEngine {
     if(movingNow){
       if(_lastMovingAt!=null){final seconds=sample.timestamp.difference(_lastMovingAt!).inSeconds;if(seconds>0)_movingSeconds+=seconds;}
       _lastMovingAt=sample.timestamp;_hasMovement=true;_maxSpeedMps=math.max(_maxSpeedMps,effective);
-      final movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
+      var movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
+      final motionStill=sample.motionAccelerationMps2!=null&&sample.motionAccelerationMps2!.isFinite&&sample.motionAccelerationMps2!<0.18;
+      if(motionStill&&sample.accuracyM>8)movementThreshold=math.max(movementThreshold,sample.accuracyM*0.60);
       if(meters>=movementThreshold){acceptedDistance=meters;_distanceM+=meters;}
     }
     _lastAccepted=sample;
