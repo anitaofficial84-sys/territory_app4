@@ -189,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontWeight: FontWeight.w900,
                       color: _ink)),
               SizedBox(height: 6),
-              Text('Explore â¢ Track â¢ Achieve',
+              Text('Explore • Track • Achieve',
                   style: TextStyle(
                       fontSize: 12,
                       color: _muted,
@@ -371,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(challenge.title + '  â¢  ' +
+                child: Text(challenge.title + '  •  ' +
                     (_challengeProgress * 100).round().toString() + '%',
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _ink)),
               ),
@@ -660,9 +660,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               a.distanceKm.toStringAsFixed(1) +
-                                  ' km  â¢  ' +
+                                  ' km  •  ' +
                                   _duration(a.movingSeconds) +
-                                  '  â¢  ' +
+                                  '  •  ' +
                                   _pace(a.avgPaceMinPerKm) +
                                   '/km',
                               style: const TextStyle(
