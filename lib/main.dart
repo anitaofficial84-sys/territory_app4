@@ -748,7 +748,27 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
     finally { _starting = false; }
   }
   void _subscribe({bool fast=false}){_gpsFastMode=fast;final interval=fast?const Duration(seconds:1):const Duration(seconds:4);final filter=fast?1:3;final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:filter,intervalDuration:interval,foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:3);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
- void _set(String s){if(!mounted)return;setState(()=>_status=s);final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
+
+ void _scheduleGpsMode(bool fast) {
+    if (!_recording || _paused || fast == _gpsFastMode || _gpsRestartPending) {
+      return;
+    }
+    _gpsRestartPending = true;
+    Future<void>(() async {
+      try {
+        await _gps?.cancel();
+        _gps = null;
+        if (mounted && _recording && !_paused) {
+          _subscribe(fast: fast);
+        }
+      } finally {
+        _gpsRestartPending = false;
+      }
+    });
+  }
+
+ void _set(String s){if(!mounted)return;setState(()=>_status=s);}
+final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
  Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
  void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
  Future<void> finishRecording() async {
