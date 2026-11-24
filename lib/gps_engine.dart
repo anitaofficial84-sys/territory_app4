@@ -49,13 +49,14 @@ class GpsEngine {
       _autoPaused=false;_stationarySince=null;_lastMovingAt=sample.timestamp;_lastAccepted=sample;_hasMovement=true;
       return _result(GpsSampleDecision.accepted,0,'resumed');
     }else if(!_autoPaused){_stationarySince=null;}
-    final movingNow=!_autoPaused&&effective>_config.stationarySpeedMps;
+    final movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
+    final hasPositionalMovement=meters>=movementThreshold;
+    final movingNow=!_autoPaused&&hasPositionalMovement&&effective>_config.stationarySpeedMps;
     var acceptedDistance=0.0;
     if(movingNow){
       if(_lastMovingAt!=null){final seconds=sample.timestamp.difference(_lastMovingAt!).inSeconds;if(seconds>0)_movingSeconds+=seconds;}
       _lastMovingAt=sample.timestamp;_hasMovement=true;_maxSpeedMps=math.max(_maxSpeedMps,effective);
-      final movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
-      if(meters>=movementThreshold){acceptedDistance=meters;_distanceM+=meters;}
+      if(hasPositionalMovement){acceptedDistance=meters;_distanceM+=meters;}
     }
     _lastAccepted=sample;
     return _result(_autoPaused?GpsSampleDecision.acceptedStationary:GpsSampleDecision.accepted,

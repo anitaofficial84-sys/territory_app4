@@ -41,6 +41,14 @@ void main(){
   expect(r.decision,GpsSampleDecision.accepted);
   expect(e.distanceM,0);
  });
+ test('reported speed cannot mark low-confidence positional jitter as moving',(){
+  final e=GpsEngine();
+  e.process(sample(28,77,0,accuracy:10,speed:2));
+  final r=e.process(sample(28,77.00002,5,accuracy:10,speed:2));
+  expect(r.decision,GpsSampleDecision.acceptedStationary);
+  expect(r.moving,false);
+  expect(r.distanceM,0);
+ });
  test('moving time counts accepted moving intervals',(){
   final e=GpsEngine();e.process(sample(28,77,0));e.process(sample(28,77.00002,5,speed:2));
   e.process(sample(28,77.00004,10,speed:2));expect(e.movingSeconds,5);
