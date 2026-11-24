@@ -38,12 +38,13 @@ void main(){
   final e=GpsEngine();
   e.process(sample(28,77,0,accuracy:10));
   final r=e.process(sample(28,77.00002,1,accuracy:10,speed:1.0));
-  expect(r.decision,GpsSampleDecision.accepted);
+  expect(r.decision,GpsSampleDecision.acceptedStationary);
+  expect(r.moving,isFalse);
   expect(e.distanceM,0);
  });
  test('moving time counts accepted moving intervals',(){
-  final e=GpsEngine();e.process(sample(28,77,0));e.process(sample(28,77.00002,5,speed:2));
-  e.process(sample(28,77.00004,10,speed:2));expect(e.movingSeconds,5);
+  final e=GpsEngine();e.process(sample(28,77,0));e.process(sample(28,77.00004,5,speed:2));
+  e.process(sample(28,77.00008,10,speed:2));expect(e.movingSeconds,5);
  });
  test('manual segment break preserves totals and prevents pause bridging',(){
   final e=GpsEngine();e.process(sample(28,77,0));e.process(sample(28,77.00002,5,speed:2));

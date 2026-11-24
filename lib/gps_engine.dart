@@ -42,7 +42,13 @@ class GpsEngine {
     final effective=derivedSpeed;
     if(derivedSpeed>_config.maxSpeedMps||(hasReported&&reported>_config.maxSpeedMps))
       return _result(GpsSampleDecision.rejectedSpeed,0,'unrealistic speed');
-    if(effective<=_config.stationarySpeedMps){
+
+    var movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
+    final motionStill=sample.motionAccelerationMps2!=null&&sample.motionAccelerationMps2!.isFinite&&sample.motionAccelerationMps2!<0.18;
+    if(motionStill&&sample.accuracyM>8)movementThreshold=math.max(movementThreshold,sample.accuracyM*0.60);
+    final positionalMovement=effective>_config.stationarySpeedMps&&meters>=movementThreshold;
+
+    if(!positionalMovement){
       _lastMovingAt=null;_hasMovement=false;
       _stationarySince??=previous.timestamp;
       if(sample.timestamp.difference(_stationarySince!)>=_config.stationaryTimeout)_autoPaused=true;
@@ -50,15 +56,13 @@ class GpsEngine {
       _autoPaused=false;_stationarySince=null;_lastMovingAt=sample.timestamp;_lastAccepted=sample;_hasMovement=true;
       return _result(GpsSampleDecision.accepted,0,'resumed');
     }else if(!_autoPaused){_stationarySince=null;}
-    final movingNow=!_autoPaused&&effective>_config.stationarySpeedMps;
+
+    final movingNow=!_autoPaused&&positionalMovement;
     var acceptedDistance=0.0;
     if(movingNow){
       if(_lastMovingAt!=null){final seconds=sample.timestamp.difference(_lastMovingAt!).inSeconds;if(seconds>0)_movingSeconds+=seconds;}
       _lastMovingAt=sample.timestamp;_hasMovement=true;_maxSpeedMps=math.max(_maxSpeedMps,effective);
-      var movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
-      final motionStill=sample.motionAccelerationMps2!=null&&sample.motionAccelerationMps2!.isFinite&&sample.motionAccelerationMps2!<0.18;
-      if(motionStill&&sample.accuracyM>8)movementThreshold=math.max(movementThreshold,sample.accuracyM*0.60);
-      if(meters>=movementThreshold){acceptedDistance=meters;_distanceM+=meters;}
+      acceptedDistance=meters;_distanceM+=meters;
     }
     _lastAccepted=sample;
     return _result(_autoPaused?GpsSampleDecision.acceptedStationary:GpsSampleDecision.accepted,
