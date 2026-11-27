@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'billing.dart';
+import 'activity_model.dart';
+import 'activity_history.dart';
+import 'territory_pro_intelligence_screen.dart';
 
 /// Pro plan definition. Price is a single source of truth for the UI.
 class ProPlan {
@@ -15,11 +18,14 @@ class ProPlan {
 
   /// Only features that are actually implemented are listed.
   static const List<String> features = <String>[
-    'Advanced stats: best 1/5/10 km, weekly pace trend, longest run',
+    'Performance Intelligence: 7/30/90-day Territory score',
+    'Training Load Intelligence from existing GPS activity data',
+    'PR Intelligence: best 1/5/10 km and recent records',
+    'AI Weekly Review from your existing activity history',
+    'Advanced stats: weekly pace trend and longest activity',
     'Custom goal with your own 7-day target',
     'Data export: CSV and GPX tracks',
     'Shareable weekly summary',
-    '30-day and 90-day performance windows',
   ];
 
   static const List<String> alwaysFree = <String>[
@@ -133,6 +139,16 @@ class _ProScreenState extends State<ProScreen> {
 
   String get _priceText => '${_price ?? ProPlan.priceLabel} / ${ProPlan.periodLabel}';
 
+  Future<void> _openPerformanceIntelligence() async {
+    final history = await ActivityHistoryRepository().loadAll();
+    final prefs = await SharedPreferences.getInstance();
+    final activities = decodeActivities(prefs.getString('territory_activities_v2'));
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TerritoryProIntelligenceScreen(history: history, activities: activities),
+    ));
+  }
+
   Future<void> _run(Future<BillingResult> Function() action) async {
     setState(() => _busy = true);
     final result = await action();
@@ -184,6 +200,14 @@ class _ProScreenState extends State<ProScreen> {
               title: Text(f),
             ),
           const SizedBox(height: 20),
+          if (_active) ...[
+            FilledButton.icon(
+              onPressed: _busy ? null : _openPerformanceIntelligence,
+              icon: const Icon(Icons.insights_rounded),
+              label: const Text('Open Performance Intelligence'),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_active)
             const Center(child: Chip(label: Text('Pro is active')))
           else ...[
