@@ -68,10 +68,10 @@ class TerritoryProIntelligence {
     final s90 = engine.calculate(history: history, periodEnd: now, periodDays: 90);
     final consistency = ((s7.consistencyScore * .45) + (s30.consistencyScore * .35) + (s90.consistencyScore * .20)).round();
     final trendRaw = ((s7.stepChangePercent * .2) + (s7.distanceChangePercent * .5) + (s7.activeMinutesChangePercent * .3)).clamp(-100, 100);
-    final trend = (50 + trendRaw / 2).round().clamp(0, 100);
+    final trend = (50 + trendRaw / 2).round().clamp(0, 100).toInt();
     final activity = (((s7.activeDays / 7 * 100 * .45) + (s30.activeDays / 30 * 100 * .35) + (s90.activeDays / 90 * 100 * .20)).round()).clamp(0, 100);
-    final score = ((consistency * .45) + (trend * .25) + (activity * .30)).round().clamp(0, 100);
-    return TerritoryPerformanceScore(score: score, consistency: consistency.clamp(0, 100), trend: trend, activity: activity, snapshot7d: s7, snapshot30d: s30, snapshot90d: s90);
+    final score = ((consistency * .45) + (trend * .25) + (activity * .30)).round().clamp(0, 100).toInt();
+    return TerritoryPerformanceScore(score: score, consistency: consistency.clamp(0, 100).toInt(), trend: trend, activity: activity.toInt(), snapshot7d: s7, snapshot30d: s30, snapshot90d: s90);
   }
 
   TerritoryTrainingLoad trainingLoad({required List<Activity> activities, required DateTime now}) {

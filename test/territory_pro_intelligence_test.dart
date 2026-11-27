@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/activity_model.dart';
 import '../lib/daily_activity.dart';
+import 'package:latlong2/latlong.dart';
 import '../lib/territory_pro_intelligence.dart';
 
 void main() {
