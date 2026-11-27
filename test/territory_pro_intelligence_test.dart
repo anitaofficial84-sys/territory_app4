@@ -6,7 +6,6 @@ import '../lib/territory_pro_intelligence.dart';
 
 void main() {
   final base = DateTime(2026, 11, 27);
-
   Activity activity({
     required String id,
     required DateTime day,
@@ -24,7 +23,7 @@ void main() {
         movingSeconds: seconds,
         elevationGainM: 0,
         maxSpeedKmh: 12,
-        newCells: 0,
+        netCells: 0,
         points: points,
       );
 
@@ -90,10 +89,10 @@ void main() {
           ),
           ActivityPoint(
             lat: 0,
-            lng: 0.044966,
-            time: base.subtract(const Duration(days: 2)).add(
-              const Duration(seconds: 1500),
-            ),
+            lng: 0.0451,
+            time: base
+                .subtract(const Duration(days: 2))
+                .add(const Duration(seconds: 1500)),
             accuracy: 5,
             altitude: 0,
           ),
