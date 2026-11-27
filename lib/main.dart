@@ -32,6 +32,18 @@ Future<void> main() async {
 class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const AuthGate());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 
+final Future<void> _googleInit = GoogleSignIn.instance.initialize(
+  serverClientId: '309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com',
+);
+
+Future<void> _signOutEverywhere() async {
+  try {
+    await _googleInit;
+    await GoogleSignIn.instance.signOut();
+  } catch (_) {}
+  await FirebaseAuth.instance.signOut();
+}
+
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
   @override State<AuthGate> createState() => _AuthGateState();
@@ -108,10 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  static final Future<void> _googleSignInInitialization =
-      GoogleSignIn.instance.initialize(
-        serverClientId: '309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com',
-      );
+  static Future<void> get _googleSignInInitialization => _googleInit;
 
   Future<void> _googleLogin() async {
     if (_busy) return;
@@ -135,6 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } on GoogleSignInException catch (e) {
       if (!mounted) return;
+      if (e.code == GoogleSignInExceptionCode.canceled) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Google Sign-In error: ${e.code.name}')),
       );
@@ -918,4 +928,4 @@ class ActivityDetailScreen extends StatelessWidget{const ActivityDetailScreen({s
 }
 
 class ProfileScreen extends StatefulWidget{const ProfileScreen({super.key});@override State<ProfileScreen> createState()=>_ProfileScreenState();}
-class _ProfileScreenState extends State<ProfileScreen>{List<Activity> a=[];int cells=0;@override void initState(){super.initState();_load();}Future<void>_load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){a=decodeActivities(p.getString(_activitiesKey));cells=(p.getStringList(_cellsKey)??[]).length;});}double get km=>a.fold(0,(s,x)=>s+x.distanceKm);@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('You')),body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const CircleAvatar(radius:34,child:Icon(Icons.person,size:36)),const SizedBox(height:12),const Center(child:Text('Territory Runner',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900))),const SizedBox(height:18),Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[_v('Activities','${a.length}'),_v('Distance','${km.toStringAsFixed(1)} km'),_v('Territory','$cells')]))) ,const SizedBox(height:20),ListTile(leading:const Icon(Icons.workspace_premium),title:const Text('Territory Pro'),subtitle:const Text('Advanced insights and history'),onTap:()=>Navigator.of(c).push(MaterialPageRoute(builder:(_)=>const ProScreen()))),const SizedBox(height:8),ListTile(leading:const Icon(Icons.logout,color:Colors.redAccent),title:const Text('Log out'),onTap:() async {await FirebaseAuth.instance.signOut();if(!c.mounted)return;Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}) ])));Widget _v(String a,String b)=>Expanded(child:Column(children:[Text(b,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(a,style:const TextStyle(color:Colors.grey))]));}
+class _ProfileScreenState extends State<ProfileScreen>{List<Activity> a=[];int cells=0;@override void initState(){super.initState();_load();}Future<void>_load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){a=decodeActivities(p.getString(_activitiesKey));cells=(p.getStringList(_cellsKey)??[]).length;});}double get km=>a.fold(0,(s,x)=>s+x.distanceKm);@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('You')),body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const CircleAvatar(radius:34,child:Icon(Icons.person,size:36)),const SizedBox(height:12),Center(child:Text(((FirebaseAuth.instance.currentUser?.displayName??'').trim().isNotEmpty)?FirebaseAuth.instance.currentUser!.displayName!.trim():(FirebaseAuth.instance.currentUser?.email??'Territory Runner'),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900))),const SizedBox(height:18),Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[_v('Activities','${a.length}'),_v('Distance','${km.toStringAsFixed(1)} km'),_v('Territory','$cells')]))) ,const SizedBox(height:20),ListTile(leading:const Icon(Icons.workspace_premium),title:const Text('Territory Pro'),subtitle:const Text('Advanced insights and history'),onTap:()=>Navigator.of(c).push(MaterialPageRoute(builder:(_)=>const ProScreen()))),const SizedBox(height:8),ListTile(leading:const Icon(Icons.logout,color:Colors.redAccent),title:const Text('Log out'),onTap:() async {await _signOutEverywhere();if(!c.mounted)return;Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}) ])));Widget _v(String a,String b)=>Expanded(child:Column(children:[Text(b,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(a,style:const TextStyle(color:Colors.grey))]));}
