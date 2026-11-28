@@ -48,4 +48,32 @@ class ProEngineAdapter {
     }
     return out;
   }
+
+  static String dayKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Merges self-reported soreness (1-5, keyed by dayKey) into recovery records.
+  static List<DailyRecovery> withSoreness(
+      List<DailyRecovery> base, Map<String, int> soreness) {
+    final out = <DailyRecovery>[];
+    final used = <String>{};
+    for (final r in base) {
+      final k = dayKey(r.date);
+      final s = soreness[k];
+      if (s != null && s >= 1 && s <= 5) used.add(k);
+      out.add(DailyRecovery(
+        date: r.date,
+        sleepHours: r.sleepHours,
+        restingHr: r.restingHr,
+        soreness: (s != null && s >= 1 && s <= 5) ? s : r.soreness,
+      ));
+    }
+    for (final e in soreness.entries) {
+      if (used.contains(e.key)) continue;
+      final d = DateTime.tryParse(e.key);
+      if (d == null || e.value < 1 || e.value > 5) continue;
+      out.add(DailyRecovery(date: dayOnly(d), soreness: e.value));
+    }
+    return out;
+  }
 }

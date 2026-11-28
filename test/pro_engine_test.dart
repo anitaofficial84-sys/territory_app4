@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:territory_app/pro_engine/adapter.dart';
 import 'package:territory_app/pro_engine/engine.dart';
 import 'package:territory_app/pro_engine/insights.dart';
 import 'package:territory_app/pro_engine/learning.dart';
@@ -109,5 +110,19 @@ void main() {
     final d = PerformanceCoach(w, normalRec(), LearningState()).decide(today);
     final s = AdaptivePlan.next(w, d, today);
     expect(s.durationMin <= 30 * 1.1, true);
+  });
+
+  test('soreness check-in is merged into recovery records', () {
+    final rec = ProEngineAdapter.withSoreness(
+        [], {ProEngineAdapter.dayKey(today): 5});
+    expect(rec.length, 1);
+    expect(rec.first.soreness, 5);
+  });
+
+  test('high soreness alone downgrades push to maintain', () {
+    final rec = ProEngineAdapter.withSoreness(
+        normalRec(), {ProEngineAdapter.dayKey(today): 5});
+    final d = PerformanceCoach(steady(), rec, LearningState()).decide(today);
+    expect(d.mode, DailyMode.maintain);
   });
 }
