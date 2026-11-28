@@ -96,7 +96,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final plateau = PlateauDetector.detect(workouts, now);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('AI performance coach')),
+      appBar: AppBar(title: const Text('Today\'s plan')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -184,7 +184,7 @@ class _CoachScreenState extends State<CoachScreen> {
                       style: TextStyle(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   if (_thanked)
-                    const Text('Thanks - the coach will adjust.')
+                    const Text('Thanks - your plan will adapt.')
                   else
                     Wrap(spacing: 8, children: [
                       OutlinedButton(

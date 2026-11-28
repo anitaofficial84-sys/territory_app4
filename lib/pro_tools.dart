@@ -306,9 +306,9 @@ class _ProToolsSectionState extends State<ProToolsSection> {
             _shareSummary,
           ),
           _tile(
-            Icons.psychology_outlined,
-            'AI performance coach',
-            const Text('Daily Push / Maintain / Recover guidance'),
+            Icons.event_available_outlined,
+            'Today\'s plan',
+            const Text('Push, maintain or recover - based on your own data'),
             _openCoach,
           ),
         ],
