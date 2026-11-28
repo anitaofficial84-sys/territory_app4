@@ -9,6 +9,8 @@ import 'adapter.dart';
 import 'engine.dart';
 import 'insights.dart';
 import 'learning.dart';
+import 'models.dart';
+import 'resting_hr.dart';
 
 const String _learningKey = 'territory_coach_learning_v1';
 const String _sorenessKey = 'territory_soreness_v1';
@@ -30,6 +32,7 @@ class CoachScreen extends StatefulWidget {
 class _CoachScreenState extends State<CoachScreen> {
   LearningState _learning = LearningState();
   Map<String, int> _soreness = <String, int>{};
+  List<DailyRecovery> _restingHr = <DailyRecovery>[];
   bool _thanked = false;
 
   @override
@@ -40,6 +43,8 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    final hr = await RestingHrStore.load();
+    if (mounted) setState(() => _restingHr = hr);
     final sRaw = prefs.getString(_sorenessKey);
     if (sRaw != null) {
       try {
@@ -117,7 +122,8 @@ class _CoachScreenState extends State<CoachScreen> {
     final now = DateTime.now();
     final workouts = ProEngineAdapter.workoutsFrom(widget.history);
     final recovery = ProEngineAdapter.withSoreness(
-        ProEngineAdapter.recoveryFrom(widget.wearable), _soreness);
+        [...ProEngineAdapter.recoveryFrom(widget.wearable), ..._restingHr],
+        _soreness);
     final decision = PerformanceCoach(workouts, recovery, _learning).decide(now);
     final score = PerformanceScoreEngine.compute(workouts, decision, now);
     final next = AdaptivePlan.next(workouts, decision, now);

@@ -20,6 +20,7 @@ class ProPlan {
     'Data export: CSV and GPX tracks',
     'Shareable weekly summary',
     '30-day and 90-day performance windows',
+    'Daily plan: push, maintain or recover, based on your own data',
   ];
 
   static const List<String> alwaysFree = <String>[
