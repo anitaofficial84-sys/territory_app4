@@ -6,6 +6,7 @@ import 'advanced_stats.dart';
 import 'custom_goals.dart';
 import 'daily_activity.dart';
 import 'export_service.dart';
+import 'pro_engine/coach_screen.dart';
 
 const String _activitiesKey = 'territory_activities_v2';
 
@@ -225,6 +226,12 @@ class _ProToolsSectionState extends State<ProToolsSection> {
     }
   }
 
+  void _openCoach() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CoachScreen(history: widget.history),
+    ));
+  }
+
   Future<void> _shareSummary() async {
     try {
       await ExportService.shareText(AdvancedStats.weeklySummary(
@@ -297,6 +304,12 @@ class _ProToolsSectionState extends State<ProToolsSection> {
             'Share weekly summary',
             const Text('Text summary of the last 7 days'),
             _shareSummary,
+          ),
+          _tile(
+            Icons.event_available_outlined,
+            'Today\'s plan',
+            const Text('Push, maintain or recover - based on your own data'),
+            _openCoach,
           ),
         ],
       ),

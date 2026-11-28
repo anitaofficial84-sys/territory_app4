@@ -13,6 +13,7 @@ import 'performance_engine.dart';
 import 'performance_snapshot.dart';
 import 'billing.dart';
 import 'pro.dart';
+import 'pro_engine/resting_hr.dart';
 import 'pro_tools.dart';
 
 const String _activitiesKey = 'territory_activities_v2';
@@ -74,6 +75,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       }
       if (status == HealthStatus.ready) {
         final n = await HealthSync(source: _health, store: _store).sync();
+        await RestingHrSync.run(_health, askPermission: request);
         _healthNote = n == 0 ? 'Connected. Up to date.' : 'Connected. Synced $n day${n == 1 ? '' : 's'}.';
       }
       _healthStatus = status;

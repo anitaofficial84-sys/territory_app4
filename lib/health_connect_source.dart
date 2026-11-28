@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import 'package:health/health.dart';
 
 import 'health_sync.dart';
+import 'pro_engine/resting_hr.dart';
 
 /// Android Health Connect implementation of [HealthDataSource].
-class HealthConnectSource implements HealthDataSource {
+class HealthConnectSource implements HealthDataSource, RestingHeartRateSource {
   final Health _health = Health();
   bool _configured = false;
 
@@ -14,6 +15,13 @@ class HealthConnectSource implements HealthDataSource {
   ];
   static const List<HealthDataAccess> _access = <HealthDataAccess>[
     HealthDataAccess.READ,
+    HealthDataAccess.READ,
+  ];
+
+  static const List<HealthDataType> _hrTypes = <HealthDataType>[
+    HealthDataType.RESTING_HEART_RATE,
+  ];
+  static const List<HealthDataAccess> _hrAccess = <HealthDataAccess>[
     HealthDataAccess.READ,
   ];
 
@@ -50,6 +58,40 @@ class HealthConnectSource implements HealthDataSource {
   Future<void> openInstall() async {
     await _ensureConfigured();
     await _health.installHealthConnect();
+  }
+
+  @override
+  Future<bool> hasRestingHrPermission() async {
+    await _ensureConfigured();
+    final granted = await _health.hasPermissions(_hrTypes, permissions: _hrAccess);
+    return granted == true;
+  }
+
+  @override
+  Future<bool> requestRestingHrPermission() async {
+    await _ensureConfigured();
+    return _health.requestAuthorization(_hrTypes, permissions: _hrAccess);
+  }
+
+  @override
+  Future<List<RestingHrSample>> fetchRestingHr(DateTime start, DateTime end) async {
+    await _ensureConfigured();
+    final points = await _health.getHealthDataFromTypes(
+      types: _hrTypes,
+      startTime: DateTime(start.year, start.month, start.day),
+      endTime: DateTime(end.year, end.month, end.day + 1),
+    );
+    final byDay = <DateTime, double>{};
+    for (final p in points) {
+      final v = p.value;
+      if (v is NumericHealthValue) {
+        final day = DateTime(p.dateFrom.year, p.dateFrom.month, p.dateFrom.day);
+        byDay[day] = v.numericValue.toDouble();
+      }
+    }
+    return [
+      for (final e in byDay.entries) RestingHrSample(date: e.key, bpm: e.value),
+    ];
   }
 
   @override

@@ -1,7 +1,7 @@
 name: territory_app
 description: A real-world exploration game prototype.
 publish_to: 'none'
-version: 0.6.0+16
+version: 0.7.0+17
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
