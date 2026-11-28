@@ -4,6 +4,7 @@
 - Today's plan: a daily push, maintain or recover suggestion based on your own data (Pro).
 - Soreness check-in (1-5) on Today's plan, stored on this device for 60 days. A soreness of 5 turns Push into Maintain.
 - Resting heart rate (last 28 days) from Health Connect now feeds recovery. It needs a watch/band app that writes resting HR to Health Connect.
+- Profile: Delete account (removes your Firebase account and clears data on this device).
 - New Health Connect permission: resting heart rate, asked when you tap Connect. Steps and calories sync is unchanged and is not affected if the heart-rate read fails.
 
 ## 0.6.0+16
