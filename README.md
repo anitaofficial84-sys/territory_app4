@@ -12,8 +12,9 @@ The original idea was a Strava-style game where the places you run become territ
 - Activity history, activity detail screen and profile
 - Sign in with email or Google (Firebase Auth), logout, and in-app **Delete account**
 - Health Connect sync for steps, active calories and resting heart rate
-- Insights tab: today, 7/30/90 day performance, path suggestion, challenges
-- **Territory Pro** (Google Play Billing): advanced stats (best 1/5/10 km, weekly pace, longest run), custom 7-day goal, CSV/GPX export, shareable weekly summary, and "Today's plan" (a daily push / maintain / recover suggestion with a soreness check-in)
+- Insights tab: daily totals, 7-day performance, path suggestion and challenges (free)
+- **Territory Pro** (Google Play Billing): advanced stats (best 1/5/10 km, weekly pace trend, longest run), custom 7-day goal, CSV/GPX export, shareable weekly summary, 30- and 90-day performance windows, and a daily plan (push / maintain / recover, with a soreness check-in)
+- Always free: recording, GPS and history, daily totals, 7-day performance, challenges, path suggestions and Health Connect sync
 
 ## Known limitations
 - The hex grid is a custom grid on a Mercator plane (`lib/hex_grid.dart`), not Uber H3.
@@ -36,9 +37,11 @@ CHANGELOG.md    release notes
 Only the manifest lives in `android/`; CI generates the rest of the Android project with `flutter create`.
 
 ## Build the APK without a computer
-GitHub -> Actions -> **Build APK** -> *Run workflow*. When it finishes, download the
+The **Build APK** workflow runs on every push and pull request to `main`, and can also be started from GitHub -> Actions -> **Build APK** -> *Run workflow*. It analyzes, tests and builds a release APK. When it finishes, download the
 `territory-apk-<n>` artifact, unzip it and install `app-release.apk`. If a build fails, download
 the `build-log` artifact.
+
+The release build is signed with a permanent keystore. These repository secrets must exist or the build fails: `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ## Run on a computer
 ```bash
@@ -48,4 +51,4 @@ cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 flutter pub get
 flutter run
 ```
-Sign-in needs the Firebase project to be configured (`lib/firebase_options.dart`).
+Sign-in uses Firebase (`lib/firebase_options.dart` and `android/app/google-services.json`). The CI step "Prepare Android project" also patches the generated Gradle files for the Firebase plugin and sets the application id to `com.territory`; a local `flutter run` may need the same changes (not verified locally).
