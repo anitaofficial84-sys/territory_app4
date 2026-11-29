@@ -5,7 +5,7 @@ import 'dart:math' as math;
 /// Trusts fixes with small reported accuracy more, and fixes with large
 /// accuracy less, so a standing/jittering phone does not zigzag the route.
 class GpsSmoother {
-  GpsSmoother({this.processNoiseMps = 3.0});
+  GpsSmoother({this.processNoiseMps = 1.8});
 
   /// How fast (m/s) we assume the person can change position between fixes.
   final double processNoiseMps;
