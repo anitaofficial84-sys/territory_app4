@@ -22,11 +22,27 @@
           }
         },
         {
+          "client_id": "309474298503-p2t6c4eitrnsrp083lkau8n41skjteio.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.territory",
+            "certificate_hash": "0423aec6069498ecf5a60d5596e5c822bfdf9cb1"
+          }
+        },
+        {
           "client_id": "309474298503-tv4en1tuu8mt958q1cm367fvtbultv5i.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.territory",
             "certificate_hash": "dc2fd835752f080653f1b078da0c1a0a3aebd707"
+          }
+        },
+        {
+          "client_id": "309474298503-ubajeuuf3kv20u878mgav2gl9v5bkqk6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.territory",
+            "certificate_hash": "354aabfcea6dd0d4b544c2b6abe0936fbbb0a501"
           }
         },
         {
