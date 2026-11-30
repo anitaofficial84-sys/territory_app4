@@ -69,7 +69,9 @@ class GpsEngine {
       if(fromAnchor>=movementThreshold){acceptedDistance=fromAnchor;_distanceM+=fromAnchor;_anchor=sample.position;}
     }
     // While stationary or auto-paused the anchor follows the position, so a pause is never bridged.
-    if(!movingNow)_anchor=sample.position;
+    // An "unsupported" sample (reported speed without positional evidence) keeps the anchor in place, so slow
+    // steps can still add up to the movement threshold instead of being reset on every sample.
+    if(!movingNow&&!unsupported)_anchor=sample.position;
     _lastAccepted=sample;
     return _result(_autoPaused?GpsSampleDecision.acceptedStationary:GpsSampleDecision.accepted,
       acceptedDistance,_autoPaused?'auto-paused: stationary':'accepted');
