@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' show Distance, LengthUnit;
 import 'activity_model.dart';
 
 /// One point of the replay: cumulative distance, elapsed time and smoothed pace.
