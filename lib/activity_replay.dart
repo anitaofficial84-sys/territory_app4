@@ -175,7 +175,7 @@ const Color _limeGlow = Color(0x44B8F36B);
 const Color _limeFill = Color(0x40B8F36B);
 const Color _limeFillEnd = Color(0x00B8F36B);
 const Color _faint = Color(0x33FFFFFF);
-const Color _label = Color(0x99FFFFFF);
+const Color _labelColor = Color(0x99FFFFFF);
 
 /// Animated route + pace chart for the activity detail screen.
 class ActivityReplayCard extends StatefulWidget {
@@ -410,9 +410,9 @@ class _PacePainter extends CustomPainter {
   final ReplayData data;
   final double progress;
 
-  void _label(Canvas canvas, String text, double y) {
+  void _drawLabel(Canvas canvas, String text, double y) {
     final tp = TextPainter(
-      text: TextSpan(text: text, style: const TextStyle(color: _label, fontSize: 10)),
+      text: TextSpan(text: text, style: const TextStyle(color: _labelColor, fontSize: 10)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, Offset(0, y - tp.height / 2));
@@ -453,7 +453,7 @@ class _PacePainter extends CustomPainter {
     for (var g = 0; g < 3; g++) {
       final y = padT + h * g / 2;
       canvas.drawLine(Offset(padL, y), Offset(size.width - padR, y), grid);
-      _label(canvas, formatReplayPace(lo + (hi - lo) * g / 2), y);
+      _drawLabel(canvas, formatReplayPace(lo + (hi - lo) * g / 2), y);
     }
 
     final line = Paint()
