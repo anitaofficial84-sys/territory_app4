@@ -45,9 +45,15 @@ class GpsEngine {
     final reported=sample.speedMps;
     final hasReported=reported!=null&&reported.isFinite&&reported>=0;
     final effective=hasReported?math.max(derivedSpeed,reported):derivedSpeed;
+    // Moving needs positional evidence: the fix moved past the accuracy-scaled threshold since the last counted
+    // position, or we are already moving and the positions themselves still imply more than stationary speed.
+    // A reported speed alone (noisy sensor while standing still) must not flip the state to "moving".
+    final movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
+    final hasEvidence=fromAnchor>=movementThreshold||(_hasMovement&&derivedSpeed>_config.stationarySpeedMps);
+    final unsupported=!_autoPaused&&!hasEvidence&&effective>_config.stationarySpeedMps;
     if(derivedSpeed>_config.maxSpeedMps||(hasReported&&reported>_config.maxSpeedMps))
       return _result(GpsSampleDecision.rejectedSpeed,0,'unrealistic speed');
-    if(effective<=_config.stationarySpeedMps){
+    if(effective<=_config.stationarySpeedMps||unsupported){
       _lastMovingAt=null;_hasMovement=false;
       _stationarySince??=previous.timestamp;
       if(sample.timestamp.difference(_stationarySince!)>=_config.stationaryTimeout)_autoPaused=true;
@@ -55,16 +61,17 @@ class GpsEngine {
       _autoPaused=false;_stationarySince=null;_lastMovingAt=sample.timestamp;_lastAccepted=sample;_anchor=sample.position;_hasMovement=true;
       return _result(GpsSampleDecision.accepted,0,'resumed');
     }else if(!_autoPaused){_stationarySince=null;}
-    final movingNow=!_autoPaused&&effective>_config.stationarySpeedMps;
+    final movingNow=!_autoPaused&&!unsupported&&effective>_config.stationarySpeedMps;
     var acceptedDistance=0.0;
     if(movingNow){
       if(_lastMovingAt!=null){final seconds=sample.timestamp.difference(_lastMovingAt!).inSeconds;if(seconds>0)_movingSeconds+=seconds;}
       _lastMovingAt=sample.timestamp;_hasMovement=true;_maxSpeedMps=math.max(_maxSpeedMps,effective);
-      final movementThreshold=math.max(_config.minimumMovementM,sample.accuracyM*0.35);
       if(fromAnchor>=movementThreshold){acceptedDistance=fromAnchor;_distanceM+=fromAnchor;_anchor=sample.position;}
     }
     // While stationary or auto-paused the anchor follows the position, so a pause is never bridged.
-    if(!movingNow)_anchor=sample.position;
+    // An "unsupported" sample (reported speed without positional evidence) keeps the anchor in place, so slow
+    // steps can still add up to the movement threshold instead of being reset on every sample.
+    if(!movingNow&&!unsupported)_anchor=sample.position;
     _lastAccepted=sample;
     return _result(_autoPaused?GpsSampleDecision.acceptedStationary:GpsSampleDecision.accepted,
       acceptedDistance,_autoPaused?'auto-paused: stationary':'accepted');

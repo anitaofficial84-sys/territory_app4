@@ -52,4 +52,18 @@ void main(){
   expect(e.distanceM,d);expect(e.movingSeconds,t);
   expect(e.process(sample(28,77.01002,101,speed:2)).distanceM,greaterThan(0));
  });
+ test('reported speed alone does not mark a near-stationary fix as moving',(){
+  final e=GpsEngine();e.process(sample(28,77,0,accuracy:10));
+  for(var i=1;i<=8;i++){
+   e.process(sample(28,i.isEven?77:77.00002,i,accuracy:10,speed:1.0));
+  }
+  expect(e.isMoving,isFalse);expect(e.movingSeconds,0);expect(e.distanceM,0);expect(e.isAutoPaused,isFalse);
+ });
+ test('slow walking steps still accumulate distance and moving time',(){
+  final e=GpsEngine();
+  for(var i=0;i<=10;i++){
+   e.process(sample(28+i*0.0000117,77,i,speed:1.3));
+  }
+  expect(e.isMoving,isTrue);expect(e.distanceM,closeTo(13,1.5));expect(e.movingSeconds,greaterThanOrEqualTo(7));
+ });
 }
