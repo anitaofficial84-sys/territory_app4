@@ -7,6 +7,7 @@ import 'challenge_system.dart';
 import 'path_suggestion_engine.dart';
 import 'performance_snapshot.dart';
 import 'phase2_runtime.dart';
+import 'territory_v3_flagship.dart';
 
 const _green = Color(0xFF12A150);
 const _greenDark = Color(0xFF087A3D);
@@ -146,6 +147,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _weeklyCard(),
             const SizedBox(height: 14),
             _phase2Card(),
+            const SizedBox(height: 14),
+            V3FlagshipCard(latest: latest, territoryCells: _cells, coins: _coins, onOpenMap: widget.onOpenMap),
             const SizedBox(height: 14),
             _quickActions(),
             const SizedBox(height: 18),
