@@ -31,6 +31,11 @@ class ProPlan {
   ];
 }
 
+/// TEST ONLY. True only when the app is built with
+/// `--dart-define=PRO_DEV_UNLOCK=true` (manual CI run with the unlock box
+/// ticked). Normal builds and the Play release build leave it false.
+const bool kProDevUnlock = bool.fromEnvironment('PRO_DEV_UNLOCK');
+
 /// Local entitlement cache. This only remembers what the billing layer
 /// confirmed; it is NOT proof of purchase on its own.
 class ProEntitlement {
@@ -40,6 +45,7 @@ class ProEntitlement {
   static const String _expiresKey = 'territory_pro_expires_v1';
 
   static Future<bool> isActive({DateTime? now}) async {
+    if (kProDevUnlock) return true;
     final prefs = await SharedPreferences.getInstance();
     if (!(prefs.getBool(_activeKey) ?? false)) return false;
     final raw = prefs.getString(_expiresKey);

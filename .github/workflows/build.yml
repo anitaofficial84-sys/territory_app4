@@ -2,6 +2,11 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      pro_dev_unlock:
+        description: 'TEST ONLY: unlock Pro in this APK (never publish it)'
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -200,7 +205,7 @@ jobs:
           set -o pipefail
           flutter clean
           flutter pub get
-          flutter build apk --release --no-shrink --no-tree-shake-icons 2>&1 | tee build.log
+          flutter build apk --release --no-shrink --no-tree-shake-icons --dart-define=PRO_DEV_UNLOCK=${{ inputs.pro_dev_unlock == true && 'true' || 'false' }} 2>&1 | tee build.log
 
       - name: Print APK signing certificate fingerprints
         run: |
@@ -214,7 +219,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: territory-apk-${{ github.run_number }}
+          name: territory-apk-${{ github.run_number }}${{ inputs.pro_dev_unlock == true && '-PRO-TEST-DO-NOT-PUBLISH' || '' }}
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload build log
