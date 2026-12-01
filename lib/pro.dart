@@ -31,9 +31,9 @@ class ProPlan {
   ];
 }
 
-/// TEST ONLY. True only when the app is built with
-/// `--dart-define=PRO_DEV_UNLOCK=true` (manual CI run with the unlock box
-/// ticked). Normal builds and the Play release build leave it false.
+/// TEST SWITCH. Only builds made with `--dart-define=PRO_DEV_UNLOCK=true`
+/// (manual "pro_test" run of the Build APK workflow) unlock Pro without a
+/// purchase. Normal builds are always false; a unit test guards this.
 const bool kProDevUnlock = bool.fromEnvironment('PRO_DEV_UNLOCK');
 
 /// Local entitlement cache. This only remembers what the billing layer
@@ -192,7 +192,11 @@ class _ProScreenState extends State<ProScreen> {
             ),
           const SizedBox(height: 20),
           if (_active)
-            const Center(child: Chip(label: Text('Pro is active')))
+            Center(
+              child: Chip(
+                label: Text(kProDevUnlock ? 'Pro is active (test build)' : 'Pro is active'),
+              ),
+            )
           else ...[
             FilledButton(
               onPressed: _busy ? null : () => _run(_gateway.purchase),
