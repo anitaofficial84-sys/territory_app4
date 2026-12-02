@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cloud_sync.dart';
+
 enum DeleteAccountResult { deleted, cancelled, failed }
 
 /// Asks for confirmation, deletes the Firebase account (re-authenticating if
@@ -37,6 +39,9 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   );
   if (confirmed != true) return DeleteAccountResult.cancelled;
   if (!context.mounted) return DeleteAccountResult.cancelled;
+  try {
+    await CloudSync.deleteAll().timeout(const Duration(seconds: 10), onTimeout: () {});
+  } catch (_) {}
   try {
     try {
       await user.delete();
