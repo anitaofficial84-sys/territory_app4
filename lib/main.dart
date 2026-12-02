@@ -24,6 +24,7 @@ import 'activity_history_screen.dart';
 import 'phase2_runtime.dart';
 import 'account_deletion.dart';
 import 'activity_replay.dart';
+import 'cloud_sync.dart';
 
 const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
 Future<void> main() async {
@@ -38,7 +39,16 @@ final Future<void> _googleInit = GoogleSignIn.instance.initialize(
   serverClientId: '309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com',
 );
 
+Future<void> _syncAfterLogin() async {
+  try {
+    await CloudSync.sync().timeout(const Duration(seconds: 8), onTimeout: () {});
+  } catch (_) {}
+}
+
 Future<void> _signOutEverywhere() async {
+  try {
+    await CloudSync.sync().timeout(const Duration(seconds: 4), onTimeout: () {});
+  } catch (_) {}
   try {
     await _googleInit;
     await GoogleSignIn.instance.signOut();
@@ -56,6 +66,13 @@ class _AuthGateState extends State<AuthGate> {
   @override void initState() {
     super.initState();
     _initialUser = FirebaseAuth.instance.authStateChanges().first;
+    unawaited(_backgroundSync());
+  }
+  Future<void> _backgroundSync() async {
+    try {
+      final u = await _initialUser;
+      if (u != null) await CloudSync.sync();
+    } catch (_) {}
   }
   @override Widget build(BuildContext context) => FutureBuilder<User?>(
     future: _initialUser,
@@ -99,6 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
         email: email,
         password: password,
       );
+      await _syncAfterLogin();
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const RootShell()),
@@ -140,6 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       final credential = GoogleAuthProvider.credential(idToken: idToken);
       await FirebaseAuth.instance.signInWithCredential(credential);
+      await _syncAfterLogin();
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const RootShell()),
@@ -402,6 +421,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         password: _password.text,
       );
       await credential.user?.updateDisplayName(_name.text.trim());
+      await _syncAfterLogin();
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const RootShell()),
@@ -867,7 +887,7 @@ class TrackerScreenState extends State<TrackerScreen>{final MapController _map=M
   }
  Future<void> _saveProgress()async{final p=await SharedPreferences.getInstance();await p.setDouble(_carryKey,_carryM);}
  Future<void> _saveCells()async{final p=await SharedPreferences.getInstance();await p.setStringList(_cellsKey,_claimed.toList());}
- Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();final list=decodeActivities(p.getString(_activitiesKey));if(list.any((item)=>item.id==a.id))return;list.add(a);await p.setString(_activitiesKey,encodeActivities(list));try{await Phase2Runtime.recordActivity(a);}catch(_){/* Phase 2 must not make activity saving fail. */}if(!gameConceptEnabled)return;final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
+ Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();final list=decodeActivities(p.getString(_activitiesKey));if(list.any((item)=>item.id==a.id))return;list.add(a);await p.setString(_activitiesKey,encodeActivities(list));unawaited(CloudSync.pushActivity(a));try{await Phase2Runtime.recordActivity(a);}catch(_){/* Phase 2 must not make activity saving fail. */}if(!gameConceptEnabled)return;final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
  List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();
  @override void dispose(){_gps?.cancel();super.dispose();}
