@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../custom_goals.dart';
 import '../daily_activity.dart';
 import '../wearable_data.dart';
 import 'adapter.dart';
@@ -33,6 +34,7 @@ class _CoachScreenState extends State<CoachScreen> {
   LearningState _learning = LearningState();
   Map<String, int> _soreness = <String, int>{};
   List<DailyRecovery> _restingHr = <DailyRecovery>[];
+  CustomGoal? _goal;
   bool _thanked = false;
 
   @override
@@ -45,6 +47,8 @@ class _CoachScreenState extends State<CoachScreen> {
     final prefs = await SharedPreferences.getInstance();
     final hr = await RestingHrStore.load();
     if (mounted) setState(() => _restingHr = hr);
+    final goal = await CustomGoalStore.load();
+    if (mounted) setState(() => _goal = goal);
     final sRaw = prefs.getString(_sorenessKey);
     if (sRaw != null) {
       try {
@@ -124,7 +128,9 @@ class _CoachScreenState extends State<CoachScreen> {
     final recovery = ProEngineAdapter.withSoreness(
         [...ProEngineAdapter.recoveryFrom(widget.wearable), ..._restingHr],
         _soreness);
-    final decision = PerformanceCoach(workouts, recovery, _learning).decide(now);
+    final goal = ProEngineAdapter.goalFrom(_goal, widget.history, now);
+    final decision =
+        PerformanceCoach(workouts, recovery, _learning).decide(now, goal: goal);
     final score = PerformanceScoreEngine.compute(workouts, decision, now);
     final next = AdaptivePlan.next(workouts, decision, now);
     final week = WeeklyReview.build(workouts, decision, now);
@@ -143,10 +149,15 @@ class _CoachScreenState extends State<CoachScreen> {
                 children: [
                   Row(children: [
                     Chip(
-                      label: Text(_modeLabel(decision.mode),
+                      label: Text(
+                          decision.hasEnoughData
+                              ? _modeLabel(decision.mode)
+                              : 'BUILDING BASELINE',
                           style: const TextStyle(
                               color: Colors.white, fontWeight: FontWeight.w800)),
-                      backgroundColor: _modeColor(decision.mode),
+                      backgroundColor: decision.hasEnoughData
+                          ? _modeColor(decision.mode)
+                          : Colors.grey,
                     ),
                     const SizedBox(width: 12),
                     Text('Confidence ${(decision.confidence * 100).round()}%'),

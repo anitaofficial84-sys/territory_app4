@@ -1,3 +1,4 @@
+import '../custom_goals.dart';
 import '../daily_activity.dart';
 import '../security/data_integrity.dart';
 import '../wearable_data.dart';
@@ -47,6 +48,19 @@ class ProEngineAdapter {
       }
     }
     return out;
+  }
+
+  /// The user's own goal as the coach sees it, or null when none is set.
+  static GoalSnapshot? goalFrom(
+      CustomGoal? goal, List<DailyActivity> history, DateTime now) {
+    if (goal == null) return null;
+    final valid = history.where(DataIntegrity.isValidDailyActivity).toList();
+    return GoalSnapshot(
+      label: CustomGoal.label(goal.metric),
+      unit: goal.unit,
+      progress: goal.progress(valid, now),
+      target: goal.target,
+    );
   }
 
   static String dayKey(DateTime d) =>
