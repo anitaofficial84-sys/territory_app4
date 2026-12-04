@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'activity_bridge.dart';
 import 'activity_model.dart';
+import 'app_flags.dart';
 import 'challenge_system.dart';
 import 'daily_activity.dart';
 import 'daily_activity_store.dart';
@@ -53,7 +54,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     }
     if (syncHealth) await _refreshHealth();
     final history = await _store.load();
-    final pro = await ProEntitlement.isActive();
+    final pro = await ProAccess.hasPro();
     ProBilling.refreshQuietly().then((granted) {
       if (granted && mounted) _load(syncHealth: false);
     });
@@ -254,9 +255,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           children: [
                             const Text('Territory Pro',
                                 style: TextStyle(fontWeight: FontWeight.w800)),
-                            Text(_pro
-                                ? 'Active'
-                                : '${ProPlan.priceLabel} / ${ProPlan.periodLabel}'),
+                            Text(proFreeForAll
+                                ? 'Free for everyone'
+                                : _pro
+                                    ? 'Active'
+                                    : '${ProPlan.priceLabel} / ${ProPlan.periodLabel}'),
                           ],
                         ),
                       ),
