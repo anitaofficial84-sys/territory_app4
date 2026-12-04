@@ -969,9 +969,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
    MarkerLayer(markers:[Marker(point:_center,width:54,height:54,child:_locationMarker())]),
    RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),
   ])),
-  Positioned(left:12,right:12,top:10,child:_mapTop()),
-  Positioned(right:12,top:112,child:_mapFab()),
-  Positioned(right:12,bottom:_recording?260:170,child:Column(children:[_roundButton(Icons.my_location,()=>_move(_center,null)),const SizedBox(height:9),_roundButton(Icons.explore,()=>_set('Heading ready'))])),
+  Positioned(right:12,bottom:_recording?260:170,child:Column(children:[_roundButton(Icons.my_location,()=>_move(_center,null))])),
   Positioned(left:12,right:12,bottom:12,child:_recording?_recordingSheet():(gameConceptEnabled?_suggestedSheet():_startSheet())),
   if(_loading)const Center(child:CircularProgressIndicator()),
  ])));
@@ -979,11 +977,8 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
 
 Widget _locationMarker()=>Stack(alignment:Alignment.center,children:[Container(width:48,height:48,decoration:BoxDecoration(color:const Color(0x3322D3EE),shape:BoxShape.circle)),CustomPaint(size:const Size(34,40),painter:_ConePainter()),Container(width:17,height:17,decoration:BoxDecoration(color:const Color(0xFF3B82F6),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3)))]);
 
-Widget _mapTop()=>Column(children:[Container(height:48,padding:const EdgeInsets.symmetric(horizontal:14),decoration:BoxDecoration(color:const Color(0xEE0E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(14)),child:Row(children:[const Icon(Icons.search,color:Color(0xFF8696A8),size:20),const SizedBox(width:8),const Expanded(child:Text('Zone ya jagah khojo',style:TextStyle(color:Color(0xFF8696A8),fontSize:14))),const Text('Targets ★',style:TextStyle(color:Color(0xFF22D3EE),fontWeight:FontWeight.w700,fontSize:13))])),const SizedBox(height:8),SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:['Mine','Rival','Neutral','Contested','Size','Decaying soon'].map((x)=>Padding(padding:const EdgeInsets.only(right:7),child:_chip(x,x=='Rival'))).toList()))]);
 
-Widget _chip(String x,bool on)=>Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:const Color(0xEE0E151E),border:Border.all(color:on?const Color(0xFF22D3EE):const Color(0xFF223142)),borderRadius:BorderRadius.circular(99)),child:Text(x,style:TextStyle(color:on?const Color(0xFF22D3EE):Colors.white,fontSize:12,fontWeight:FontWeight.w600)));
 
-Widget _mapFab()=>Column(children:[_roundButton(Icons.layers,_showLayers),const SizedBox(height:9),_roundButton(Icons.view_in_ar,()=>_set('3D view ready')),if(gameConceptEnabled)...[const SizedBox(height:9),_roundButton(Icons.grid_view,()=>_set('${_claimed.length} zones'))],const SizedBox(height:9),_roundButton(Icons.lock_outline,_showPrivacy)]);
 
 Widget _roundButton(IconData icon,VoidCallback onTap)=>Material(color:const Color(0xEE0E151E),shape:const CircleBorder(side:BorderSide(color:Color(0xFF223142))),child:InkWell(customBorder:const CircleBorder(),onTap:onTap,child:SizedBox(width:46,height:46,child:Icon(icon,color:Colors.white70,size:20))));
 
@@ -1004,11 +999,8 @@ Widget _metric(String v,String l)=>Expanded(child:Container(margin:const EdgeIns
 String _durShort(){final s=_started==null?0:DateTime.now().difference(_started!).inSeconds;return '${(s~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';}
 String _pace(){if(_distanceKm<=0||_movingSeconds<=0)return '--:--';final totalMinutes=_movingSeconds/60.0;final minPerKm=totalMinutes/_distanceKm;final mins=minPerKm.floor();final secs=((minPerKm-mins)*60).round();return '${mins.toString().padLeft(2,'0')}:${secs.toString().padLeft(2,'0')}';}
 
-void _showLayers(){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF0E151E),shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(_)=>Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Map style',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),const SizedBox(height:10),Wrap(spacing:8,children:['Standard','Heat','Winter','3D'].map((x)=>_option(x)).toList()),const SizedBox(height:14),const Text('Territory skin',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),const SizedBox(height:10),Wrap(spacing:8,children:['Neon','Lava','Ice','Camo'].map((x)=>_option(x)).toList())])));}
 
-Widget _option(String x)=>OutlinedButton(onPressed:()=>Navigator.pop(context),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF22D3EE),side:const BorderSide(color:Color(0xFF223142)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),child:Text(x));
 
-void _showPrivacy(){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF0E151E),shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(_)=>Column(mainAxisSize:MainAxisSize.min,children:[const Padding(padding:EdgeInsets.only(top:18),child:Text('Privacy',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800))),SwitchListTile(title:const Text('Fuzzy edges'),value:false,onChanged:(_){ }),SwitchListTile(title:const Text('Home zone mask (200 m)'),value:true,onChanged:(_){ }),SwitchListTile(title:const Text('Start/End hide'),value:true,onChanged:(_){ }),const SizedBox(height:12)]));}
 }
 
 class _ConePainter extends CustomPainter{ @override void paint(Canvas c,Size s){final p=Paint()..color=const Color(0x553B82F6);final q=ui.Path()..moveTo(s.width/2,0)..lineTo(s.width*.05,s.height*.9)..quadraticBezierTo(s.width/2,s.height*.55,s.width*.95,s.height*.9)..close();c.drawPath(q,p);} @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false; }
