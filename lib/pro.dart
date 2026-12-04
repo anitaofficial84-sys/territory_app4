@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_flags.dart';
 import 'billing.dart';
 
 /// Pro plan definition. Price is a single source of truth for the UI.
@@ -61,6 +62,15 @@ class ProEntitlement {
   }
 }
 
+/// What the app asks to decide whether Pro features are unlocked: free for
+/// everyone while [proFreeForAll] is on, otherwise a confirmed purchase.
+class ProAccess {
+  ProAccess._();
+
+  static Future<bool> hasPro({DateTime? now}) async =>
+      proFreeForAll || await ProEntitlement.isActive(now: now);
+}
+
 class BillingResult {
   final bool success;
   final String message;
@@ -117,7 +127,7 @@ class _ProScreenState extends State<ProScreen> {
   @override
   void initState() {
     super.initState();
-    ProEntitlement.isActive().then((v) {
+    ProAccess.hasPro().then((v) {
       if (mounted) setState(() => _active = v);
     });
     _gateway.localizedPrice().then((v) {
@@ -160,7 +170,7 @@ class _ProScreenState extends State<ProScreen> {
           const Icon(Icons.workspace_premium_rounded, size: 56, color: Colors.amber),
           const SizedBox(height: 12),
           Text(
-            _priceText,
+            proFreeForAll ? 'Free for everyone' : _priceText,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
           ),
@@ -186,7 +196,11 @@ class _ProScreenState extends State<ProScreen> {
             ),
           const SizedBox(height: 20),
           if (_active)
-            const Center(child: Chip(label: Text('Pro is active')))
+            Center(
+              child: Chip(
+                label: Text(proFreeForAll ? 'Unlocked for everyone' : 'Pro is active'),
+              ),
+            )
           else ...[
             FilledButton(
               onPressed: _busy ? null : () => _run(_gateway.purchase),
