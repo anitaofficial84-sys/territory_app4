@@ -808,6 +808,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       await _saveCells();
       await _saveProgress();
       if (activity != null) await _saveActivity(activity);
+      unawaited(CloudSync.pushProgress());
       if (!mounted) return;
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
