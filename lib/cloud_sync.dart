@@ -11,6 +11,10 @@ import 'activity_model.dart';
 class CloudSync {
   static const _activitiesKey = 'territory_activities_v2';
   static const _ownerKey = 'territory_sync_uid';
+  static const _cellsKey = 'territory_hex_cells';
+  static const _coinsKey = 'territory_coins';
+  static const _xpKey = 'territory_king_xp';
+  static const _carryKey = 'territory_coin_carry_m';
   // Firestore documents are limited to 1 MB, so very long routes are thinned
   // in the cloud copy only. The copy on the phone keeps every point.
   static const _maxPoints = 6000;
@@ -81,6 +85,7 @@ class CloudSync {
       }
       final list = merged.values.toList()
         ..sort((x, y) => x.started.compareTo(y.started));
+      await _syncProgress(prefs, switched: owner != null && owner != user.uid);
       await prefs.setString(_activitiesKey, encodeActivities(list));
       await prefs.setString(_ownerKey, user.uid);
     } catch (_) {}
@@ -92,10 +97,92 @@ class CloudSync {
     try {
       final col = _col();
       if (col == null) return;
+      await _progressDoc()?.delete();
       final snap = await col.get();
       for (final d in snap.docs) {
         await d.reference.delete();
       }
+    } catch (_) {}
+  }
+
+  static DocumentReference<Map<String, dynamic>>? _progressDoc() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('state')
+        .doc('progress');
+  }
+
+  /// Merges territory progress (claimed cells, coins, XP, coin carry
+  /// distance) with the cloud copy. Cells are a union; the counters only ever
+  /// grow, so the larger value wins. The cloud copy is only read from the
+  /// server, and nothing is written when that read fails, so an offline
+  /// reinstall can never overwrite real progress with an empty one.
+  static Future<void> _syncProgress(
+    SharedPreferences prefs, {
+    required bool switched,
+  }) async {
+    try {
+      final doc = _progressDoc();
+      if (doc == null) return;
+      final snap = await doc.get(const GetOptions(source: Source.server));
+      final data = snap.data() ?? <String, dynamic>{};
+      final cloudCells =
+          (data['cells'] as List?)?.map((e) => e.toString()).toSet() ??
+              <String>{};
+      final cloudCoins = (data['coins'] as num?)?.toInt() ?? 0;
+      final cloudXp = (data['xp'] as num?)?.toInt() ?? 0;
+      final cloudCarry = (data['carry_m'] as num?)?.toDouble() ?? 0.0;
+      final localCells = switched
+          ? <String>{}
+          : (prefs.getStringList(_cellsKey) ?? <String>[]).toSet();
+      final localCoins = switched ? 0 : (prefs.getInt(_coinsKey) ?? 0);
+      final localXp = switched ? 0 : (prefs.getInt(_xpKey) ?? 0);
+      final localCarry = switched ? 0.0 : (prefs.getDouble(_carryKey) ?? 0.0);
+      final cells = <String>{...cloudCells, ...localCells};
+      final coins = math.max(cloudCoins, localCoins);
+      final xp = math.max(cloudXp, localXp);
+      final carry = math.max(cloudCarry, localCarry);
+      await prefs.setStringList(_cellsKey, cells.toList());
+      await prefs.setInt(_coinsKey, coins);
+      await prefs.setInt(_xpKey, xp);
+      await prefs.setDouble(_carryKey, carry);
+      final changed = cells.length != cloudCells.length ||
+          coins != cloudCoins ||
+          xp != cloudXp ||
+          carry != cloudCarry;
+      if (changed) {
+        unawaited(_writeProgress(doc, cells, coins, xp, carry));
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> _writeProgress(
+    DocumentReference<Map<String, dynamic>> doc,
+    Set<String> cells,
+    int coins,
+    int xp,
+    double carry,
+  ) async {
+    try {
+      await doc.set({
+        'cells': cells.toList(),
+        'coins': coins,
+        'xp': xp,
+        'carry_m': carry,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+  }
+
+  /// Uploads progress after an activity is finished. Safe to call without
+  /// awaiting.
+  static Future<void> pushProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await _syncProgress(prefs, switched: false);
     } catch (_) {}
   }
 }
