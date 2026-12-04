@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
+import 'sync_status.dart';
 
 /// Backs activities up to Firestore under users/{uid}/activities so history
 /// survives uninstall, reinstall and a new phone. Local storage stays the
@@ -47,14 +48,21 @@ class CloudSync {
     return json;
   }
 
-  /// Uploads one finished activity. Safe to call without awaiting; Firestore
-  /// queues the write and sends it once the phone is online.
+  /// Uploads one finished activity and records its backup state. Safe to call
+  /// without awaiting: Firestore queues the write while the phone is offline,
+  /// so the state stays "waiting" until the server confirms it.
   static Future<void> pushActivity(Activity a) async {
     try {
       final col = _col();
       if (col == null) return;
-      await col.doc(_docId(a.id)).set(_toDoc(a));
-    } catch (_) {}
+      await SyncTracker.markPending(a.id);
+      col.doc(_docId(a.id)).set(_toDoc(a)).then(
+            (_) => SyncTracker.markSynced(a.id),
+            onError: (Object e) => SyncTracker.markFailed(a.id, e),
+          );
+    } catch (e) {
+      unawaited(SyncTracker.markFailed(a.id, e));
+    }
   }
 
   /// Merges cloud and local history for the signed-in user and uploads
@@ -79,6 +87,7 @@ class CloudSync {
           ? <Activity>[]
           : decodeActivities(prefs.getString(_activitiesKey));
       final merged = <String, Activity>{...cloud};
+      unawaited(SyncTracker.markManySynced(cloud.keys));
       for (final a in local) {
         merged[a.id] = a;
         if (!cloud.containsKey(a.id)) unawaited(pushActivity(a));
@@ -88,7 +97,10 @@ class CloudSync {
       await _syncProgress(prefs, switched: owner != null && owner != user.uid);
       await prefs.setString(_activitiesKey, encodeActivities(list));
       await prefs.setString(_ownerKey, user.uid);
-    } catch (_) {}
+      SyncTracker.clearError();
+    } catch (e) {
+      SyncTracker.recordError(e);
+    }
   }
 
   /// Removes the signed-in user's cloud activities. Must run before the
