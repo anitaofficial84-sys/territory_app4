@@ -26,6 +26,7 @@ import 'account_deletion.dart';
 import 'activity_replay.dart';
 import 'cloud_sync.dart';
 import 'background_guard.dart';
+import 'recording_draft.dart';
 
 const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
 Future<void> main() async {
@@ -739,9 +740,9 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
-class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{final MapController _map=MapController();StreamSubscription<Position>? _gps;DateTime? _lastFixAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:15,minimumMovementM:1.5));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
+class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{final MapController _map=MapController();StreamSubscription<Position>? _gps;DateTime? _lastFixAt;DateTime? _lastDraftAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:15,minimumMovementM:1.5));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_territoryEngine=TerritoryEngine();_load();_locate();}
- Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_territoryEngine.ownedCells.addAll(_claimed);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_territoryEngine.ownedCells.addAll(_claimed);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});unawaited(_offerDraftRecovery());}
  Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_lastAccuracy=p.accuracy;_status='Ready';});_move(_center,16);}catch(_){_set('Could not get GPS fix');}}
  Future<void> startRecording() async {
     if (_recording || _starting || _finishing) return;
@@ -768,6 +769,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
         _movingSeconds=0; _elevationGain=0; _lastAltitude=0; _maxSpeed=0; _newCells=0;
         _rejected=0; _candidate=null; _candidateHits=0; _lastRawFix=null;
         _lastRawTimestamp=null; _resumeGap=false; _smoother.reset(); _gpsEngine.reset(); _status='Recording activity';
+        RecordingDraft.begin(); _lastDraftAt=null;
       });
       _subscribe();
     } catch (_) { _set('Could not start GPS recording'); }
@@ -775,7 +777,10 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
+    if (state != AppLifecycleState.resumed) {
+      _maybePersistDraft(force: true);
+      return;
+    }
     if (!_recording || _paused || _finishing) return;
     final last = _lastFixAt;
     final stale = _gps == null ||
@@ -808,6 +813,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       await _saveCells();
       await _saveProgress();
       if (activity != null) await _saveActivity(activity);
+      await RecordingDraft.clear();
       unawaited(CloudSync.pushProgress());
       if (!mounted) return;
       final prefs = await SharedPreferences.getInstance();
@@ -827,6 +833,42 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
         const SnackBar(content:Text('Activity save nahi ho payi. Dobara try karo.')),
       );
     }
+  }
+  void _maybePersistDraft({bool force = false}) {
+    if (!_recording || _finishing) return;
+    final now = DateTime.now();
+    final last = _lastDraftAt;
+    if (!force && last != null && now.difference(last) < const Duration(seconds: 20)) return;
+    _lastDraftAt = now;
+    final a = _buildActivity();
+    if (a != null) unawaited(RecordingDraft.save(a));
+  }
+  Future<void> _offerDraftRecovery() async {
+    final a = await RecordingDraft.load();
+    if (a == null || !mounted || _recording || _starting) return;
+    final km = a.distanceKm.toStringAsFixed(2);
+    final mins = (a.elapsedSeconds / 60).round();
+    final save = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Unfinished activity found'),
+        content: Text('Your last recording stopped before it was finished: $km km in about $mins min. Save it to your history?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Discard')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Save activity')),
+        ],
+      ),
+    );
+    if (save == true) {
+      await _saveActivity(a);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Recovered activity saved')),
+        );
+      }
+    }
+    await RecordingDraft.clear();
   }
   Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
  void _onPosition(Position p) {
@@ -909,6 +951,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       _center = point; _lastAccuracy = p.accuracy;
       _status = 'Recording \u2022 ${_route.length} GPS points';
     });
+    _maybePersistDraft();
     _move(point, null);
   }
  Future<void> _saveProgress()async{final p=await SharedPreferences.getInstance();await p.setDouble(_carryKey,_carryM);}
