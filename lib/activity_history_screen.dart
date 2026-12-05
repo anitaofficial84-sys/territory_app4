@@ -1,33 +1,87 @@
 import 'package:flutter/material.dart';
-import 'activity_model.dart';
 
-class ActivityHistoryScreen extends StatelessWidget {
+import 'activity_model.dart';
+import 'cloud_sync.dart';
+import 'sync_status.dart';
+
+class ActivityHistoryScreen extends StatefulWidget {
   const ActivityHistoryScreen({super.key, required this.activities, required this.onOpen});
   final List<Activity> activities;
   final void Function(Activity) onOpen;
 
+  @override
+  State<ActivityHistoryScreen> createState() => _ActivityHistoryScreenState();
+}
+
+class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
+  bool _retrying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SyncTracker.load();
+  }
+
   String _dur(int s) => '${(s~/3600).toString().padLeft(2,'0')}:${((s%3600)~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';
   String _pace(double v) => v <= 0 ? '--:--' : '${v.floor()}:${((v-v.floor())*60).round().toString().padLeft(2,'0')}';
 
+  Future<void> _retry() async {
+    setState(() => _retrying = true);
+    try {
+      await CloudSync.sync().timeout(const Duration(seconds: 12), onTimeout: () {});
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+    if (!mounted) return;
+    final msg = SyncTracker.hasUnsynced
+        ? 'Some activities are still waiting. Check your connection and try again.'
+        : 'All activities are backed up.';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Activity history')),
-    body: activities.isEmpty
-        ? const Center(child: Text('No saved activities yet.'))
-        : ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: activities.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (_, i) {
-              final a = activities[activities.length - 1 - i];
-              return Card(elevation: 0, child: ListTile(
-                onTap: () => onOpen(a),
-                leading: const CircleAvatar(child: Icon(Icons.directions_run)),
-                title: Text('${a.distanceKm.toStringAsFixed(2)} km • ${a.sport}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${_pace(a.avgPaceMinPerKm)}/km • ${_dur(a.movingSeconds)} • ${a.elevationGainM.round()} m'),
-                trailing: Text('+${a.newCells} cells'),
-              ));
+  Widget build(BuildContext context) {
+    final activities = widget.activities;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Activity history'),
+        actions: [
+          ValueListenableBuilder<int>(
+            valueListenable: SyncTracker.version,
+            builder: (_, __, ___) {
+              if (!SyncTracker.hasUnsynced) return const SizedBox.shrink();
+              return TextButton.icon(
+                onPressed: _retrying ? null : _retry,
+                icon: const Icon(Icons.sync),
+                label: Text(_retrying ? 'Syncing...' : 'Retry sync'),
+              );
             },
           ),
-  );
+        ],
+      ),
+      body: activities.isEmpty
+          ? const Center(child: Text('No saved activities yet.'))
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: activities.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (_, i) {
+                final a = activities[activities.length - 1 - i];
+                return Card(elevation: 0, child: ListTile(
+                  onTap: () => widget.onOpen(a),
+                  leading: const CircleAvatar(child: Icon(Icons.directions_run)),
+                  title: Text('${a.distanceKm.toStringAsFixed(2)} km • ${a.sport}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${_pace(a.avgPaceMinPerKm)}/km • ${_dur(a.movingSeconds)} • ${a.elevationGainM.round()} m'),
+                      SyncStatusChip(activityId: a.id),
+                    ],
+                  ),
+                  trailing: Text('+${a.newCells} cells'),
+                ));
+              },
+            ),
+    );
+  }
 }
