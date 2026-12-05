@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'strength_models.dart';
 import 'strength_stats.dart';
+import 'sync_status.dart';
 import 'units_pref.dart';
 import 'workout_store.dart';
+import 'workout_sync.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -22,6 +26,7 @@ class StrengthScreen extends StatefulWidget {
 class _StrengthScreenState extends State<StrengthScreen> {
   List<Workout> _workouts = const [];
   bool _loading = true;
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -32,6 +37,16 @@ class _StrengthScreenState extends State<StrengthScreen> {
   Future<void> _init() async {
     await UnitPrefs.load();
     await _reload();
+    await _syncNow();
+  }
+
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    final changed = await WorkoutSync.sync();
+    if (!mounted) return;
+    setState(() => _syncing = false);
+    if (changed) await _reload();
   }
 
   Future<void> _reload() async {
@@ -73,6 +88,7 @@ class _StrengthScreenState extends State<StrengthScreen> {
     );
     if (ok != true) return;
     await WorkoutStore.delete(w.id);
+    unawaited(WorkoutSync.pushDelete(w.id));
     await _reload();
   }
 
@@ -129,7 +145,24 @@ class _StrengthScreenState extends State<StrengthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Strength training')),
+      appBar: AppBar(
+        title: const Text('Strength training'),
+        actions: [
+          ValueListenableBuilder<int>(
+            valueListenable: SyncTracker.version,
+            builder: (_, __, ___) {
+              if (!SyncTracker.hasUnsyncedWithPrefix('workout:')) {
+                return const SizedBox.shrink();
+              }
+              return TextButton.icon(
+                onPressed: _syncing ? null : _syncNow,
+                icon: const Icon(Icons.sync),
+                label: Text(_syncing ? 'Syncing...' : 'Retry sync'),
+              );
+            },
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(),
         icon: const Icon(Icons.add),
@@ -176,11 +209,16 @@ class _StrengthScreenState extends State<StrengthScreen> {
                             _date(w.started),
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
-                          subtitle: Text(
-                            '${w.exercises.map((e) => e.name).join(', ')}\n'
-                            '${w.setCount} sets - volume ${formatWeight(w.volumeKg, unit)} ${unitLabel(unit)}',
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${w.exercises.map((e) => e.name).join(', ')}\n'
+                                '${w.setCount} sets - volume ${formatWeight(w.volumeKg, unit)} ${unitLabel(unit)}',
+                              ),
+                              SyncStatusChip(activityId: WorkoutSync.trackerId(w.id)),
+                            ],
                           ),
-                          isThreeLine: true,
                           trailing: IconButton(
                             tooltip: 'Delete workout',
                             icon: const Icon(Icons.delete_outline),
@@ -378,6 +416,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     );
     try {
       await WorkoutStore.save(workout);
+      unawaited(WorkoutSync.pushWorkout(workout));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
