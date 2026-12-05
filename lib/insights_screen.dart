@@ -1,3 +1,4 @@
+import 'activity_store.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,7 +49,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   Future<void> _load({bool syncHealth = true}) async {
     final prefs = await SharedPreferences.getInstance();
-    final activities = decodeActivities(prefs.getString(_activitiesKey));
+    final activities = await ActivityStore.loadAll();
     if (activities.isNotEmpty) {
       await DailyActivityBridge.recordSaved(activities, store: _store);
     }
