@@ -1,3 +1,4 @@
+import 'activity_store.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
@@ -71,8 +72,9 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       // The core Home data remains usable if the Phase 2 layer is unavailable.
     }
-    setState(() {
-      _activities = decodeActivities(p.getString(_activitiesKey));
+    final loadedActivities = await ActivityStore.loadAll();
+      setState(() {
+      _activities = loadedActivities;
       _cells = (p.getStringList(_cellsKey) ?? <String>[]).length;
       _coins = p.getInt(_coinsKey) ?? 0;
       _xp = p.getInt(_xpKey) ?? 0;
