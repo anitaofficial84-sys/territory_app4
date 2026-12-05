@@ -1,0 +1,422 @@
+import 'dart:ui' show Offset;
+
+/// A stick-figure skeleton in a unit square: x goes right, y goes down and the
+/// ground is at y = 0.94. Limb A is the near side, limb B the far side.
+class Pose {
+  const Pose(
+    this.head,
+    this.neck,
+    this.hip,
+    this.elbowA,
+    this.handA,
+    this.elbowB,
+    this.handB,
+    this.kneeA,
+    this.footA,
+    this.kneeB,
+    this.footB,
+  );
+
+  final Offset head;
+  final Offset neck;
+  final Offset hip;
+  final Offset elbowA;
+  final Offset handA;
+  final Offset elbowB;
+  final Offset handB;
+  final Offset kneeA;
+  final Offset footA;
+  final Offset kneeB;
+  final Offset footB;
+
+  List<Offset> get joints => [
+        head,
+        neck,
+        hip,
+        elbowA,
+        handA,
+        elbowB,
+        handB,
+        kneeA,
+        footA,
+        kneeB,
+        footB,
+      ];
+
+  static Pose lerp(Pose a, Pose b, double t) {
+    Offset l(Offset x, Offset y) => Offset.lerp(x, y, t)!;
+    return Pose(
+      l(a.head, b.head),
+      l(a.neck, b.neck),
+      l(a.hip, b.hip),
+      l(a.elbowA, b.elbowA),
+      l(a.handA, b.handA),
+      l(a.elbowB, b.elbowB),
+      l(a.handB, b.handB),
+      l(a.kneeA, b.kneeA),
+      l(a.footA, b.footA),
+      l(a.kneeB, b.kneeB),
+      l(a.footB, b.footB),
+    );
+  }
+}
+
+enum ExerciseMode { reps, timed }
+
+class Exercise {
+  const Exercise({
+    required this.id,
+    required this.name,
+    required this.mode,
+    required this.how,
+    required this.tip,
+    required this.focus,
+    required this.poseA,
+    required this.poseB,
+    required this.cycleMs,
+  });
+
+  final String id;
+  final String name;
+  final ExerciseMode mode;
+  final String how;
+  final String tip;
+  final String focus;
+  final Pose poseA;
+  final Pose poseB;
+
+  /// Time for one full repetition (pose A to pose B and back).
+  final int cycleMs;
+}
+
+// head, neck, hip, elbowA, handA, elbowB, handB, kneeA, footA, kneeB, footB
+const Pose _standing = Pose(
+  Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
+  Offset(0.42, 0.38), Offset(0.41, 0.53),
+  Offset(0.58, 0.38), Offset(0.59, 0.53),
+  Offset(0.46, 0.74), Offset(0.45, 0.92),
+  Offset(0.54, 0.74), Offset(0.55, 0.92),
+);
+
+const Pose _jackDown = Pose(
+  Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
+  Offset(0.43, 0.38), Offset(0.44, 0.54),
+  Offset(0.57, 0.38), Offset(0.56, 0.54),
+  Offset(0.48, 0.74), Offset(0.47, 0.92),
+  Offset(0.52, 0.74), Offset(0.53, 0.92),
+);
+
+const Pose _jackUp = Pose(
+  Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
+  Offset(0.38, 0.14), Offset(0.32, 0.03),
+  Offset(0.62, 0.14), Offset(0.68, 0.03),
+  Offset(0.38, 0.74), Offset(0.30, 0.92),
+  Offset(0.62, 0.74), Offset(0.70, 0.92),
+);
+
+const Pose _squatDown = Pose(
+  Offset(0.50, 0.30), Offset(0.50, 0.40), Offset(0.50, 0.68),
+  Offset(0.40, 0.50), Offset(0.46, 0.44),
+  Offset(0.60, 0.50), Offset(0.54, 0.44),
+  Offset(0.34, 0.80), Offset(0.40, 0.92),
+  Offset(0.66, 0.80), Offset(0.60, 0.92),
+);
+
+const Pose _pushUp = Pose(
+  Offset(0.87, 0.36), Offset(0.78, 0.42), Offset(0.45, 0.58),
+  Offset(0.79, 0.61), Offset(0.80, 0.80),
+  Offset(0.79, 0.61), Offset(0.80, 0.80),
+  Offset(0.275, 0.69), Offset(0.10, 0.80),
+  Offset(0.275, 0.69), Offset(0.10, 0.80),
+);
+
+const Pose _pushDown = Pose(
+  Offset(0.87, 0.62), Offset(0.78, 0.66), Offset(0.45, 0.72),
+  Offset(0.68, 0.76), Offset(0.80, 0.80),
+  Offset(0.68, 0.76), Offset(0.80, 0.80),
+  Offset(0.275, 0.76), Offset(0.10, 0.80),
+  Offset(0.275, 0.76), Offset(0.10, 0.80),
+);
+
+const Pose _plankHigh = Pose(
+  Offset(0.84, 0.43), Offset(0.74, 0.49), Offset(0.42, 0.56),
+  Offset(0.74, 0.78), Offset(0.86, 0.80),
+  Offset(0.74, 0.78), Offset(0.86, 0.80),
+  Offset(0.26, 0.68), Offset(0.10, 0.80),
+  Offset(0.26, 0.68), Offset(0.10, 0.80),
+);
+
+const Pose _plankLow = Pose(
+  Offset(0.84, 0.46), Offset(0.74, 0.52), Offset(0.42, 0.63),
+  Offset(0.74, 0.78), Offset(0.86, 0.80),
+  Offset(0.74, 0.78), Offset(0.86, 0.80),
+  Offset(0.26, 0.72), Offset(0.10, 0.80),
+  Offset(0.26, 0.72), Offset(0.10, 0.80),
+);
+
+const Pose _lungeStand = Pose(
+  Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
+  Offset(0.47, 0.38), Offset(0.50, 0.52),
+  Offset(0.47, 0.38), Offset(0.50, 0.52),
+  Offset(0.52, 0.74), Offset(0.52, 0.92),
+  Offset(0.48, 0.74), Offset(0.48, 0.92),
+);
+
+const Pose _lungeDown = Pose(
+  Offset(0.52, 0.26), Offset(0.52, 0.36), Offset(0.52, 0.64),
+  Offset(0.49, 0.48), Offset(0.52, 0.60),
+  Offset(0.49, 0.48), Offset(0.52, 0.60),
+  Offset(0.72, 0.70), Offset(0.72, 0.92),
+  Offset(0.40, 0.86), Offset(0.22, 0.92),
+);
+
+const Pose _climbA = Pose(
+  Offset(0.87, 0.36), Offset(0.78, 0.42), Offset(0.45, 0.58),
+  Offset(0.79, 0.61), Offset(0.80, 0.80),
+  Offset(0.79, 0.61), Offset(0.80, 0.80),
+  Offset(0.62, 0.68), Offset(0.56, 0.80),
+  Offset(0.275, 0.69), Offset(0.10, 0.80),
+);
+
+const Pose _climbB = Pose(
+  Offset(0.87, 0.36), Offset(0.78, 0.42), Offset(0.45, 0.58),
+  Offset(0.79, 0.61), Offset(0.80, 0.80),
+  Offset(0.79, 0.61), Offset(0.80, 0.80),
+  Offset(0.275, 0.69), Offset(0.10, 0.80),
+  Offset(0.62, 0.68), Offset(0.56, 0.80),
+);
+
+const Pose _kneeLeft = Pose(
+  Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
+  Offset(0.38, 0.40), Offset(0.40, 0.28),
+  Offset(0.62, 0.40), Offset(0.60, 0.52),
+  Offset(0.43, 0.56), Offset(0.44, 0.72),
+  Offset(0.55, 0.74), Offset(0.55, 0.92),
+);
+
+const Pose _kneeRight = Pose(
+  Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
+  Offset(0.38, 0.40), Offset(0.40, 0.52),
+  Offset(0.62, 0.40), Offset(0.60, 0.28),
+  Offset(0.45, 0.74), Offset(0.45, 0.92),
+  Offset(0.57, 0.56), Offset(0.56, 0.72),
+);
+
+const Pose _bridgeDown = Pose(
+  Offset(0.11, 0.84), Offset(0.20, 0.84), Offset(0.50, 0.84),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.68, 0.62), Offset(0.78, 0.88),
+  Offset(0.68, 0.62), Offset(0.78, 0.88),
+);
+
+const Pose _bridgeUp = Pose(
+  Offset(0.11, 0.84), Offset(0.20, 0.84), Offset(0.50, 0.62),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.70, 0.64), Offset(0.78, 0.88),
+  Offset(0.70, 0.64), Offset(0.78, 0.88),
+);
+
+const List<Exercise> kExercises = [
+  Exercise(
+    id: 'jumping_jacks',
+    name: 'Jumping jacks',
+    mode: ExerciseMode.timed,
+    how: 'Jump your feet apart while raising both arms overhead, then jump back to the start.',
+    tip: 'Land softly on the balls of your feet.',
+    focus: 'Full-body cardio',
+    poseA: _jackDown,
+    poseB: _jackUp,
+    cycleMs: 1000,
+  ),
+  Exercise(
+    id: 'squats',
+    name: 'Squats',
+    mode: ExerciseMode.reps,
+    how: 'Feet shoulder-width apart. Sit your hips back and down with your chest up, then stand tall.',
+    tip: 'Keep your knees in line with your toes.',
+    focus: 'Legs and glutes',
+    poseA: _standing,
+    poseB: _squatDown,
+    cycleMs: 2400,
+  ),
+  Exercise(
+    id: 'push_ups',
+    name: 'Push-ups',
+    mode: ExerciseMode.reps,
+    how: 'Hands under your shoulders, body in one straight line. Lower your chest toward the floor, then push back up.',
+    tip: 'Too hard? Do them on your knees.',
+    focus: 'Chest, arms and core',
+    poseA: _pushUp,
+    poseB: _pushDown,
+    cycleMs: 2200,
+  ),
+  Exercise(
+    id: 'plank',
+    name: 'Plank',
+    mode: ExerciseMode.timed,
+    how: 'Rest on your forearms with your body in a straight line from head to heels. Hold still and breathe.',
+    tip: 'Do not let your hips sag or rise.',
+    focus: 'Core',
+    poseA: _plankHigh,
+    poseB: _plankLow,
+    cycleMs: 3000,
+  ),
+  Exercise(
+    id: 'lunges',
+    name: 'Lunges',
+    mode: ExerciseMode.reps,
+    how: 'Step forward and lower until both knees bend about 90 degrees, then push back up. Alternate legs.',
+    tip: 'Keep your front knee over your ankle.',
+    focus: 'Legs and balance',
+    poseA: _lungeStand,
+    poseB: _lungeDown,
+    cycleMs: 2600,
+  ),
+  Exercise(
+    id: 'mountain_climbers',
+    name: 'Mountain climbers',
+    mode: ExerciseMode.timed,
+    how: 'From a high plank, drive your knees toward your chest one after the other at a steady pace.',
+    tip: 'Keep your hips low and your shoulders over your hands.',
+    focus: 'Cardio and core',
+    poseA: _climbA,
+    poseB: _climbB,
+    cycleMs: 900,
+  ),
+  Exercise(
+    id: 'high_knees',
+    name: 'High knees',
+    mode: ExerciseMode.timed,
+    how: 'Run on the spot, lifting each knee to hip height and pumping your arms.',
+    tip: 'Stay on the balls of your feet.',
+    focus: 'Cardio',
+    poseA: _kneeLeft,
+    poseB: _kneeRight,
+    cycleMs: 800,
+  ),
+  Exercise(
+    id: 'glute_bridge',
+    name: 'Glute bridge',
+    mode: ExerciseMode.reps,
+    how: 'Lie on your back with knees bent and feet flat. Push through your heels to lift your hips, squeeze, then lower.',
+    tip: 'Do not arch your lower back.',
+    focus: 'Glutes and hamstrings',
+    poseA: _bridgeDown,
+    poseB: _bridgeUp,
+    cycleMs: 2600,
+  ),
+];
+
+final Map<String, Exercise> _byId = {
+  for (final e in kExercises) e.id: e,
+};
+
+Exercise exerciseById(String id) {
+  final e = _byId[id];
+  if (e == null) throw ArgumentError('Unknown exercise $id');
+  return e;
+}
+
+/// One exercise inside a session. [amount] is reps or seconds, depending on
+/// the exercise mode.
+class SessionStep {
+  const SessionStep(this.exerciseId, this.amount);
+  final String exerciseId;
+  final int amount;
+}
+
+class TrainingSession {
+  const TrainingSession({
+    required this.id,
+    required this.name,
+    required this.level,
+    required this.blurb,
+    required this.restSeconds,
+    required this.steps,
+  });
+
+  final String id;
+  final String name;
+  final String level;
+  final String blurb;
+  final int restSeconds;
+  final List<SessionStep> steps;
+
+  int get totalSeconds {
+    var total = 0;
+    for (final s in steps) {
+      final e = exerciseById(s.exerciseId);
+      total += e.mode == ExerciseMode.timed
+          ? s.amount
+          : (s.amount * e.cycleMs / 1000).round();
+    }
+    if (steps.length > 1) total += restSeconds * (steps.length - 1);
+    return total;
+  }
+
+  int get minutes {
+    final m = (totalSeconds / 60).ceil();
+    return m < 1 ? 1 : m;
+  }
+}
+
+const List<TrainingSession> kSessions = [
+  TrainingSession(
+    id: 'beginner_full_body',
+    name: 'Beginner full body',
+    level: 'Beginner',
+    blurb: 'A gentle start that moves every part of your body.',
+    restSeconds: 30,
+    steps: [
+      SessionStep('jumping_jacks', 30),
+      SessionStep('squats', 10),
+      SessionStep('push_ups', 6),
+      SessionStep('plank', 20),
+      SessionStep('lunges', 8),
+      SessionStep('glute_bridge', 10),
+    ],
+  ),
+  TrainingSession(
+    id: 'cardio_burst',
+    name: 'Cardio burst',
+    level: 'Medium',
+    blurb: 'Short, fast and good for a quick sweat.',
+    restSeconds: 20,
+    steps: [
+      SessionStep('jumping_jacks', 40),
+      SessionStep('high_knees', 40),
+      SessionStep('mountain_climbers', 30),
+      SessionStep('squats', 15),
+      SessionStep('high_knees', 30),
+    ],
+  ),
+  TrainingSession(
+    id: 'legs_and_glutes',
+    name: 'Legs and glutes',
+    level: 'Medium',
+    blurb: 'Lower-body strength with no equipment.',
+    restSeconds: 25,
+    steps: [
+      SessionStep('squats', 15),
+      SessionStep('lunges', 12),
+      SessionStep('glute_bridge', 15),
+      SessionStep('high_knees', 30),
+    ],
+  ),
+  TrainingSession(
+    id: 'core_strength',
+    name: 'Core strength',
+    level: 'Medium',
+    blurb: 'Plank-based work for a strong middle.',
+    restSeconds: 20,
+    steps: [
+      SessionStep('plank', 30),
+      SessionStep('mountain_climbers', 30),
+      SessionStep('glute_bridge', 12),
+      SessionStep('push_ups', 8),
+      SessionStep('plank', 30),
+    ],
+  ),
+];
