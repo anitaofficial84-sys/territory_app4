@@ -1,3 +1,4 @@
+import 'activity_store.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,7 +52,7 @@ class _ProToolsSectionState extends State<ProToolsSection> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final activities = decodeActivities(prefs.getString(_activitiesKey));
+    final activities = await ActivityStore.loadAll();
     final goal = await CustomGoalStore.load();
     if (!mounted) return;
     setState(() {
