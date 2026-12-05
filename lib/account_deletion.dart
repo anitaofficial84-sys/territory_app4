@@ -1,3 +1,4 @@
+import 'workout_store.dart';
 import 'activity_store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +66,7 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.clear();
   await ActivityStore.clear();
+  await WorkoutStore.clear();
   messenger.showSnackBar(const SnackBar(content: Text('Account deleted.')));
   return DeleteAccountResult.deleted;
 }
