@@ -1,3 +1,4 @@
+import 'activity_store.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -85,7 +86,7 @@ class CloudSync {
       final owner = prefs.getString(_ownerKey);
       final local = (owner != null && owner != user.uid)
           ? <Activity>[]
-          : decodeActivities(prefs.getString(_activitiesKey));
+          : await ActivityStore.loadAll();
       final merged = <String, Activity>{...cloud};
       unawaited(SyncTracker.markManySynced(cloud.keys));
       for (final a in local) {
@@ -95,7 +96,7 @@ class CloudSync {
       final list = merged.values.toList()
         ..sort((x, y) => x.started.compareTo(y.started));
       await _syncProgress(prefs, switched: owner != null && owner != user.uid);
-      await prefs.setString(_activitiesKey, encodeActivities(list));
+      await ActivityStore.replaceAll(list);
       await prefs.setString(_ownerKey, user.uid);
       SyncTracker.clearError();
     } catch (e) {
