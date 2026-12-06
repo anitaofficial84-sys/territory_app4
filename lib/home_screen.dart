@@ -50,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
   PathSuggestion? _pathSuggestion;
   Challenge? _primaryChallenge;
   double _challengeProgress = 0;
+  bool _phase2Loading = true;
 
   @override
   void initState() {
@@ -82,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _pathSuggestion = suggestion;
       _primaryChallenge = challenge;
       _challengeProgress = challengeProgress;
+      _phase2Loading = false;
     });
   }
 
@@ -161,8 +163,6 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 18),
             _achievementGoalRow(),
             const SizedBox(height: 18),
-            _communityCard(),
-            const SizedBox(height: 18),
             _quickStats(),
           ],
         ),
@@ -202,28 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        _iconButton(Icons.search),
-        const SizedBox(width: 6),
-        _iconButton(Icons.notifications_none_rounded),
-        const SizedBox(width: 6),
-        _iconButton(Icons.settings_outlined),
       ],
-    );
-  }
-
-  Widget _iconButton(IconData icon) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () {},
-        child: SizedBox(
-          width: 41,
-          height: 41,
-          child: Icon(icon, color: _ink, size: 21),
-        ),
-      ),
     );
   }
 
@@ -275,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       : 'Fitness tracker',
                   style: const TextStyle(
                       color: _muted,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700),
                 ),
                 if (gameConceptEnabled) ...[const SizedBox(height: 9),
@@ -297,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               const Text('Total Distance',
-                  style: TextStyle(fontSize: 9, color: _muted)),
+                  style: TextStyle(fontSize: 11, color: _muted)),
               const SizedBox(height: 3),
               Text(_totalKm.toStringAsFixed(1) + ' km',
                   style: const TextStyle(
@@ -316,6 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final suggestion = _pathSuggestion;
     final challenge = _primaryChallenge;
     if (p == null || suggestion == null || challenge == null) {
+      if (!_phase2Loading) return const SizedBox.shrink();
       return _card(
         child: const Row(
           children: [
@@ -342,7 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
               ),
               Text(p.trend.toUpperCase(),
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: _greenDark)),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _greenDark)),
             ],
           ),
           const SizedBox(height: 12),
@@ -368,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w900, color: _ink)),
                 const SizedBox(height: 4),
                 Text(suggestion.action,
-                    style: const TextStyle(fontSize: 11, height: 1.35, color: _muted)),
+                    style: const TextStyle(fontSize: 12, height: 1.35, color: _muted)),
               ],
             ),
           ),
@@ -378,10 +358,10 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Text(challenge.title + '  •  ' +
                     (_challengeProgress * 100).round().toString() + '%',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _ink)),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ink)),
               ),
               Text(challenge.target.toString(),
-                  style: const TextStyle(fontSize: 10, color: _muted)),
+                  style: const TextStyle(fontSize: 11, color: _muted)),
             ],
           ),
           const SizedBox(height: 6),
@@ -407,7 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(value,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _ink)),
           const SizedBox(height: 3),
-          Text(label, style: const TextStyle(fontSize: 9, color: _muted)),
+          Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
         ],
       ),
     );
@@ -477,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const Align(
             alignment: Alignment.centerRight,
             child: Text('Weekly goal',
-                style: TextStyle(fontSize: 9, color: _muted)),
+                style: TextStyle(fontSize: 11, color: _muted)),
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -507,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 5),
                       Text(labels[i],
                           style: const TextStyle(
-                              fontSize: 9,
+                              fontSize: 11,
                               color: _muted,
                               fontWeight: FontWeight.w800)),
                     ],
@@ -519,7 +499,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 3),
           Text(_weekKm.toStringAsFixed(1) + ' / 50 km this week',
               style: const TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   color: _muted,
                   fontWeight: FontWeight.w600)),
         ],
@@ -538,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   fontWeight: FontWeight.w900,
                   color: _ink)),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 9, color: _muted)),
+          Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
         ],
       ),
     );
@@ -555,9 +535,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final items = <List<dynamic>>[
       [Icons.play_circle_fill_rounded, 'Start', 'Activity', widget.onRecord],
       [Icons.location_on_rounded, 'Explore', 'Map', widget.onOpenMap],
-      [Icons.emoji_events_rounded, 'Challenges', '', () => _soon('Challenges')],
       [Icons.bar_chart_rounded, 'Stats', '', () => widget.onOpenHistory(_activities)],
-      [Icons.person_rounded, 'Profile', '', () => _soon('Profile')],
     ];
 
     return Row(
@@ -580,13 +558,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(item[1] as String,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w900,
                               color: _ink)),
                       if ((item[2] as String).isNotEmpty)
                         Text(item[2] as String,
                             style: const TextStyle(
-                                fontSize: 9,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w800,
                                 color: _ink)),
                     ],
@@ -597,15 +575,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       }).toList(),
-    );
-  }
-
-  void _soon(String name) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(name + ' is coming in the next feature phase.'),
-        behavior: SnackBarBehavior.floating,
-      ),
     );
   }
 
@@ -672,7 +641,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   '/km',
                               style: const TextStyle(
                                   color: Colors.white70,
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700),
                             ),
                           ],
@@ -699,14 +668,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           a.started.year.toString(),
                       style: const TextStyle(
                           color: _muted,
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700),
                     ),
                   ),
                   const Text('View activity',
                       style: TextStyle(
                           color: _greenDark,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w900)),
                   const Icon(Icons.chevron_right, color: _greenDark),
                 ],
@@ -733,7 +702,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(text,
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800)),
           ],
         ),
@@ -775,7 +744,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _cardHeader('Your Goal', 'Edit', () => _soon('Goals')),
+                _cardHeader('Your Goal'),
                 const SizedBox(height: 13),
                 Row(
                   children: [
@@ -794,7 +763,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Text((goal * 100).round().toString() + '%',
                               style: const TextStyle(
-                                  fontSize: 11, fontWeight: FontWeight.w900)),
+                                  fontSize: 12, fontWeight: FontWeight.w900)),
                         ],
                       ),
                     ),
@@ -805,11 +774,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           const Text('Run 100 km',
                               style: TextStyle(
-                                  fontSize: 11, fontWeight: FontWeight.w900)),
+                                  fontSize: 12, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 4),
                           Text(_weekKm.toStringAsFixed(0) + ' / 100 km',
                               style: const TextStyle(
-                                  fontSize: 9, color: _muted)),
+                                  fontSize: 11, color: _muted)),
                           const SizedBox(height: 6),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
@@ -834,24 +803,25 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _cardHeader(String title, String action, VoidCallback onTap) {
+  Widget _cardHeader(String title, [String? action, VoidCallback? onTap]) {
     return Row(
       children: [
         Text(title,
             style: const TextStyle(
                 fontSize: 14, fontWeight: FontWeight.w900, color: _ink)),
         const Spacer(),
-        InkWell(
-          onTap: onTap,
-          child: Row(
-            children: [
-              Text(action,
-                  style: const TextStyle(
-                      fontSize: 10, fontWeight: FontWeight.w800)),
-              const Icon(Icons.chevron_right, size: 15),
-            ],
+        if (action != null && onTap != null)
+          InkWell(
+            onTap: onTap,
+            child: Row(
+              children: [
+                Text(action,
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w800)),
+                const Icon(Icons.chevron_right, size: 15),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
@@ -871,39 +841,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(value,
               style: const TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w900)),
-          Text(label, style: const TextStyle(fontSize: 8, color: _muted)),
-        ],
-      ),
-    );
-  }
-
-  Widget _communityCard() {
-    return _card(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: const BoxDecoration(
-                color: _softGreen, shape: BoxShape.circle),
-            child: const Icon(Icons.groups_rounded, color: _greenDark),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Community',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-                SizedBox(height: 3),
-                Text('Challenges and social features are coming next.',
-                    style: TextStyle(fontSize: 9, color: _muted)),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right, color: _greenDark),
+          Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
         ],
       ),
     );
@@ -956,7 +894,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 3),
           Text(label,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 8, color: _muted)),
+              style: const TextStyle(fontSize: 11, color: _muted)),
         ],
       ),
     );
@@ -983,7 +921,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const Text(
             'Start your first activity and your route will appear here.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 10, color: _muted),
+            style: TextStyle(fontSize: 11, color: _muted),
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
