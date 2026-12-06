@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Everything that was Pro is now free and lives directly on the Insights tab: advanced stats, custom goal, export, weekly summary, 30/90-day windows and Today's plan.
+- Removed the Territory Pro screen, the paywall lock icons and the Profile entry. The old billing code is kept but no longer used.
 - Today's plan now looks at your 7-day goal. A goal can hold the plan back (goal already reached) but never makes it harder.
 - Shows "Building baseline" until there is enough history, instead of a normal-looking plan.
 - After a break of 10+ days the plan eases you back in. Confidence is capped when only a few sessions are recorded.
