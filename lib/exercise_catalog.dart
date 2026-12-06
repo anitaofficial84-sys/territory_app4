@@ -90,14 +90,6 @@ class Exercise {
 }
 
 // head, neck, hip, elbowA, handA, elbowB, handB, kneeA, footA, kneeB, footB
-const Pose _standing = Pose(
-  Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
-  Offset(0.42, 0.38), Offset(0.41, 0.53),
-  Offset(0.58, 0.38), Offset(0.59, 0.53),
-  Offset(0.46, 0.74), Offset(0.45, 0.92),
-  Offset(0.54, 0.74), Offset(0.55, 0.92),
-);
-
 const Pose _jackDown = Pose(
   Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
   Offset(0.43, 0.38), Offset(0.44, 0.54),
@@ -114,12 +106,20 @@ const Pose _jackUp = Pose(
   Offset(0.62, 0.74), Offset(0.70, 0.92),
 );
 
+const Pose _squatStand = Pose(
+  Offset(0.40, 0.12), Offset(0.42, 0.22), Offset(0.40, 0.55),
+  Offset(0.52, 0.36), Offset(0.64, 0.36),
+  Offset(0.52, 0.36), Offset(0.64, 0.36),
+  Offset(0.44, 0.74), Offset(0.48, 0.92),
+  Offset(0.44, 0.74), Offset(0.48, 0.92),
+);
+
 const Pose _squatDown = Pose(
-  Offset(0.50, 0.30), Offset(0.50, 0.40), Offset(0.50, 0.68),
-  Offset(0.40, 0.50), Offset(0.46, 0.44),
-  Offset(0.60, 0.50), Offset(0.54, 0.44),
-  Offset(0.34, 0.80), Offset(0.40, 0.92),
-  Offset(0.66, 0.80), Offset(0.60, 0.92),
+  Offset(0.36, 0.30), Offset(0.40, 0.39), Offset(0.28, 0.64),
+  Offset(0.52, 0.42), Offset(0.64, 0.42),
+  Offset(0.52, 0.42), Offset(0.64, 0.42),
+  Offset(0.58, 0.68), Offset(0.48, 0.92),
+  Offset(0.58, 0.68), Offset(0.48, 0.92),
 );
 
 const Pose _pushUp = Pose(
@@ -156,16 +156,16 @@ const Pose _plankLow = Pose(
 
 const Pose _lungeStand = Pose(
   Offset(0.50, 0.12), Offset(0.50, 0.22), Offset(0.50, 0.55),
-  Offset(0.47, 0.38), Offset(0.50, 0.52),
-  Offset(0.47, 0.38), Offset(0.50, 0.52),
+  Offset(0.50, 0.38), Offset(0.50, 0.52),
+  Offset(0.50, 0.38), Offset(0.50, 0.52),
   Offset(0.52, 0.74), Offset(0.52, 0.92),
   Offset(0.48, 0.74), Offset(0.48, 0.92),
 );
 
 const Pose _lungeDown = Pose(
   Offset(0.52, 0.26), Offset(0.52, 0.36), Offset(0.52, 0.64),
-  Offset(0.49, 0.48), Offset(0.52, 0.60),
-  Offset(0.49, 0.48), Offset(0.52, 0.60),
+  Offset(0.52, 0.48), Offset(0.52, 0.60),
+  Offset(0.52, 0.48), Offset(0.52, 0.60),
   Offset(0.72, 0.70), Offset(0.72, 0.92),
   Offset(0.40, 0.86), Offset(0.22, 0.92),
 );
@@ -237,7 +237,7 @@ const List<Exercise> kExercises = [
     how: 'Feet shoulder-width apart. Sit your hips back and down with your chest up, then stand tall.',
     tip: 'Keep your knees in line with your toes.',
     focus: 'Legs and glutes',
-    poseA: _standing,
+    poseA: _squatStand,
     poseB: _squatDown,
     cycleMs: 2400,
   ),
