@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Today's plan now looks at your 7-day goal. A goal can hold the plan back (goal already reached) but never makes it harder.
+- Shows "Building baseline" until there is enough history, instead of a normal-looking plan.
+- After a break of 10+ days the plan eases you back in. Confidence is capped when only a few sessions are recorded.
+
 ## 0.7.0+17
 - Today's plan: a daily push, maintain or recover suggestion based on your own data (Pro).
 - Soreness check-in (1-5) on Today's plan, stored on this device for 60 days. A soreness of 5 turns Push into Maintain.
