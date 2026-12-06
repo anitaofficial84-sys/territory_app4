@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'exercise_catalog.dart';
 import 'exercise_figure.dart';
+import 'training_log.dart';
 
 String _amountLabel(Exercise e, int amount) =>
     e.mode == ExerciseMode.reps ? '$amount reps' : '$amount sec';
@@ -15,19 +16,67 @@ String _mmss(int seconds) {
   return '$m:$s';
 }
 
-/// Entry screen: ready-made sessions and the exercise library.
-class TrainingHomeScreen extends StatelessWidget {
+/// Entry screen: progress, ready-made sessions and the exercise library.
+class TrainingHomeScreen extends StatefulWidget {
   const TrainingHomeScreen({super.key});
+
+  @override
+  State<TrainingHomeScreen> createState() => _TrainingHomeScreenState();
+}
+
+class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
+  List<TrainingLogEntry> _log = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final all = await TrainingLog.load();
+    if (!mounted) return;
+    setState(() {
+      _log = all;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final recent = _log.reversed.take(8).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Training sessions')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          for (final s in kSessions) _SessionCard(session: s),
+          _ProgressCard(
+            streak: TrainingLog.currentStreak(_log),
+            best: TrainingLog.bestStreak(_log),
+            week: TrainingLog.thisWeekCount(_log),
+            total: _log.length,
+          ),
+          const SizedBox(height: 12),
+          for (final s in kSessions) _SessionCard(session: s, onReturn: _reload),
+          if (recent.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Recent sessions',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            for (final e in recent)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const Icon(Icons.check_circle_outline),
+                title: Text(e.sessionName),
+                subtitle: Text(
+                  '${_dateLabel(e.doneAt)} - ${_mmss(e.seconds)} - ${e.exercises} exercises',
+                ),
+              ),
+          ],
           const SizedBox(height: 8),
           Text(
             'Exercises',
@@ -57,10 +106,96 @@ class TrainingHomeScreen extends StatelessWidget {
   }
 }
 
+const List<String> _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+String _dateLabel(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({
+    required this.streak,
+    required this.best,
+    required this.week,
+    required this.total,
+  });
+
+  final int streak;
+  final int best;
+  final int week;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _Stat(
+                    icon: Icons.local_fire_department,
+                    value: '$streak',
+                    label: 'day streak',
+                  ),
+                ),
+                Expanded(child: _Stat(value: '$week', label: 'this week')),
+                Expanded(child: _Stat(value: '$total', label: 'sessions')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              streak == 0
+                  ? 'Finish a session to start your streak.'
+                  : 'Best streak: $best',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label, this.icon});
+
+  final String value;
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null)
+              Icon(icon, size: 26, color: theme.colorScheme.tertiary),
+            Text(
+              value,
+              style: theme.textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+        Text(label, style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.session});
+  const _SessionCard({required this.session, required this.onReturn});
 
   final TrainingSession session;
+  final VoidCallback onReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -69,11 +204,14 @@ class _SessionCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => SessionPreviewScreen(session: session),
-          ),
-        ),
+        onTap: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SessionPreviewScreen(session: session),
+            ),
+          );
+          onReturn();
+        },
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
@@ -227,6 +365,7 @@ class _SessionPlayerScreenState extends State<SessionPlayerScreen> {
   int _left = _readySeconds;
   int _elapsed = 0;
   bool _paused = false;
+  int? _streak;
 
   TrainingSession get _s => widget.session;
   SessionStep get _step => _s.steps[_index];
@@ -276,6 +415,26 @@ class _SessionPlayerScreenState extends State<SessionPlayerScreen> {
       _phase = _Phase.done;
     });
     HapticFeedback.heavyImpact();
+    _saveToLog();
+  }
+
+  Future<void> _saveToLog() async {
+    final now = DateTime.now();
+    await TrainingLog.add(
+      TrainingLogEntry(
+        id: now.microsecondsSinceEpoch.toString(),
+        sessionId: _s.id,
+        sessionName: _s.name,
+        doneAt: now,
+        seconds: _elapsed,
+        exercises: _s.steps.length,
+      ),
+    );
+    final all = await TrainingLog.load();
+    if (!mounted) return;
+    setState(() {
+      _streak = TrainingLog.currentStreak(all);
+    });
   }
 
   void _next() {
@@ -510,6 +669,14 @@ class _SessionPlayerScreenState extends State<SessionPlayerScreen> {
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium,
         ),
+        if (_streak != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Saved to your history - $_streak-day streak',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
         const SizedBox(height: 16),
         for (final st in _s.steps)
           Builder(builder: (context) {
