@@ -43,6 +43,9 @@ class Pose {
         footB,
       ];
 
+  /// Same pose with the near and far legs swapped (for alternating moves).
+  Pose swapLegs() => Pose(head, neck, hip, elbowA, handA, elbowB, handB, kneeB, footB, kneeA, footA);
+
   static Pose lerp(Pose a, Pose b, double t) {
     Offset l(Offset x, Offset y) => Offset.lerp(x, y, t)!;
     return Pose(
@@ -63,6 +66,9 @@ class Pose {
 
 enum ExerciseMode { reps, timed }
 
+/// Muscle groups that get highlighted in the animation.
+enum Muscle { legs, arms, core }
+
 class Exercise {
   const Exercise({
     required this.id,
@@ -71,9 +77,10 @@ class Exercise {
     required this.how,
     required this.tip,
     required this.focus,
-    required this.poseA,
-    required this.poseB,
+    required this.frames,
+    required this.muscles,
     required this.cycleMs,
+    this.repsPerCycle = 1,
   });
 
   final String id;
@@ -82,11 +89,14 @@ class Exercise {
   final String how;
   final String tip;
   final String focus;
-  final Pose poseA;
-  final Pose poseB;
+  final List<Pose> frames;
+  final Set<Muscle> muscles;
 
-  /// Time for one full repetition (pose A to pose B and back).
+  /// Time for one full loop through [frames].
   final int cycleMs;
+
+  /// How many reps one loop contains (2 for alternating lunges).
+  final int repsPerCycle;
 }
 
 // head, neck, hip, elbowA, handA, elbowB, handB, kneeA, footA, kneeB, footB
@@ -218,7 +228,7 @@ const Pose _bridgeUp = Pose(
   Offset(0.70, 0.64), Offset(0.78, 0.88),
 );
 
-const List<Exercise> kExercises = [
+final List<Exercise> kExercises = [
   Exercise(
     id: 'jumping_jacks',
     name: 'Jumping jacks',
@@ -226,8 +236,8 @@ const List<Exercise> kExercises = [
     how: 'Jump your feet apart while raising both arms overhead, then jump back to the start.',
     tip: 'Land softly on the balls of your feet.',
     focus: 'Full-body cardio',
-    poseA: _jackDown,
-    poseB: _jackUp,
+    frames: [_jackDown, _jackUp],
+    muscles: {Muscle.legs, Muscle.arms},
     cycleMs: 1000,
   ),
   Exercise(
@@ -237,9 +247,9 @@ const List<Exercise> kExercises = [
     how: 'Feet shoulder-width apart. Sit your hips back and down with your chest up, then stand tall.',
     tip: 'Keep your knees in line with your toes.',
     focus: 'Legs and glutes',
-    poseA: _squatStand,
-    poseB: _squatDown,
-    cycleMs: 2400,
+    frames: [_squatStand, _squatDown, _squatDown, _squatStand],
+    muscles: {Muscle.legs},
+    cycleMs: 3200,
   ),
   Exercise(
     id: 'push_ups',
@@ -248,9 +258,9 @@ const List<Exercise> kExercises = [
     how: 'Hands under your shoulders, body in one straight line. Lower your chest toward the floor, then push back up.',
     tip: 'Too hard? Do them on your knees.',
     focus: 'Chest, arms and core',
-    poseA: _pushUp,
-    poseB: _pushDown,
-    cycleMs: 2200,
+    frames: [_pushUp, _pushDown, _pushDown, _pushUp],
+    muscles: {Muscle.arms, Muscle.core},
+    cycleMs: 2800,
   ),
   Exercise(
     id: 'plank',
@@ -259,8 +269,8 @@ const List<Exercise> kExercises = [
     how: 'Rest on your forearms with your body in a straight line from head to heels. Hold still and breathe.',
     tip: 'Do not let your hips sag or rise.',
     focus: 'Core',
-    poseA: _plankHigh,
-    poseB: _plankLow,
+    frames: [_plankHigh, _plankLow],
+    muscles: {Muscle.core},
     cycleMs: 3000,
   ),
   Exercise(
@@ -270,9 +280,10 @@ const List<Exercise> kExercises = [
     how: 'Step forward and lower until both knees bend about 90 degrees, then push back up. Alternate legs.',
     tip: 'Keep your front knee over your ankle.',
     focus: 'Legs and balance',
-    poseA: _lungeStand,
-    poseB: _lungeDown,
-    cycleMs: 2600,
+    frames: [_lungeStand, _lungeDown, _lungeStand, _lungeDown.swapLegs()],
+    muscles: {Muscle.legs},
+    cycleMs: 4800,
+    repsPerCycle: 2,
   ),
   Exercise(
     id: 'mountain_climbers',
@@ -281,8 +292,8 @@ const List<Exercise> kExercises = [
     how: 'From a high plank, drive your knees toward your chest one after the other at a steady pace.',
     tip: 'Keep your hips low and your shoulders over your hands.',
     focus: 'Cardio and core',
-    poseA: _climbA,
-    poseB: _climbB,
+    frames: [_climbA, _climbB],
+    muscles: {Muscle.core, Muscle.legs},
     cycleMs: 900,
   ),
   Exercise(
@@ -292,8 +303,8 @@ const List<Exercise> kExercises = [
     how: 'Run on the spot, lifting each knee to hip height and pumping your arms.',
     tip: 'Stay on the balls of your feet.',
     focus: 'Cardio',
-    poseA: _kneeLeft,
-    poseB: _kneeRight,
+    frames: [_kneeLeft, _kneeRight],
+    muscles: {Muscle.legs, Muscle.core},
     cycleMs: 800,
   ),
   Exercise(
@@ -303,9 +314,9 @@ const List<Exercise> kExercises = [
     how: 'Lie on your back with knees bent and feet flat. Push through your heels to lift your hips, squeeze, then lower.',
     tip: 'Do not arch your lower back.',
     focus: 'Glutes and hamstrings',
-    poseA: _bridgeDown,
-    poseB: _bridgeUp,
-    cycleMs: 2600,
+    frames: [_bridgeDown, _bridgeUp, _bridgeUp, _bridgeDown],
+    muscles: {Muscle.legs, Muscle.core},
+    cycleMs: 3200,
   ),
 ];
 
@@ -350,7 +361,7 @@ class TrainingSession {
       final e = exerciseById(s.exerciseId);
       total += e.mode == ExerciseMode.timed
           ? s.amount
-          : (s.amount * e.cycleMs / 1000).round();
+          : (s.amount * e.cycleMs / e.repsPerCycle / 1000).round();
     }
     if (steps.length > 1) total += restSeconds * (steps.length - 1);
     return total;

@@ -133,6 +133,11 @@ class ExerciseDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text('Works: ${exercise.focus}', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            'Highlighted in the animation: ${exercise.muscles.map((m) => m.name).join(', ')}',
+            style: theme.textTheme.bodySmall,
+          ),
           const SizedBox(height: 8),
           Text(exercise.how, style: theme.textTheme.bodyLarge),
           const SizedBox(height: 12),

@@ -23,9 +23,18 @@ void main() {
     }
   });
 
+  test('every exercise has frames, muscles and sane timing', () {
+    for (final e in kExercises) {
+      expect(e.frames.length, greaterThanOrEqualTo(2), reason: e.id);
+      expect(e.muscles, isNotEmpty, reason: e.id);
+      expect(e.cycleMs, greaterThan(0), reason: e.id);
+      expect(e.repsPerCycle, greaterThanOrEqualTo(1), reason: e.id);
+    }
+  });
+
   test('poses stay inside the drawing square', () {
     for (final e in kExercises) {
-      for (final pose in [e.poseA, e.poseB]) {
+      for (final pose in e.frames) {
         for (final j in pose.joints) {
           expect(j.dx, inInclusiveRange(0.0, 1.0), reason: e.id);
           expect(j.dy, inInclusiveRange(0.0, 1.0), reason: e.id);
@@ -34,17 +43,29 @@ void main() {
     }
   });
 
-  test('both poses of an exercise really differ, so it animates', () {
+  test('frames of an exercise really differ, so it animates', () {
     for (final e in kExercises) {
       var maxMove = 0.0;
-      final a = e.poseA.joints;
-      final b = e.poseB.joints;
-      for (var i = 0; i < a.length; i++) {
-        final d = (a[i] - b[i]).distance;
-        if (d > maxMove) maxMove = d;
+      for (final fa in e.frames) {
+        for (final fb in e.frames) {
+          final a = fa.joints;
+          final b = fb.joints;
+          for (var i = 0; i < a.length; i++) {
+            final d = (a[i] - b[i]).distance;
+            if (d > maxMove) maxMove = d;
+          }
+        }
       }
       expect(maxMove, greaterThan(0.05), reason: e.id);
     }
+  });
+
+  test('swapLegs exchanges the near and far leg', () {
+    final p = kExercises.firstWhere((e) => e.id == 'lunges').frames[1];
+    final q = p.swapLegs();
+    expect(q.kneeA, p.kneeB);
+    expect(q.footB, p.footA);
+    expect(q.head, p.head);
   });
 
   testWidgets('animated figure draws without errors', (tester) async {
