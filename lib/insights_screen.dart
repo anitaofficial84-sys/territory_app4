@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'activity_bridge.dart';
 import 'activity_model.dart';
-import 'app_flags.dart';
 import 'challenge_system.dart';
 import 'daily_activity.dart';
 import 'daily_activity_store.dart';
@@ -13,8 +12,6 @@ import 'health_sync.dart';
 import 'path_suggestion_engine.dart';
 import 'performance_engine.dart';
 import 'performance_snapshot.dart';
-import 'billing.dart';
-import 'pro.dart';
 import 'pro_engine/resting_hr.dart';
 import 'pro_tools.dart';
 
@@ -33,7 +30,6 @@ class InsightsScreen extends StatefulWidget {
 class _InsightsScreenState extends State<InsightsScreen> {
   final DailyActivityStore _store = DailyActivityStore();
   bool _loading = true;
-  bool _pro = false;
   int _days = 7;
   List<DailyActivity> _history = <DailyActivity>[];
   late final HealthDataSource _health = widget.health ?? HealthConnectSource();
@@ -55,14 +51,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     }
     if (syncHealth) await _refreshHealth();
     final history = await _store.load();
-    final pro = await ProAccess.hasPro();
-    ProBilling.refreshQuietly().then((granted) {
-      if (granted && mounted) _load(syncHealth: false);
-    });
     if (!mounted) return;
     setState(() {
       _history = history;
-      _pro = pro;
       _loading = false;
     });
   }
@@ -154,12 +145,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return null;
   }
 
-  void _openPro() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const ProScreen()))
-        .then((_) => _load());
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -241,34 +226,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               ),
               for (final c in challenges) _challengeCard(c, now),
-              ProToolsSection(isPro: _pro, history: _history, onUpgrade: _openPro),
-              _card(
-                child: InkWell(
-                  onTap: _openPro,
-                  child: Row(
-                    children: [
-                      const Icon(Icons.workspace_premium_rounded,
-                          color: Colors.amber, size: 30),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Territory Pro',
-                                style: TextStyle(fontWeight: FontWeight.w800)),
-                            Text(proFreeForAll
-                                ? 'Free for everyone'
-                                : _pro
-                                    ? 'Active'
-                                    : '${ProPlan.priceLabel} / ${ProPlan.periodLabel}'),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                ),
-              ),
+              ToolsSection(history: _history),
             ],
           ),
         ),
@@ -319,26 +277,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
           showSelectedIcon: false,
           segments: <ButtonSegment<int>>[
             const ButtonSegment<int>(value: 7, label: Text('7d')),
-            ButtonSegment<int>(
-              value: 30,
-              label: const Text('30d'),
-              icon: _pro ? null : const Icon(Icons.lock_outline, size: 14),
-            ),
-            ButtonSegment<int>(
-              value: 90,
-              label: const Text('90d'),
-              icon: _pro ? null : const Icon(Icons.lock_outline, size: 14),
-            ),
+            const ButtonSegment<int>(value: 30, label: Text('30d')),
+            const ButtonSegment<int>(value: 90, label: Text('90d')),
           ],
           selected: <int>{_days},
-          onSelectionChanged: (s) {
-            final v = s.first;
-            if (v != 7 && !_pro) {
-              _openPro();
-              return;
-            }
-            setState(() => _days = v);
-          },
+          onSelectionChanged: (s) => setState(() => _days = s.first),
         ),
         const SizedBox(height: 14),
         Row(children: [
