@@ -126,6 +126,33 @@ class RecoveryEngine {
   }
 }
 
+// ---------------------------------------------------------- DATA QUALITY
+/// How much real data stands behind a decision. Uses only what the app
+/// actually recorded - nothing is invented.
+class DataQuality {
+  final int sessions28; // recorded days in the last 28 days
+  final int? daysSinceLast; // null = nothing recorded yet
+  const DataQuality(this.sessions28, this.daysSinceLast);
+
+  bool get sparse => sessions28 < 4;
+  bool get longBreak => daysSinceLast != null && daysSinceLast! >= 10;
+
+  static DataQuality assess(List<WorkoutRecord> workouts, DateTime today) {
+    final end = dayOnly(today).add(const Duration(days: 1));
+    final start = end.subtract(const Duration(days: 28));
+    var count = 0;
+    DateTime? last;
+    for (final w in workouts) {
+      final d = dayOnly(w.date);
+      if (!d.isBefore(end)) continue; // ignore future-dated records
+      if (!d.isBefore(start)) count++;
+      if (last == null || d.isAfter(last)) last = d;
+    }
+    return DataQuality(
+        count, last == null ? null : dayOnly(today).difference(last).inDays);
+  }
+}
+
 // --------------------------------------------------------- DAILY DECISION
 enum DailyMode { push, maintain, recover }
 
@@ -135,8 +162,14 @@ class DailyDecision {
   final double confidence;
   final LoadReport load;
   final RecoveryState recovery;
+  final GoalSnapshot? goal;
+  final DataQuality quality;
   const DailyDecision(
-      this.mode, this.reasons, this.confidence, this.load, this.recovery);
+      this.mode, this.reasons, this.confidence, this.load, this.recovery,
+      {this.goal, this.quality = const DataQuality(0, null)});
+
+  /// False while there is too little history to judge load (~14 days).
+  bool get hasEnoughData => load.zone != LoadZone.insufficientData;
   String get disclaimer => proDisclaimer;
 }
 
@@ -147,8 +180,9 @@ class PerformanceCoach {
 
   PerformanceCoach(this.workouts, this.recoveryHistory, this.learning);
 
-  DailyDecision decide(DateTime today) {
+  DailyDecision decide(DateTime today, {GoalSnapshot? goal}) {
     final load = TrainingLoadEngine(workouts).report(today, learning);
+    final quality = DataQuality.assess(workouts, today);
     DailyRecovery? todayRec;
     for (final r in recoveryHistory) {
       if (dayOnly(r.date) == dayOnly(today)) todayRec = r;
@@ -180,13 +214,46 @@ class PerformanceCoach {
           : 'Load is in your sweet spot and recovery looks fine.');
     } else {
       mode = DailyMode.maintain;
-      reasons.add('Not enough history yet (need ~14 days) - keeping it steady.');
+      reasons.add(quality.longBreak
+          ? 'No recent activity to compare with - start with an easy session.'
+          : 'Not enough history yet (need ~14 days) - keeping it steady.');
     }
 
-    final conf = load.zone == LoadZone.insufficientData
+    // Coming back after a long break: ease in, never push.
+    if (quality.longBreak && mode == DailyMode.push) {
+      mode = DailyMode.maintain;
+      reasons.add(
+          'You have been away for ${quality.daysSinceLast} days - ease back in before building up.');
+    }
+
+    // Goal adds context and may hold back; it never raises intensity.
+    if (goal != null) {
+      switch (goal.status) {
+        case GoalStatus.met:
+          if (mode == DailyMode.push) {
+            mode = DailyMode.maintain;
+          }
+          reasons.add(
+              'Your ${goal.label.toLowerCase()} goal is reached (${goal.summary}) - no need to push harder.');
+        case GoalStatus.onTrack:
+          reasons.add('Goal on track: ${goal.summary}.');
+        case GoalStatus.behind:
+          reasons.add(mode == DailyMode.push
+              ? 'Goal is behind (${goal.summary}) - a steady session today helps.'
+              : 'Goal is behind (${goal.summary}), but recovery and load come first.');
+      }
+    }
+
+    var conf = load.zone == LoadZone.insufficientData
         ? 0.3
         : (0.5 + 0.5 * rec.confidence);
-    return DailyDecision(mode, reasons, conf, load, rec.value);
+    if (load.zone != LoadZone.insufficientData && quality.sparse) {
+      conf = min(conf, 0.5);
+      reasons.add(
+          'Only ${quality.sessions28} recorded day${quality.sessions28 == 1 ? '' : 's'} in the last 4 weeks - treat this as a rough guide.');
+    }
+    return DailyDecision(mode, reasons, conf, load, rec.value,
+        goal: goal, quality: quality);
   }
 }
 
