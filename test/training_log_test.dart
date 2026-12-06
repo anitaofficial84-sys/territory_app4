@@ -63,10 +63,11 @@ void main() {
     });
 
     test('week count starts on Monday', () {
+      // now is Sunday 6 Dec, so this week runs Mon 30 Nov to Sun 6 Dec.
       final list = [
-        _e('a', DateTime(2026, 11, 30, 9)),
-        _e('b', DateTime(2026, 12, 1, 9)),
-        _e('c', DateTime(2026, 12, 6, 9)),
+        _e('a', DateTime(2026, 11, 29, 9)), // Sunday of the previous week
+        _e('b', DateTime(2026, 11, 30, 9)), // Monday: counts
+        _e('c', DateTime(2026, 12, 6, 9)), // today (Sunday): counts
       ];
       expect(TrainingLog.thisWeekCount(list, now: now), 2);
     });
