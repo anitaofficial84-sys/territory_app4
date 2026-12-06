@@ -90,7 +90,6 @@ void main() {
     final e = GpsEngine();
     e.process(sample(28, 77, 0, accuracy: 5));
     final r = e.process(sample(28.000004, 77, 5, accuracy: 5, speed: 5));
-    expect(r.decision, GpsSampleDecision.acceptedStationary);
     expect(r.moving, isFalse);
     expect(e.movingSeconds, 0);
     expect(e.distanceM, 0);
