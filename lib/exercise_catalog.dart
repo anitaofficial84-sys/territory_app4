@@ -228,6 +228,86 @@ const Pose _bridgeUp = Pose(
   Offset(0.70, 0.64), Offset(0.78, 0.88),
 );
 
+const Pose _sideStand = Pose(
+  Offset(0.46, 0.12), Offset(0.48, 0.22), Offset(0.46, 0.55),
+  Offset(0.48, 0.38), Offset(0.48, 0.52),
+  Offset(0.48, 0.38), Offset(0.48, 0.52),
+  Offset(0.48, 0.74), Offset(0.50, 0.92),
+  Offset(0.48, 0.74), Offset(0.50, 0.92),
+);
+
+const Pose _burpeeCrouch = Pose(
+  Offset(0.57, 0.44), Offset(0.50, 0.50), Offset(0.30, 0.72),
+  Offset(0.58, 0.70), Offset(0.66, 0.90),
+  Offset(0.58, 0.70), Offset(0.66, 0.90),
+  Offset(0.50, 0.76), Offset(0.40, 0.92),
+  Offset(0.50, 0.76), Offset(0.40, 0.92),
+);
+
+const Pose _burpeeJump = Pose(
+  Offset(0.48, 0.14), Offset(0.49, 0.24), Offset(0.48, 0.54),
+  Offset(0.51, 0.14), Offset(0.52, 0.03),
+  Offset(0.51, 0.14), Offset(0.52, 0.03),
+  Offset(0.50, 0.72), Offset(0.50, 0.86),
+  Offset(0.50, 0.72), Offset(0.50, 0.86),
+);
+
+const Pose _crunchDown = Pose(
+  Offset(0.12, 0.84), Offset(0.20, 0.84), Offset(0.50, 0.84),
+  Offset(0.22, 0.72), Offset(0.14, 0.78),
+  Offset(0.22, 0.72), Offset(0.14, 0.78),
+  Offset(0.68, 0.62), Offset(0.78, 0.88),
+  Offset(0.68, 0.62), Offset(0.78, 0.88),
+);
+
+const Pose _crunchUp = Pose(
+  Offset(0.25, 0.60), Offset(0.32, 0.66), Offset(0.50, 0.84),
+  Offset(0.36, 0.52), Offset(0.28, 0.56),
+  Offset(0.36, 0.52), Offset(0.28, 0.56),
+  Offset(0.68, 0.62), Offset(0.78, 0.88),
+  Offset(0.68, 0.62), Offset(0.78, 0.88),
+);
+
+const Pose _legDown = Pose(
+  Offset(0.12, 0.84), Offset(0.20, 0.84), Offset(0.50, 0.84),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.71, 0.85), Offset(0.92, 0.86),
+  Offset(0.71, 0.85), Offset(0.92, 0.86),
+);
+
+const Pose _legUp = Pose(
+  Offset(0.12, 0.84), Offset(0.20, 0.84), Offset(0.50, 0.84),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.34, 0.86), Offset(0.46, 0.87),
+  Offset(0.50, 0.63), Offset(0.50, 0.42),
+  Offset(0.50, 0.63), Offset(0.50, 0.42),
+);
+
+const Pose _supermanDown = Pose(
+  Offset(0.86, 0.83), Offset(0.78, 0.84), Offset(0.45, 0.84),
+  Offset(0.88, 0.84), Offset(0.96, 0.85),
+  Offset(0.88, 0.84), Offset(0.96, 0.85),
+  Offset(0.28, 0.85), Offset(0.12, 0.86),
+  Offset(0.28, 0.85), Offset(0.12, 0.86),
+);
+
+const Pose _supermanUp = Pose(
+  Offset(0.86, 0.70), Offset(0.78, 0.74), Offset(0.45, 0.84),
+  Offset(0.88, 0.70), Offset(0.96, 0.66),
+  Offset(0.88, 0.70), Offset(0.96, 0.66),
+  Offset(0.28, 0.78), Offset(0.12, 0.70),
+  Offset(0.28, 0.78), Offset(0.12, 0.70),
+);
+
+const Pose _jumpSquat = Pose(
+  Offset(0.40, 0.06), Offset(0.42, 0.16), Offset(0.40, 0.46),
+  Offset(0.52, 0.30), Offset(0.64, 0.30),
+  Offset(0.52, 0.30), Offset(0.64, 0.30),
+  Offset(0.43, 0.66), Offset(0.46, 0.84),
+  Offset(0.43, 0.66), Offset(0.46, 0.84),
+);
+
 final List<Exercise> kExercises = [
   Exercise(
     id: 'jumping_jacks',
@@ -317,6 +397,61 @@ final List<Exercise> kExercises = [
     frames: [_bridgeDown, _bridgeUp, _bridgeUp, _bridgeDown],
     muscles: {Muscle.legs, Muscle.core},
     cycleMs: 3200,
+  ),
+  Exercise(
+    id: 'burpees',
+    name: 'Burpees',
+    mode: ExerciseMode.reps,
+    how: 'From standing, drop your hands to the floor, kick your feet back to a plank, bring them in again and jump up with your arms overhead.',
+    tip: 'Keep a steady pace. Step back instead of jumping if it is too hard.',
+    focus: 'Full body',
+    frames: [_sideStand, _burpeeCrouch, _pushUp, _burpeeCrouch, _burpeeJump],
+    muscles: {Muscle.legs, Muscle.arms, Muscle.core},
+    cycleMs: 3600,
+  ),
+  Exercise(
+    id: 'crunches',
+    name: 'Crunches',
+    mode: ExerciseMode.reps,
+    how: 'Lie on your back with knees bent and hands by your head. Curl your shoulders off the floor, then lower slowly.',
+    tip: 'Lift with your abs, not by pulling on your neck.',
+    focus: 'Abs',
+    frames: [_crunchDown, _crunchUp, _crunchUp, _crunchDown],
+    muscles: {Muscle.core},
+    cycleMs: 2400,
+  ),
+  Exercise(
+    id: 'leg_raises',
+    name: 'Leg raises',
+    mode: ExerciseMode.reps,
+    how: 'Lie flat with your legs straight. Raise both legs until they point at the ceiling, then lower slowly without touching the floor.',
+    tip: 'Press your lower back into the floor. Bend your knees a little if it hurts.',
+    focus: 'Lower abs',
+    frames: [_legDown, _legUp, _legDown, _legDown],
+    muscles: {Muscle.core, Muscle.legs},
+    cycleMs: 3200,
+  ),
+  Exercise(
+    id: 'superman',
+    name: 'Superman',
+    mode: ExerciseMode.reps,
+    how: 'Lie face down with your arms stretched forward. Lift your chest, arms and legs off the floor, pause, then lower.',
+    tip: 'Look at the floor to keep your neck relaxed.',
+    focus: 'Back and glutes',
+    frames: [_supermanDown, _supermanUp, _supermanUp, _supermanDown],
+    muscles: {Muscle.core, Muscle.legs},
+    cycleMs: 3200,
+  ),
+  Exercise(
+    id: 'jump_squats',
+    name: 'Jump squats',
+    mode: ExerciseMode.reps,
+    how: 'Squat down, then jump up explosively and land softly back into the squat.',
+    tip: 'Land on the balls of your feet with soft knees.',
+    focus: 'Legs and power',
+    frames: [_squatStand, _squatDown, _jumpSquat, _squatStand],
+    muscles: {Muscle.legs},
+    cycleMs: 2400,
   ),
 ];
 
@@ -428,6 +563,35 @@ const List<TrainingSession> kSessions = [
       SessionStep('glute_bridge', 12),
       SessionStep('push_ups', 8),
       SessionStep('plank', 30),
+    ],
+  ),
+  TrainingSession(
+    id: 'full_body_burn',
+    name: 'Full body burn',
+    level: 'Hard',
+    blurb: 'Burpees, jumps and pushing. Bring some energy.',
+    restSeconds: 20,
+    steps: [
+      SessionStep('jumping_jacks', 40),
+      SessionStep('burpees', 8),
+      SessionStep('jump_squats', 10),
+      SessionStep('push_ups', 10),
+      SessionStep('mountain_climbers', 30),
+      SessionStep('lunges', 12),
+    ],
+  ),
+  TrainingSession(
+    id: 'floor_core',
+    name: 'Floor core',
+    level: 'Medium',
+    blurb: 'All on the floor: abs, lower back and glutes.',
+    restSeconds: 20,
+    steps: [
+      SessionStep('crunches', 15),
+      SessionStep('leg_raises', 10),
+      SessionStep('superman', 10),
+      SessionStep('plank', 30),
+      SessionStep('glute_bridge', 12),
     ],
   ),
 ];
