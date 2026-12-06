@@ -1,4 +1,5 @@
 import 'activity_store.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
@@ -118,6 +119,33 @@ class _HomeScreenState extends State<HomeScreen> {
     return count;
   }
 
+  String get _runnerName {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final name = (user?.displayName ?? '').trim();
+      if (name.isNotEmpty) return name;
+      final email = (user?.email ?? '').trim();
+      if (email.contains('@')) return email.split('@').first;
+    } catch (_) {
+      // Firebase not ready: fall back to the default label below.
+    }
+    return 'Territory Runner';
+  }
+
+  String get _initials {
+    final parts = _runnerName
+        .split(RegExp(r'[\s._-]+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'TR';
+    if (parts.length == 1) {
+      return String.fromCharCodes(parts.first.runes.take(2)).toUpperCase();
+    }
+    return (String.fromCharCode(parts[0].runes.first) +
+            String.fromCharCode(parts[1].runes.first))
+        .toUpperCase();
+  }
+
   String _duration(int seconds) {
     final h = seconds ~/ 3600;
     final m = (seconds % 3600) ~/ 60;
@@ -219,8 +247,8 @@ class _HomeScreenState extends State<HomeScreen> {
               color: _softGreen,
               border: Border.all(color: _green, width: 3),
             ),
-            child: const Center(
-              child: Text('DK',
+            child: Center(
+              child: Text(_initials,
                   style: TextStyle(
                       color: _greenDark,
                       fontSize: 21,
@@ -234,8 +262,8 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    const Flexible(
-                      child: Text('Territory Runner',
+                    Flexible(
+                      child: Text(_runnerName,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 19,
