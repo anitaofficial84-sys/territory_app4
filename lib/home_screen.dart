@@ -17,7 +17,12 @@ const _softGreen = Color(0xFFEAF8EF);
 const _ink = Color(0xFF14191F);
 const _muted = Color(0xFF6B7280);
 const _line = Color(0xFFE5E7EB);
-const _bg = Color(0xFFF6F7F8);
+const _bg = Color(0xFFE8EDF1);
+const _cardFill = Color(0xFFF8FAFB);
+const _sky = Color(0xFFCFE6F1);
+const _lime = Color(0xFFCADB8B);
+const _orange = Color(0xFFF26B3A);
+const _charcoal = Color(0xFF1E2226);
 
 const _activitiesKey = 'territory_activities_v2';
 const _cellsKey = 'territory_hex_cells';
@@ -90,6 +95,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   double get _totalKm => _activities.fold(0, (s, a) => s + a.distanceKm);
   int get _moving => _activities.fold(0, (s, a) => s + a.movingSeconds);
+  double get _avgPace => _activities.isEmpty
+      ? 0.0
+      : _activities.fold<double>(0, (s, a) => s + a.avgPaceMinPerKm) /
+          _activities.length;
 
   List<Activity> get _week {
     final today = DateUtils.dateOnly(DateTime.now());
@@ -176,13 +185,15 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             _profileCard(),
             const SizedBox(height: 14),
+            _miniStats(),
+            const SizedBox(height: 14),
             _weeklyCard(),
+            const SizedBox(height: 14),
+            _quickActions(),
             const SizedBox(height: 14),
             _phase2Card(),
             const SizedBox(height: 14),
             V3FlagshipCard(latest: latest, territoryCells: _cells, coins: _coins, onOpenMap: widget.onOpenMap),
-            const SizedBox(height: 14),
-            _quickActions(),
             const SizedBox(height: 18),
             _section('Last Activity', 'View details',
                 () => widget.onOpenHistory(_activities)),
@@ -190,8 +201,6 @@ class _HomeScreenState extends State<HomeScreen> {
             latest == null ? _emptyActivity() : _activityCard(latest),
             const SizedBox(height: 18),
             _achievementGoalRow(),
-            const SizedBox(height: 18),
-            _quickStats(),
           ],
         ),
       ),
@@ -199,38 +208,89 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _header() {
+    final first = _runnerName.split(RegExp(r'\s+')).first;
     return Row(
       children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: _softGreen,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: const Icon(Icons.terrain_rounded, color: _green, size: 30),
-        ),
-        const SizedBox(width: 11),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Territory',
-                  style: TextStyle(
-                      fontSize: 26,
-                      height: 1,
-                      fontWeight: FontWeight.w900,
-                      color: _ink)),
-              SizedBox(height: 6),
-              Text('Explore • Track • Achieve',
-                  style: TextStyle(
-                      fontSize: 12,
+              Text('Hello, ' + first + ' \u{1F44B}',
+                  style: const TextStyle(
+                      fontSize: 14,
                       color: _muted,
                       fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              const Text('Dashboard',
+                  style: TextStyle(
+                      fontSize: 30,
+                      height: 1.05,
+                      fontWeight: FontWeight.w900,
+                      color: _ink)),
             ],
           ),
         ),
+        _darkCircle(Icons.calendar_month_rounded,
+            () => widget.onOpenHistory(_activities)),
       ],
+    );
+  }
+
+  Widget _darkCircle(IconData icon, VoidCallback onTap, {double size = 48}) {
+    return Material(
+      color: _charcoal,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(icon, color: Colors.white, size: 22),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniStats() {
+    return Row(
+      children: [
+        _miniStat(Icons.speed_rounded, _orange, Colors.white, 'Avg pace',
+            _pace(_avgPace), 'min per km'),
+        const SizedBox(width: 12),
+        _miniStat(Icons.timer_rounded, _lime, _charcoal, 'Total time',
+            _duration(_moving), 'all activities'),
+      ],
+    );
+  }
+
+  Widget _miniStat(IconData icon, Color tint, Color iconColor, String label,
+      String value, String sub) {
+    return Expanded(
+      child: _card(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+              child: Icon(icon, color: iconColor, size: 22),
+            ),
+            const SizedBox(height: 12),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w800, color: _ink)),
+            const SizedBox(height: 2),
+            Text(sub, style: const TextStyle(fontSize: 11, color: _muted)),
+            const SizedBox(height: 10),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.w900, color: _ink)),
+          ],
+        ),
+      ),
     );
   }
 
@@ -427,6 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final labels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return _card(
+      color: _sky,
       padding: const EdgeInsets.fromLTRB(17, 16, 17, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,9 +531,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     CircularProgressIndicator(
                       value: progress,
                       strokeWidth: 7,
-                      backgroundColor: _softGreen,
+                      backgroundColor: Colors.white,
                       valueColor:
-                          const AlwaysStoppedAnimation<Color>(_green),
+                          const AlwaysStoppedAnimation<Color>(_charcoal),
                     ),
                     Text((progress * 100).round().toString() + '%',
                         style: const TextStyle(
@@ -508,7 +569,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 14,
                         height: h,
                         decoration: BoxDecoration(
-                          color: km > 0 ? _green : _softGreen,
+                          color: km > 0 ? _charcoal : Colors.white.withOpacity(.75),
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
@@ -560,49 +621,31 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
   Widget _quickActions() {
-    final items = <List<dynamic>>[
-      [Icons.play_circle_fill_rounded, 'Start', 'Activity', widget.onRecord],
-      [Icons.location_on_rounded, 'Explore', 'Map', widget.onOpenMap],
-      [Icons.bar_chart_rounded, 'Stats', '', () => widget.onOpenHistory(_activities)],
-    ];
-
     return Row(
-      children: items.map((item) {
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                onTap: item[3] as VoidCallback,
-                borderRadius: BorderRadius.circular(18),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    children: [
-                      Icon(item[0] as IconData, color: _greenDark, size: 27),
-                      const SizedBox(height: 6),
-                      Text(item[1] as String,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              color: _ink)),
-                      if ((item[2] as String).isNotEmpty)
-                        Text(item[2] as String,
-                            style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: _ink)),
-                    ],
-                  ),
-                ),
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 60,
+            child: FilledButton.icon(
+              onPressed: widget.onRecord,
+              icon: const Icon(Icons.play_arrow_rounded, size: 28),
+              label: const Text('Start Activity',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              style: FilledButton.styleFrom(
+                backgroundColor: _orange,
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
               ),
             ),
           ),
-        );
-      }).toList(),
+        ),
+        const SizedBox(width: 10),
+        _darkCircle(Icons.map_rounded, widget.onOpenMap, size: 60),
+        const SizedBox(width: 10),
+        _darkCircle(Icons.bar_chart_rounded,
+            () => widget.onOpenHistory(_activities),
+            size: 60),
+      ],
     );
   }
 
@@ -629,7 +672,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: EdgeInsets.zero,
       child: InkWell(
         onTap: () => widget.onOpenActivity(a),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -637,7 +680,7 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 155,
               child: ClipRRect(
                 borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
+                    const BorderRadius.vertical(top: Radius.circular(28)),
                 child: CustomPaint(
                   painter: _RoutePainter(a.points),
                   child: Stack(
@@ -875,59 +918,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _quickStats() {
-    final avg = _activities.isEmpty
-        ? 0.0
-        : _activities.fold<double>(0, (s, a) => s + a.avgPaceMinPerKm) /
-            _activities.length;
-
-    return _card(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text('Quick Stats',
-                  style:
-                      TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-              const Spacer(),
-              const Icon(Icons.bar_chart_rounded,
-                  color: _greenDark, size: 20),
-            ],
-          ),
-          const SizedBox(height: 13),
-          Row(
-            children: [
-              _stat(_pace(avg), 'Avg Pace'),
-              if (gameConceptEnabled) _stat(_coins.toString(), 'Coins'),
-              if (gameConceptEnabled) _stat(_cells.toString(), 'Territory'),
-              _stat(_duration(_moving), 'Moving Time'),
-              _stat(_streak.toString(), 'Day Streak'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _stat(String value, String label) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(value,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 3),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, color: _muted)),
-        ],
-      ),
-    );
-  }
-
   Widget _emptyActivity() {
     return _card(
       padding: const EdgeInsets.all(22),
@@ -964,18 +954,18 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _card({required Widget child, EdgeInsetsGeometry? padding}) {
+  Widget _card(
+      {required Widget child, EdgeInsetsGeometry? padding, Color? color}) {
     return Container(
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(color: _line),
+        color: color ?? _cardFill,
+        borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(.035),
-              blurRadius: 16,
-              offset: const Offset(0, 7))
+              color: Colors.black.withOpacity(.04),
+              blurRadius: 18,
+              offset: const Offset(0, 8))
         ],
       ),
       child: child,
