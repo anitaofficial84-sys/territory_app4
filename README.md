@@ -13,12 +13,10 @@ The original idea was a Strava-style game where the places you run become territ
 - Sign in with email or Google (Firebase Auth), logout, and in-app **Delete account**
 - Health Connect sync for steps, active calories and resting heart rate
 - Insights tab: daily totals, 7-day performance, path suggestion and challenges (free)
-- **Territory Pro** (Google Play Billing): advanced stats (best 1/5/10 km, weekly pace trend, longest run), custom 7-day goal, CSV/GPX export, shareable weekly summary, 30- and 90-day performance windows, and a daily plan (push / maintain / recover, with a soreness check-in)
-- Always free: recording, GPS and history, daily totals, 7-day performance, challenges, path suggestions and Health Connect sync
+- Insights tools, all free: advanced stats (best 1/5/10 km, weekly pace trend, longest run), custom 7-day goal, CSV/GPX export, shareable weekly summary, 30- and 90-day performance windows, and a daily plan (push / maintain / recover, with a soreness check-in)
 
 ## Known limitations
 - The hex grid is a custom grid on a Mercator plane (`lib/hex_grid.dart`), not Uber H3.
-- Pro needs the `territory_pro_monthly` subscription to be set up in Play Console.
 - Resting heart rate needs a watch/band app that writes it to Health Connect.
 - Activity data and the daily plan inputs are stored on the phone (`shared_preferences`). Firebase is used for sign-in.
 - Foreground-service tracking is untested on many phones; Xiaomi/Oppo etc. may need battery optimisation turned off.
