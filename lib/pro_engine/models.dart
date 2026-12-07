@@ -46,3 +46,35 @@ class Explained<T> {
 const String proDisclaimer =
     'Estimates based on your own data, not guarantees. '
     'Not medical advice - if something feels wrong, rest and consult a doctor.';
+
+/// Where the user stands against their own goal (rolling 7-day window).
+enum GoalStatus { met, onTrack, behind }
+
+class GoalSnapshot {
+  final String label; // e.g. "Active days"
+  final String unit; // e.g. "days"
+  final double progress;
+  final double target;
+
+  const GoalSnapshot({
+    required this.label,
+    required this.unit,
+    required this.progress,
+    required this.target,
+  });
+
+  double get completion =>
+      target <= 0 ? 0.0 : (progress / target).clamp(0.0, 1.0).toDouble();
+
+  GoalStatus get status => completion >= 1
+      ? GoalStatus.met
+      : completion >= 0.75
+          ? GoalStatus.onTrack
+          : GoalStatus.behind;
+
+  static String _n(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  String get summary =>
+      '${_n(progress)} / ${_n(target)} $unit in the last 7 days';
+}
