@@ -8,15 +8,17 @@ enum GpsSampleDecision { accepted, rejectedInvalid, rejectedSpeed, ignoredSignal
 class GpsEngineConfig {
   final double maxSpeedMps,maxAccuracyM,stationarySpeedMps,resumeSpeedMps,minimumMovementM;
   final Duration stationaryTimeout,maxGap;
+  final int samplingSlowdownPoints;
   const GpsEngineConfig({this.maxSpeedMps=12.5,this.maxAccuracyM=15,this.stationarySpeedMps=.8,
     this.stationaryTimeout=const Duration(seconds:12),this.resumeSpeedMps=1.5,
-    this.maxGap=const Duration(seconds:15),this.minimumMovementM=1.5});
+    this.maxGap=const Duration(seconds:15),this.minimumMovementM=1.5,
+    this.samplingSlowdownPoints=3});
 }
 class GpsEngineResult {
-  final GpsSampleDecision decision; final bool moving,autoPaused; final double distanceM;
+  final GpsSampleDecision decision; final bool moving,autoPaused,suggestSlowSampling; final double distanceM;
   final int movingSeconds; final String reason;
   const GpsEngineResult({required this.decision,required this.moving,required this.autoPaused,
-    required this.distanceM,required this.movingSeconds,required this.reason});
+    required this.suggestSlowSampling,required this.distanceM,required this.movingSeconds,required this.reason});
 }
 class GpsEngine {
   GpsEngine({GpsEngineConfig config=const GpsEngineConfig()}):_config=config;
@@ -28,6 +30,7 @@ class GpsEngine {
   /// steps (below the movement threshold) add up instead of being thrown away one by one.
   LatLng? _anchor;
   bool _autoPaused=false,_hasMovement=false;
+  int _consecutiveStationary=0;
   double _distanceM=0,_maxSpeedMps=0; int _movingSeconds=0;
   GpsEngineResult process(GpsSample sample) {
     if(!_valid(sample))return _result(GpsSampleDecision.rejectedInvalid,0,'invalid sample');
@@ -37,6 +40,7 @@ class GpsEngine {
     if(elapsed<=Duration.zero)return _result(GpsSampleDecision.rejectedInvalid,0,'timestamp moved backwards');
     if(elapsed>_config.maxGap){
       _lastAccepted=null;_anchor=null;_lastMovingAt=null;_stationarySince=null;_hasMovement=false;
+      _consecutiveStationary=0;
       return _result(GpsSampleDecision.ignoredSignalGap,0,'signal gap');
     }
     final meters=_distance.as(LengthUnit.Meter,previous.position,sample.position);
@@ -59,6 +63,7 @@ class GpsEngine {
       if(sample.timestamp.difference(_stationarySince!)>=_config.stationaryTimeout)_autoPaused=true;
     }else if(_autoPaused&&effective>=_config.resumeSpeedMps){
       _autoPaused=false;_stationarySince=null;_lastMovingAt=sample.timestamp;_lastAccepted=sample;_anchor=sample.position;_hasMovement=true;
+      _consecutiveStationary=0;
       return _result(GpsSampleDecision.accepted,0,'resumed');
     }else if(!_autoPaused){_stationarySince=null;}
     final movingNow=!_autoPaused&&!unsupported&&effective>_config.stationarySpeedMps;
@@ -73,11 +78,19 @@ class GpsEngine {
     // steps can still add up to the movement threshold instead of being reset on every sample.
     if(!movingNow&&!unsupported)_anchor=sample.position;
     _lastAccepted=sample;
+    _updateStationaryCounter(stationary:!movingNow);
     return _result(_autoPaused?GpsSampleDecision.acceptedStationary:GpsSampleDecision.accepted,
       acceptedDistance,_autoPaused?'auto-paused: stationary':'accepted');
   }
+  /// Records a stationary or moving sample for sampling-slowdown policy.
+  /// This deliberately uses actual movement state, not [GpsSampleDecision]:
+  /// `acceptedStationary` currently means auto-pause, not genuine stillness.
+  /// Sampling slowdown must remain independent of the 12-second auto-pause timeout.
+  void _updateStationaryCounter({required bool stationary}) {
+    if(stationary){_consecutiveStationary++;}else{_consecutiveStationary=0;}
+  }
   /// Starts a fresh segment without clearing accumulated activity totals.
-  void breakSegment(){_lastAccepted=null;_anchor=null;_lastMovingAt=null;_stationarySince=null;_autoPaused=false;_hasMovement=false;}
+  void breakSegment(){_lastAccepted=null;_anchor=null;_lastMovingAt=null;_stationarySince=null;_autoPaused=false;_hasMovement=false;_consecutiveStationary=0;}
   void reset(){breakSegment();_distanceM=0;_maxSpeedMps=0;_movingSeconds=0;}
   bool get isAutoPaused=>_autoPaused; bool get isMoving=>!_autoPaused&&_hasMovement;
   double get distanceM=>_distanceM; double get maxSpeedMps=>_maxSpeedMps; int get movingSeconds=>_movingSeconds;
@@ -85,5 +98,7 @@ class GpsEngine {
     s.position.latitude>=-90&&s.position.latitude<=90&&s.position.longitude>=-180&&s.position.longitude<=180&&
     s.accuracyM.isFinite&&s.accuracyM>0&&s.accuracyM<=_config.maxAccuracyM;
   GpsEngineResult _result(GpsSampleDecision d,double distance,String reason)=>GpsEngineResult(
-    decision:d,moving:isMoving,autoPaused:_autoPaused,distanceM:distance,movingSeconds:_movingSeconds,reason:reason);
+    decision:d,moving:isMoving,autoPaused:_autoPaused,
+    suggestSlowSampling:_autoPaused||_consecutiveStationary>=_config.samplingSlowdownPoints,
+    distanceM:distance,movingSeconds:_movingSeconds,reason:reason);
 }
