@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -210,17 +210,36 @@ jobs:
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --print-certs "$APK"
 
-      - name: Upload APK
+      - name: Publish APK to GitHub Release
         if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: territory-apk-${{ github.run_number }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BUILD_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG="build-${{ github.run_number }}"
+          APK="territory-${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          gh release create "$TAG" "$APK" \
+            --repo "${{ github.repository }}" \
+            --target "$BUILD_SHA" \
+            --prerelease \
+            --title "Build ${{ github.run_number }} ($BUILD_REF)" \
+            --notes "APK from workflow run ${{ github.run_id }}"
+          # Keep only the 5 newest build-* releases so storage never grows.
+          gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' \
+            | while read -r old; do
+                gh release delete "$old" --repo "${{ github.repository }}" --cleanup-tag --yes
+              done
 
       - name: Upload build log
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: build-log-${{ github.run_number }}
           path: build.log
           if-no-files-found: ignore
+          retention-days: 3
