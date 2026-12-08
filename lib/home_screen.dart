@@ -58,6 +58,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Challenge? _primaryChallenge;
   double _challengeProgress = 0;
   bool _phase2Loading = true;
+  bool _isLoading = true;
+  bool _activityLoadFailed = false;
   double _weeklyGoalKm = 50;
 
   @override
@@ -67,50 +69,79 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    final p = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    PerformanceSnapshot? performance;
-    PathSuggestion? suggestion;
-    Challenge? challenge;
-    var challengeProgress = 0.0;
-    try {
-      performance = await Phase2Runtime.snapshot();
-      suggestion = await Phase2Runtime.suggestion();
-      challenge = await Phase2Runtime.primaryChallenge();
-      challengeProgress = await Phase2Runtime.primaryChallengeProgress();
-    } catch (_) {
-      // The core Home data remains usable if the Phase 2 layer is unavailable.
-    }
-    var goalKm = 50.0;
-    try {
-      final custom = await CustomGoalStore.load();
-      if (custom != null && custom.metric == GoalMetric.distanceKm) {
-        goalKm = custom.target;
-      }
-    } catch (_) {
-      // Keep the default weekly goal.
-    }
-    final loadedActivities = await ActivityStore.loadAll();
+    if (mounted) {
       setState(() {
-      _activities = loadedActivities;
-      _cells = (p.getStringList(_cellsKey) ?? <String>[]).length;
-      _coins = p.getInt(_coinsKey) ?? 0;
-      _xp = p.getInt(_xpKey) ?? 0;
-      _performance = performance;
-      _pathSuggestion = suggestion;
-      _primaryChallenge = challenge;
-      _challengeProgress = challengeProgress;
-      _phase2Loading = false;
-      _weeklyGoalKm = goalKm;
-    });
+        _isLoading = true;
+      });
+    }
+
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      PerformanceSnapshot? performance;
+      PathSuggestion? suggestion;
+      Challenge? challenge;
+      var challengeProgress = 0.0;
+      try {
+        performance = await Phase2Runtime.snapshot();
+        suggestion = await Phase2Runtime.suggestion();
+        challenge = await Phase2Runtime.primaryChallenge();
+        challengeProgress = await Phase2Runtime.primaryChallengeProgress();
+      } catch (_) {
+        // The core Home data remains usable if the Phase 2 layer is unavailable.
+      }
+      var goalKm = 50.0;
+      try {
+        final custom = await CustomGoalStore.load();
+        if (custom != null && custom.metric == GoalMetric.distanceKm) {
+          goalKm = custom.target;
+        }
+      } catch (_) {
+        // Keep the default weekly goal.
+      }
+      final loadedActivities = await ActivityStore.loadAll();
+      if (!mounted) return;
+      setState(() {
+        _activities = loadedActivities;
+        _activityLoadFailed = false;
+        _cells = (p.getStringList(_cellsKey) ?? <String>[]).length;
+        _coins = p.getInt(_coinsKey) ?? 0;
+        _xp = p.getInt(_xpKey) ?? 0;
+        _performance = performance;
+        _pathSuggestion = suggestion;
+        _primaryChallenge = challenge;
+        _challengeProgress = challengeProgress;
+        _phase2Loading = false;
+        _weeklyGoalKm = goalKm;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _activityLoadFailed = true;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   double get _totalKm => _activities.fold(0, (s, a) => s + a.distanceKm);
   int get _moving => _activities.fold(0, (s, a) => s + a.movingSeconds);
-  double get _avgPace => _activities.isEmpty
-      ? 0.0
-      : _activities.fold<double>(0, (s, a) => s + a.avgPaceMinPerKm) /
-          _activities.length;
+  String _calculateOverallPace(double totalDistanceKm, int totalMovingSeconds) {
+    if (totalDistanceKm <= 0 || totalMovingSeconds <= 0) return '--:--';
+
+    final secondsPerKm = totalMovingSeconds / totalDistanceKm;
+    final totalSeconds = secondsPerKm.floor();
+    final minutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+    return minutes.toString().padLeft(2, '0') +
+        ':' +
+        seconds.toString().padLeft(2, '0');
+  }
 
   List<Activity> get _week {
     final today = DateUtils.dateOnly(DateTime.now());
@@ -177,6 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _duration(int seconds) {
+    if (seconds <= 0) return '0h 0m';
     final h = seconds ~/ 3600;
     final m = (seconds % 3600) ~/ 60;
     if (h > 0) return h.toString() + 'h ' + m.toString() + 'm';
@@ -276,11 +308,27 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _miniStats() {
     return Row(
       children: [
-        _miniStat(Icons.speed_rounded, _orange, Colors.white, 'Avg pace',
-            _pace(_avgPace), 'min per km'),
+        _miniStat(
+            Icons.speed_rounded,
+            _orange,
+            Colors.white,
+            'Avg pace',
+            _isLoading || _activityLoadFailed
+                ? '--:--'
+                : _calculateOverallPace(_totalKm, _moving),
+            'min per km'),
         const SizedBox(width: 12),
-        _miniStat(Icons.timer_rounded, _lime, _charcoal, 'Total time',
-            _duration(_moving), 'all activities'),
+        _miniStat(
+            Icons.timer_rounded,
+            _lime,
+            _charcoal,
+            'Total time',
+            _isLoading
+                ? '...'
+                : _activityLoadFailed
+                    ? '--'
+                    : _duration(_moving),
+            'all activities'),
       ],
     );
   }
@@ -387,7 +435,12 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text('Total Distance',
                   style: TextStyle(fontSize: 11, color: _muted)),
               const SizedBox(height: 3),
-              Text(_totalKm.toStringAsFixed(1) + ' km',
+              Text(
+                  _isLoading
+                      ? '...'
+                      : _activityLoadFailed
+                          ? '-- km'
+                          : _totalKm.toStringAsFixed(1) + ' km',
                   style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
