@@ -216,6 +216,7 @@ jobs:
         with:
           name: territory-apk-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
 
       - name: Upload build log
         if: failure()
@@ -224,3 +225,4 @@ jobs:
           name: build-log-${{ github.run_number }}
           path: build.log
           if-no-files-found: ignore
+          retention-days: 3
