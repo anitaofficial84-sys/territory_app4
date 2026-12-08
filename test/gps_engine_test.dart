@@ -186,4 +186,44 @@ void main(){
   expect(backwards.suggestSlowSampling,isFalse);
   expect(next.suggestSlowSampling,isTrue);
  });
+
+ test('slow jog at 5m accuracy stays moving without slowdown',(){
+  final e=GpsEngine();
+  e.process(sample(28,77,0,accuracy:5,speed:2.38));
+  var movingAt=-1;
+  for(var i=1;i<=10;i++){
+   final lat=28+i*(2.38/111195);
+   final r=e.process(sample(lat,77,i,accuracy:5,speed:2.38));
+   if(r.moving&&movingAt<0)movingAt=i;
+   expect(r.suggestSlowSampling,isFalse,reason:'slowdown at sample $i');
+  }
+  expect(movingAt,1);
+  expect(e.isMoving,isTrue);
+ });
+ test('slow jog at 15m accuracy and 7min pace establishes movement by sample three',(){
+  final e=GpsEngine();
+  e.process(sample(28,77,0,accuracy:15,speed:2.38));
+  var movingAt=-1;
+  for(var i=1;i<=10;i++){
+   final lat=28+i*(2.38/111195);
+   final r=e.process(sample(lat,77,i,accuracy:15,speed:2.38));
+   if(r.moving&&movingAt<0)movingAt=i;
+   expect(r.suggestSlowSampling,isFalse,reason:'slowdown at sample $i');
+  }
+  expect(movingAt,3);
+  expect(e.isMoving,isTrue);
+ });
+ test('slow jog at 15m accuracy and 8min pace establishes movement by sample three',(){
+  final e=GpsEngine();
+  e.process(sample(28,77,0,accuracy:15,speed:2.08));
+  var movingAt=-1;
+  for(var i=1;i<=10;i++){
+   final lat=28+i*(2.08/111195);
+   final r=e.process(sample(lat,77,i,accuracy:15,speed:2.08));
+   if(r.moving&&movingAt<0)movingAt=i;
+   expect(r.suggestSlowSampling,isFalse,reason:'slowdown at sample $i');
+  }
+  expect(movingAt,3);
+  expect(e.isMoving,isTrue);
+ });
 }
