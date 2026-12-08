@@ -66,4 +66,124 @@ void main(){
   }
   expect(e.isMoving,isTrue);expect(e.distanceM,closeTo(13,1.5));expect(e.movingSeconds,greaterThanOrEqualTo(7));
  });
+
+ test('single stationary sample does not trigger slow sampling',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  final r=e.process(sample(28,77,1,speed:.2));
+  expect(r.suggestSlowSampling,isFalse);
+ });
+ test('sustained stationary samples trigger slow sampling at three',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  final a=e.process(sample(28,77,1,speed:.2));
+  final b=e.process(sample(28,77,2,speed:.2));
+  final c=e.process(sample(28,77,3,speed:.2));
+  expect(a.suggestSlowSampling,isFalse);
+  expect(b.suggestSlowSampling,isFalse);
+  expect(c.suggestSlowSampling,isTrue);
+ });
+ test('moving sample resets consecutive stationary counter',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  final a=e.process(sample(28,77,1,speed:.2));
+  final b=e.process(sample(28,77,2,speed:.2));
+  final c=e.process(sample(28,77.00006,3,speed:2));
+  expect(a.suggestSlowSampling,isFalse);
+  expect(b.suggestSlowSampling,isFalse);
+  expect(c.moving,isTrue);
+  expect(c.suggestSlowSampling,isFalse);
+ });
+ test('auto-pause immediately suggests slow sampling',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77.00001,5,speed:.2));
+  final r=e.process(sample(28,77.00001,13,speed:.2));
+  expect(r.autoPaused,isTrue);
+  expect(r.suggestSlowSampling,isTrue);
+ });
+ test('resuming from auto-pause clears slow-sampling suggestion',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77.00001,5,speed:.2));
+  final paused=e.process(sample(28,77.00001,13,speed:.2));
+  expect(paused.suggestSlowSampling,isTrue);
+  final resumed=e.process(sample(28,77.00002,14,speed:2));
+  expect(resumed.autoPaused,isFalse);
+  expect(resumed.moving,isTrue);
+  expect(resumed.suggestSlowSampling,isFalse);
+ });
+ test('rejected invalid sample does not increment stationary counter',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77,1,speed:.2));
+  e.process(sample(28,77,2,speed:.2));
+  final r=e.process(sample(28,77,3,accuracy:80,speed:.2));
+  expect(r.decision,GpsSampleDecision.rejectedInvalid);
+  expect(r.suggestSlowSampling,isFalse);
+ });
+ test('rejected speed sample does not increment stationary counter',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77,1,speed:.2));
+  e.process(sample(28,77,2,speed:.2));
+  final r=e.process(sample(28.01,77,3));
+  expect(r.decision,GpsSampleDecision.rejectedSpeed);
+  expect(r.suggestSlowSampling,isFalse);
+ });
+ test('rejected invalid sample does not reset stationary counter',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77,1,speed:.2));
+  e.process(sample(28,77,2,speed:.2));
+  final rejected=e.process(sample(28,77,3,accuracy:80,speed:.2));
+  final next=e.process(sample(28,77,4,speed:.2));
+  expect(rejected.decision,GpsSampleDecision.rejectedInvalid);
+  expect(next.suggestSlowSampling,isTrue);
+ });
+ test('rejected speed sample does not reset stationary counter',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77,1,speed:.2));
+  e.process(sample(28,77,2,speed:.2));
+  final rejected=e.process(sample(28.01,77,3));
+  final next=e.process(sample(28,77,4,speed:.2));
+  expect(rejected.decision,GpsSampleDecision.rejectedSpeed);
+  expect(next.suggestSlowSampling,isTrue);
+ });
+ test('signal gap resets stationary counter and next baseline starts fresh',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77,1,speed:.2));
+  e.process(sample(28,77,2,speed:.2));
+  final gap=e.process(sample(28,77,30,speed:.2));
+  expect(gap.decision,GpsSampleDecision.ignoredSignalGap);
+  expect(gap.suggestSlowSampling,isFalse);
+  final baseline=e.process(sample(28,77,31,speed:.2));
+  final firstStationary=e.process(sample(28,77,32,speed:.2));
+  expect(baseline.suggestSlowSampling,isFalse);
+  expect(firstStationary.suggestSlowSampling,isFalse);
+ });
+ test('sampling slowdown threshold can be configured to two points',(){
+  final e=GpsEngine(config:const GpsEngineConfig(samplingSlowdownPoints:2));
+  e.process(sample(28,77,0));
+  final a=e.process(sample(28,77,1,speed:.2));
+  final b=e.process(sample(28,77,2,speed:.2));
+  expect(a.suggestSlowSampling,isFalse);
+  expect(b.suggestSlowSampling,isTrue);
+ });
+ test('breakSegment resets stationary counter and skips new first fix',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77,1,speed:.2));
+  e.process(sample(28,77,2,speed:.2));
+  e.breakSegment();
+  final baseline=e.process(sample(28,77,100));
+  final a=e.process(sample(28,77,101,speed:.2));
+  final b=e.process(sample(28,77,102,speed:.2));
+  final c=e.process(sample(28,77,103,speed:.2));
+  expect(baseline.suggestSlowSampling,isFalse);
+  expect(a.suggestSlowSampling,isFalse);
+  expect(b.suggestSlowSampling,isFalse);
+  expect(c.suggestSlowSampling,isTrue);
+ });
+ test('backwards timestamp is a no-op for stationary counter',(){
+  final e=GpsEngine();e.process(sample(28,77,0));
+  e.process(sample(28,77,1,speed:.2));
+  e.process(sample(28,77,2,speed:.2));
+  final backwards=e.process(sample(28,77,1,speed:.2));
+  final next=e.process(sample(28,77,3,speed:.2));
+  expect(backwards.decision,GpsSampleDecision.rejectedInvalid);
+  expect(backwards.suggestSlowSampling,isFalse);
+  expect(next.suggestSlowSampling,isTrue);
+ });
 }
