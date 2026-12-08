@@ -1,5 +1,6 @@
 import 'activity_store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'custom_goals.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
@@ -57,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Challenge? _primaryChallenge;
   double _challengeProgress = 0;
   bool _phase2Loading = true;
+  double _weeklyGoalKm = 50;
 
   @override
   void initState() {
@@ -79,6 +81,15 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       // The core Home data remains usable if the Phase 2 layer is unavailable.
     }
+    var goalKm = 50.0;
+    try {
+      final custom = await CustomGoalStore.load();
+      if (custom != null && custom.metric == GoalMetric.distanceKm) {
+        goalKm = custom.target;
+      }
+    } catch (_) {
+      // Keep the default weekly goal.
+    }
     final loadedActivities = await ActivityStore.loadAll();
       setState(() {
       _activities = loadedActivities;
@@ -90,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _primaryChallenge = challenge;
       _challengeProgress = challengeProgress;
       _phase2Loading = false;
+      _weeklyGoalKm = goalKm;
     });
   }
 
@@ -110,6 +122,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   double get _weekKm => _week.fold(0, (s, a) => s + a.distanceKm);
+  String get _goalKmLabel =>
+      _weeklyGoalKm.toStringAsFixed(_weeklyGoalKm % 1 == 0 ? 0 : 1);
+  double get _monthGoalKm => _weeklyGoalKm * 4;
+  double get _monthKm {
+    final now = DateTime.now();
+    return _activities
+        .where((a) => a.started.year == now.year && a.started.month == now.month)
+        .fold<double>(0, (s, a) => s + a.distanceKm);
+  }
   int get _weekMoving => _week.fold(0, (s, a) => s + a.movingSeconds);
   double get _weekElevation =>
       _week.fold(0, (s, a) => s + a.elevationGainM);
@@ -482,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _weeklyCard() {
-    final progress = (_weekKm / 50).clamp(0.0, 1.0);
+    final progress = (_weekKm / _weeklyGoalKm).clamp(0.0, 1.0);
     final today = DateUtils.dateOnly(DateTime.now());
     final labels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -586,7 +607,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 3),
-          Text(_weekKm.toStringAsFixed(1) + ' / 50 km this week',
+          Text(_weekKm.toStringAsFixed(1) + ' / ' + _goalKmLabel + ' km this week',
               style: const TextStyle(
                   fontSize: 11,
                   color: _muted,
@@ -782,7 +803,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _achievementGoalRow() {
-    final goal = (_weekKm / 100).clamp(0.0, 1.0);
+    final goal = (_monthKm / _monthGoalKm).clamp(0.0, 1.0);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -815,7 +836,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _cardHeader('Your Goal'),
+                _cardHeader('This Month'),
                 const SizedBox(height: 13),
                 Row(
                   children: [
@@ -843,11 +864,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Run 100 km',
-                              style: TextStyle(
+                          Text('Run ' + _monthGoalKm.toStringAsFixed(0) + ' km',
+                              style: const TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 4),
-                          Text(_weekKm.toStringAsFixed(0) + ' / 100 km',
+                          Text(_monthKm.toStringAsFixed(0) + ' / ' + _monthGoalKm.toStringAsFixed(0) + ' km',
                               style: const TextStyle(
                                   fontSize: 11, color: _muted)),
                           const SizedBox(height: 6),
