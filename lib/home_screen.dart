@@ -18,8 +18,8 @@ const _softGreen = Color(0xFFEAF8EF);
 const _ink = Color(0xFF14191F);
 const _muted = Color(0xFF6B7280);
 const _line = Color(0xFFE5E7EB);
-const _bg = Color(0xFFE8EDF1);
-const _cardFill = Color(0xFFF8FAFB);
+const _bg = Color(0xFFF8F9FA);
+const _cardFill = Color(0xFFFFFFFF);
 const _sky = Color(0xFFCFE6F1);
 const _lime = Color(0xFFCADB8B);
 const _orange = Color(0xFFF26B3A);
@@ -1034,11 +1034,11 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: color ?? _cardFill,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
               color: Colors.black.withOpacity(.04),
-              blurRadius: 18,
+              blurRadius: 20,
               offset: const Offset(0, 8))
         ],
       ),
