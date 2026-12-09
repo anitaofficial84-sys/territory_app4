@@ -275,14 +275,22 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        CircleAvatar(
-          radius: 20,
-          backgroundColor: AppColors.border,
-          child: Text(
-            _initials,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.bold,
+        Material(
+          color: AppColors.border,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => widget.onOpenHistory(_activities),
+            child: CircleAvatar(
+              radius: 20,
+              backgroundColor: Colors.transparent,
+              child: Text(
+                _initials,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
         ),
