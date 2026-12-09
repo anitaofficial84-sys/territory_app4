@@ -512,7 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(challenge.title + '  â¢  ' +
+                child: Text(challenge.title + '  •  ' +
                     (_challengeProgress * 100).round().toString() + '%',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ink)),
               ),
@@ -773,9 +773,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               a.distanceKm.toStringAsFixed(1) +
-                                  ' km  â¢  ' +
+                                  ' km  •  ' +
                                   _duration(a.movingSeconds) +
-                                  '  â¢  ' +
+                                  '  •  ' +
                                   _pace(a.avgPaceMinPerKm) +
                                   '/km',
                               style: const TextStyle(
