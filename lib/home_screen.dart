@@ -20,9 +20,7 @@ const _softGreen = Color(0xFFEAF8EF);
 const _ink = Color(0xFF14191F);
 const _muted = Color(0xFF6B7280);
 const _line = Color(0xFFE5E7EB);
-const _sky = Color(0xFFCFE6F1);
 const _lime = Color(0xFFCADB8B);
-const _orange = Color(0xFFF26B3A);
 const _charcoal = Color(0xFF1E2226);
 
 const _activitiesKey = 'territory_activities_v2';
@@ -533,7 +531,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final labels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return _card(
-      color: _sky,
       padding: const EdgeInsets.fromLTRB(17, 16, 17, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -577,13 +574,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     CircularProgressIndicator(
                       value: progress,
                       strokeWidth: 7,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppColors.border,
                       valueColor:
                           const AlwaysStoppedAnimation<Color>(_charcoal),
                     ),
                     Text((progress * 100).round().toString() + '%',
                         style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w900)),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textPrimary)),
                   ],
                 ),
               ),
@@ -615,7 +614,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 14,
                         height: h,
                         decoration: BoxDecoration(
-                          color: km > 0 ? _charcoal : Colors.white.withOpacity(.75),
+                          color: km > 0 ? _charcoal : AppColors.border,
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
@@ -678,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
               label: const Text('Start Activity',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
               style: FilledButton.styleFrom(
-                backgroundColor: _orange,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 shape: const StadiumBorder(),
               ),
@@ -993,7 +992,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Start Activity'),
             style: FilledButton.styleFrom(
-                backgroundColor: _green, foregroundColor: Colors.white),
+                backgroundColor: AppColors.primary, foregroundColor: Colors.white),
           ),
         ],
       ),

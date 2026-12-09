@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
+import 'theme/app_colors.dart';
 
-const _v3Bg = Color(0xFF090A0D);
-const _v3Surface = Color(0xFF111319);
-const _v3Elevated = Color(0xFF181B24);
-const _v3Primary = Color(0xFFF4F6FA);
-const _v3Secondary = Color(0xFF8B92A5);
+const _v3Bg = AppColors.surface;
+const _v3Surface = AppColors.surface;
+const _v3Elevated = AppColors.surface;
+const _v3Primary = AppColors.textPrimary;
+const _v3Secondary = AppColors.textSecondary;
 const _v3Green = Color(0xFF22C55E);
 const _v3Amber = Color(0xFFF59E0B);
 const _v3Blue = Color(0xFF38BDF8);
@@ -64,7 +65,7 @@ class _V3FlagshipCardState extends State<V3FlagshipCard> {
       decoration: BoxDecoration(
         color: _v3Bg,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFF23262F)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
