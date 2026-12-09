@@ -11,6 +11,8 @@ import 'path_suggestion_engine.dart';
 import 'performance_snapshot.dart';
 import 'phase2_runtime.dart';
 import 'territory_v3_flagship.dart';
+import 'theme/app_colors.dart';
+import 'theme/app_typography.dart';
 
 const _green = Color(0xFF12A150);
 const _greenDark = Color(0xFF087A3D);
@@ -226,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final latest = _activities.isEmpty ? null : _activities.last;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: AppColors.background,
       body: RefreshIndicator(
         color: _green,
         onRefresh: _load,
@@ -348,15 +350,11 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Icon(icon, color: iconColor, size: 22),
             ),
             const SizedBox(height: 12),
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w800, color: _ink)),
+            Text(label, style: AppTypography.caption),
             const SizedBox(height: 2),
             Text(sub, style: const TextStyle(fontSize: 11, color: _muted)),
             const SizedBox(height: 10),
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 24, fontWeight: FontWeight.w900, color: _ink)),
+            Text(value, style: AppTypography.metric),
           ],
         ),
       ),
@@ -432,8 +430,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text('Total Distance',
-                  style: TextStyle(fontSize: 11, color: _muted)),
+              const Text('Total Distance', style: AppTypography.caption),
               const SizedBox(height: 3),
               Text(
                   _isLoading
@@ -441,10 +438,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       : _activityLoadFailed
                           ? '-- km'
                           : _totalKm.toStringAsFixed(1) + ' km',
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: _ink)),
+                  style: AppTypography.metric),
             ],
           ),
         ],
@@ -518,7 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(challenge.title + '  •  ' +
+                child: Text(challenge.title + '  â¢  ' +
                     (_challengeProgress * 100).round().toString() + '%',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ink)),
               ),
@@ -779,9 +773,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               a.distanceKm.toStringAsFixed(1) +
-                                  ' km  •  ' +
+                                  ' km  â¢  ' +
                                   _duration(a.movingSeconds) +
-                                  '  •  ' +
+                                  '  â¢  ' +
                                   _pace(a.avgPaceMinPerKm) +
                                   '/km',
                               style: const TextStyle(
@@ -1033,7 +1027,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color ?? _cardFill,
+        color: color ?? AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
