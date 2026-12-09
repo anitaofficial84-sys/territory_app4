@@ -263,28 +263,29 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _header() {
     final first = _runnerName.split(RegExp(r'\s+')).first;
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hello, ' + first + ' \u{1F44B}',
-                  style: const TextStyle(
-                      fontSize: 14,
-                      color: _muted,
-                      fontWeight: FontWeight.w600)),
+              Text('Hello, ' + first + ' 👋', style: AppTypography.heading),
               const SizedBox(height: 4),
-              const Text('Dashboard',
-                  style: TextStyle(
-                      fontSize: 30,
-                      height: 1.05,
-                      fontWeight: FontWeight.w900,
-                      color: _ink)),
+              Text('Ready to move?', style: AppTypography.caption),
             ],
           ),
         ),
-        _darkCircle(Icons.calendar_month_rounded,
-            () => widget.onOpenHistory(_activities)),
+        CircleAvatar(
+          radius: 20,
+          backgroundColor: AppColors.border,
+          child: Text(
+            _initials,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -309,50 +310,45 @@ class _HomeScreenState extends State<HomeScreen> {
     return Row(
       children: [
         _miniStat(
-            Icons.speed_rounded,
-            _orange,
-            Colors.white,
-            'Avg pace',
-            _isLoading || _activityLoadFailed
-                ? '--:--'
-                : _calculateOverallPace(_totalKm, _moving),
-            'min per km'),
+          Icons.speed_rounded,
+          AppColors.primary,
+          'Avg pace',
+          _isLoading || _activityLoadFailed
+              ? '--:--'
+              : _calculateOverallPace(_totalKm, _moving),
+          'min per km',
+        ),
         const SizedBox(width: 12),
         _miniStat(
-            Icons.timer_rounded,
-            _lime,
-            _charcoal,
-            'Total time',
-            _isLoading
-                ? '...'
-                : _activityLoadFailed
-                    ? '--'
-                    : _duration(_moving),
-            'all activities'),
+          Icons.timer_outlined,
+          AppColors.success,
+          'Total time',
+          _isLoading
+              ? '...'
+              : _activityLoadFailed
+                  ? '--'
+                  : _duration(_moving),
+          'all activities',
+        ),
       ],
     );
   }
 
-  Widget _miniStat(IconData icon, Color tint, Color iconColor, String label,
-      String value, String sub) {
+  Widget _miniStat(
+      IconData icon, Color iconColor, String label, String value, String sub) {
     return Expanded(
       child: _card(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-              child: Icon(icon, color: iconColor, size: 22),
-            ),
-            const SizedBox(height: 12),
+            Icon(icon, color: iconColor, size: 24),
+            const SizedBox(height: 16),
             Text(label, style: AppTypography.caption),
+            const SizedBox(height: 4),
+            Text(value, style: AppTypography.metric),
             const SizedBox(height: 2),
             Text(sub, style: const TextStyle(fontSize: 11, color: _muted)),
-            const SizedBox(height: 10),
-            Text(value, style: AppTypography.metric),
           ],
         ),
       ),
@@ -362,81 +358,57 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _profileCard() {
     final level = Progression.levelForXp(_xp);
     return _card(
+      padding: const EdgeInsets.all(24),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _softGreen,
-              border: Border.all(color: _green, width: 3),
-            ),
-            child: Center(
-              child: Text(_initials,
-                  style: TextStyle(
-                      color: _greenDark,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900)),
-            ),
-          ),
-          const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(_runnerName,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w900,
-                              color: _ink)),
-                    ),
-                    const SizedBox(width: 5),
-                    Icon(Icons.workspace_premium_rounded,
-                        color: Colors.amber.shade600, size: 20),
-                  ],
+                Text(
+                  _runnerName,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
                   gameConceptEnabled
-                      ? 'Level ' + level.toString() + ' \u2022 ' + _cells.toString() + ' territory cells'
-                      : 'Fitness tracker',
-                  style: const TextStyle(
-                      color: _muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700),
+                      ? 'Level ' + level.toString() + ' • ' + _cells.toString() + ' territory cells'
+                      : 'Fitness Tracker',
+                  style: AppTypography.caption,
                 ),
-                if (gameConceptEnabled) ...[const SizedBox(height: 9),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: Progression.progress(_xp),
-                    minHeight: 7,
-                    backgroundColor: _softGreen,
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(_green),
+                if (gameConceptEnabled) ...[
+                  const SizedBox(height: 9),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: Progression.progress(_xp),
+                      minHeight: 7,
+                      backgroundColor: _softGreen,
+                      valueColor: const AlwaysStoppedAnimation<Color>(_green),
+                    ),
                   ),
-                )],
+                ],
               ],
             ),
           ),
-          const SizedBox(width: 9),
+          const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               const Text('Total Distance', style: AppTypography.caption),
-              const SizedBox(height: 3),
+              const SizedBox(height: 4),
               Text(
-                  _isLoading
-                      ? '...'
-                      : _activityLoadFailed
-                          ? '-- km'
-                          : _totalKm.toStringAsFixed(1) + ' km',
-                  style: AppTypography.metric),
+                _isLoading
+                    ? '...'
+                    : _activityLoadFailed
+                        ? '-- km'
+                        : _totalKm.toStringAsFixed(1) + ' km',
+                style: AppTypography.metric,
+              ),
             ],
           ),
         ],
