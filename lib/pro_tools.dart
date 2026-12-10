@@ -87,24 +87,51 @@ class _ProToolsSectionState extends State<ProToolsSection> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Custom goal (last 7 days)'),
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 8,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          title: const Text(
+            'Custom goal (last 7 days)',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 23,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DropdownButton<GoalMetric>(
-                isExpanded: true,
-                value: metric,
-                items: [
-                  for (final m in GoalMetric.values)
-                    DropdownMenuItem<GoalMetric>(
-                      value: m,
-                      child: Text(CustomGoal.label(m)),
-                    ),
-                ],
-                onChanged: (v) {
-                  if (v != null) setLocal(() => metric = v);
-                },
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: DropdownButton<GoalMetric>(
+                  isExpanded: true,
+                  underline: const SizedBox.shrink(),
+                  iconEnabledColor: AppColors.primary,
+                  dropdownColor: AppColors.surface,
+                  value: metric,
+                  items: [
+                    for (final m in GoalMetric.values)
+                      DropdownMenuItem<GoalMetric>(
+                        value: m,
+                        child: Text(CustomGoal.label(m)),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setLocal(() => metric = v);
+                  },
+                ),
               ),
+              const SizedBox(height: 16),
               TextField(
                 controller: controller,
                 keyboardType:
@@ -112,21 +139,58 @@ class _ProToolsSectionState extends State<ProToolsSection> {
                 decoration: InputDecoration(
                   labelText: 'Target (${CustomGoal.unitOf(metric)})',
                   errorText: error,
+                  filled: true,
+                  fillColor: AppColors.background,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           actions: [
             if (_goal != null)
               TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                ),
                 onPressed: () => Navigator.pop(ctx, const _GoalEdit.remove()),
                 child: const Text('Remove'),
               ),
             TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+              ),
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Cancel'),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary.withOpacity(0.16),
+                foregroundColor: AppColors.primary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               onPressed: () {
                 final v =
                     double.tryParse(controller.text.trim().replaceAll(',', '.'));
