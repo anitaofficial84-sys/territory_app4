@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'activity_bridge.dart';
 import 'activity_model.dart';
-import 'app_flags.dart';
 import 'challenge_system.dart';
 import 'daily_activity.dart';
 import 'daily_activity_store.dart';
@@ -17,6 +16,8 @@ import 'billing.dart';
 import 'pro.dart';
 import 'pro_engine/resting_hr.dart';
 import 'pro_tools.dart';
+import 'theme/app_colors.dart';
+import 'theme/app_typography.dart';
 
 const String _activitiesKey = 'territory_activities_v2';
 
@@ -134,7 +135,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 Text(text, style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 2),
                 const Text('Stays on this device.',
-                    style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -163,7 +164,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
     const engine = PerformanceEngine();
     final now = DateTime.now();
@@ -177,6 +181,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final today = _today;
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -184,18 +189,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Text('Insights',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                    style: AppTypography.heading.copyWith(fontSize: 26)),
               ),
               if (!hasData) _emptyCard(),
               _card(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Today',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text('Today',
+                        style: AppTypography.heading.copyWith(fontSize: 15)),
                     const SizedBox(height: 12),
                     Row(children: [
                       _stat('${today?.steps ?? 0}', 'Steps'),
@@ -219,7 +224,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text('Suggested path',
-                              style: TextStyle(fontSize: 11, color: Colors.grey)),
+                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                           const SizedBox(height: 2),
                           Text(suggestion.title,
                               style: const TextStyle(
@@ -235,40 +240,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   ],
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.only(top: 4, bottom: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 8),
                 child: Text('Challenges',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    style: AppTypography.heading.copyWith(fontSize: 15)),
               ),
               for (final c in challenges) _challengeCard(c, now),
               ProToolsSection(isPro: _pro, history: _history, onUpgrade: _openPro),
-              _card(
-                child: InkWell(
-                  onTap: _openPro,
-                  child: Row(
-                    children: [
-                      const Icon(Icons.workspace_premium_rounded,
-                          color: Colors.amber, size: 30),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Territory Pro',
-                                style: TextStyle(fontWeight: FontWeight.w800)),
-                            Text(proFreeForAll
-                                ? 'Free for everyone'
-                                : _pro
-                                    ? 'Active'
-                                    : '${ProPlan.priceLabel} / ${ProPlan.periodLabel}'),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -280,7 +258,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return _card(
       child: Column(
         children: [
-          const Icon(Icons.directions_run_rounded, size: 40, color: Colors.grey),
+          const Icon(Icons.directions_run_rounded, size: 40, color: AppColors.textSecondary),
           const SizedBox(height: 8),
           const Text('No activity yet',
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
@@ -307,9 +285,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text('Performance',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  style: AppTypography.heading.copyWith(fontSize: 15)),
             ),
             _trendChip(p.trend),
           ],
@@ -319,26 +297,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
           showSelectedIcon: false,
           segments: <ButtonSegment<int>>[
             const ButtonSegment<int>(value: 7, label: Text('7d')),
-            ButtonSegment<int>(
-              value: 30,
-              label: const Text('30d'),
-              icon: _pro ? null : const Icon(Icons.lock_outline, size: 14),
-            ),
-            ButtonSegment<int>(
-              value: 90,
-              label: const Text('90d'),
-              icon: _pro ? null : const Icon(Icons.lock_outline, size: 14),
-            ),
+            const ButtonSegment<int>(value: 30, label: Text('30d')),
+            const ButtonSegment<int>(value: 90, label: Text('90d')),
           ],
           selected: <int>{_days},
-          onSelectionChanged: (s) {
-            final v = s.first;
-            if (v != 7 && !_pro) {
-              _openPro();
-              return;
-            }
-            setState(() => _days = v);
-          },
+          onSelectionChanged: (s) => setState(() => _days = s.first),
         ),
         const SizedBox(height: 14),
         Row(children: [
@@ -350,11 +313,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
         Text(
           'vs previous $_days days: distance ${_pct(p.distanceChangePercent)}, '
           'active time ${_pct(p.activeMinutesChangePercent)}',
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 2),
         Text('Consistency ${p.consistencyScore.toStringAsFixed(0)}%',
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
       ],
     );
   }
@@ -370,7 +333,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             children: [
               Expanded(
                 child: Text(c.title,
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                    style: AppTypography.body.copyWith(fontWeight: FontWeight.w800)),
               ),
               if (done)
                 const Chip(
@@ -390,7 +353,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
           const SizedBox(height: 6),
           Text(
             '${_num(progress)} / ${_num(c.target)} ${_unit(c.metric)}',
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -398,6 +361,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 
   Widget _card({required Widget child}) => Card(
+        color: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black.withOpacity(0.05),
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppColors.border),
+        ),
         margin: const EdgeInsets.only(bottom: 12),
         child: Padding(padding: const EdgeInsets.all(16), child: child),
       );
@@ -405,10 +376,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget _stat(String value, String label) => Expanded(
         child: Column(
           children: [
-            Text(value,
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+            Text(value, style: AppTypography.metric.copyWith(fontSize: 21)),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            Text(label, style: AppTypography.caption.copyWith(fontSize: 11)),
           ],
         ),
       );

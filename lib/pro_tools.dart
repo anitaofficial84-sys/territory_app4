@@ -8,6 +8,8 @@ import 'custom_goals.dart';
 import 'daily_activity.dart';
 import 'export_service.dart';
 import 'pro_engine/coach_screen.dart';
+import 'theme/app_colors.dart';
+import 'theme/app_typography.dart';
 
 const String _activitiesKey = 'territory_activities_v2';
 
@@ -62,11 +64,7 @@ class _ProToolsSectionState extends State<ProToolsSection> {
   }
 
   void _gate(VoidCallback action) {
-    if (widget.isPro) {
-      action();
-    } else {
-      widget.onUpgrade();
-    }
+    action();
   }
 
   void _snack(String text) {
@@ -249,7 +247,7 @@ class _ProToolsSectionState extends State<ProToolsSection> {
       leading: Icon(icon),
       title: Text(title),
       subtitle: subtitle,
-      trailing: Icon(widget.isPro ? Icons.chevron_right : Icons.lock_outline),
+      trailing: const Icon(Icons.chevron_right),
       onTap: () => _gate(onTap),
     );
   }
@@ -259,14 +257,22 @@ class _ProToolsSectionState extends State<ProToolsSection> {
     final goal = _goal;
     final now = DateTime.now();
     return Card(
+      color: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.black.withOpacity(0.05),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: AppColors.border),
+      ),
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: Text('Pro tools',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Text('Tools',
+                style: AppTypography.heading.copyWith(fontSize: 15)),
           ),
           _tile(
             Icons.query_stats,
@@ -277,7 +283,7 @@ class _ProToolsSectionState extends State<ProToolsSection> {
           _tile(
             Icons.flag_outlined,
             'Custom goal',
-            goal == null || !widget.isPro
+            goal == null
                 ? const Text('Set your own 7-day target')
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,7 +344,11 @@ class AdvancedStatsScreen extends StatelessWidget {
       distance += a.distanceKm;
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Advanced stats')),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        title: const Text('Advanced stats'),
+      ),
       body: activities.isEmpty
           ? const Center(child: Text('Record an activity to see your stats.'))
           : ListView(
