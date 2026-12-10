@@ -32,5 +32,1051 @@ import 'recording_draft.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_typography.dart';
 
-const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_xp', _carryKey='territory_coin_carry_m';
-Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await Firebase.initializeApp(options: DefaultFirebaseOptions.android); runApp(const TerritoryApp()); }
+const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
+  runApp(const TerritoryApp());
+}
+class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const AuthGate());}
+ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
+
+final Future<void> _googleInit = GoogleSignIn.instance.initialize(
+  serverClientId: '309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com',
+);
+
+Future<void> _syncAfterLogin() async {
+  try {
+    await CloudSync.sync().timeout(const Duration(seconds: 8), onTimeout: () {});
+  } catch (_) {}
+}
+
+Future<void> _signOutEverywhere() async {
+  try {
+    await CloudSync.sync().timeout(const Duration(seconds: 4), onTimeout: () {});
+  } catch (_) {}
+  try {
+    await _googleInit;
+    await GoogleSignIn.instance.signOut();
+  } catch (_) {}
+  await FirebaseAuth.instance.signOut();
+}
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+  @override State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  late final Future<User?> _initialUser;
+  @override void initState() {
+    super.initState();
+    _initialUser = FirebaseAuth.instance.authStateChanges().first;
+    unawaited(_backgroundSync());
+  }
+  Future<void> _backgroundSync() async {
+    try {
+      final u = await _initialUser;
+      if (u != null) await CloudSync.sync();
+    } catch (_) {}
+  }
+  @override Widget build(BuildContext context) => FutureBuilder<User?>(
+    future: _initialUser,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return Theme(data: _dark(), child: const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ));
+      }
+      return snapshot.data == null ? const LoginScreen() : const RootShell();
+    },
+  );
+}
+
+class LoginScreen extends StatefulWidget{const LoginScreen({super.key});@override State<LoginScreen> createState()=>_LoginScreenState();}
+class _LoginScreenState extends State<LoginScreen> {
+  bool _obscure = true;
+  bool _busy = false;
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email aur password enter karo')),
+      );
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      await _syncAfterLogin();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const RootShell()),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      final message = switch (e.code) {
+        'user-not-found' || 'wrong-password' || 'invalid-credential' => 'Email ya password galat hai.',
+        'invalid-email' => 'Email address valid nahi hai.',
+        'too-many-requests' => 'Bahut attempts hue. Thodi der baad try karo.',
+        'network-request-failed' => 'Internet connection check karo.',
+        _ => e.message ?? 'Login nahi ho paya. Dobara try karo.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login nahi ho paya. Dobara try karo.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static Future<void> get _googleSignInInitialization => _googleInit;
+
+  Future<void> _googleLogin() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _googleSignInInitialization;
+      if (!GoogleSignIn.instance.supportsAuthenticate()) {
+        throw StateError('Google sign-in is unavailable on this platform.');
+      }
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      final googleAuth = googleUser.authentication;
+      final idToken = googleAuth.idToken;
+      if (idToken == null) {
+        throw StateError('Google did not return an ID token.');
+      }
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      await FirebaseAuth.instance.signInWithCredential(credential);
+      await _syncAfterLogin();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const RootShell()),
+      );
+    } on GoogleSignInException catch (e) {
+      if (!mounted) return;
+      if (e.code == GoogleSignInExceptionCode.canceled) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google Sign-In error: ${e.code.name}')),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      final message = e.code == 'network-request-failed'
+          ? 'Internet connection check karo.'
+          : 'Firebase Auth error: ${e.code}';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Google login error: ${e.runtimeType}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090D12),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF121922),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFF263445)),
+                        ),
+                        child: const Icon(
+                          Icons.explore_rounded,
+                          color: Color(0xFFB8F36B),
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Welcome back',
+                      style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Territory me continue karne ke liye login karo.',
+                      style: TextStyle(color: Colors.white54, fontSize: 14),
+                    ),
+                    const SizedBox(height: 28),
+                    _field(_email, 'Email', Icons.mail_outline, TextInputType.emailAddress),
+                    const SizedBox(height: 14),
+                    _passwordField(),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+                          );
+                        },
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: _busy ? null : _login,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFB8F36B),
+                          foregroundColor: const Color(0xFF09110A),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: _busy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Login', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('OR', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ),
+                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : _googleLogin,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFF263445)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.g_mobiledata, size: 25),
+                            SizedBox(width: 6),
+                            Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    Center(
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          const Text('New to Territory? ', style: TextStyle(color: Colors.white54)),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => const SignUpScreen()),
+                              );
+                            },
+                            child: const Text('Create account'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Center(
+                      child: Text(
+                        'Your activity data stays on your device.',
+                        style: TextStyle(color: Colors.white30, fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(TextEditingController controller, String label, IconData icon, TextInputType type) {
+    return TextField(
+      controller: controller,
+      keyboardType: type,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        filled: true,
+        fillColor: const Color(0xFF121922),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF263445)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+        ),
+      ),
+    );
+  }
+
+  Widget _passwordField() {
+    return TextField(
+      controller: _password,
+      obscureText: _obscure,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        labelText: 'Password',
+        prefixIcon: const Icon(Icons.lock_outline),
+        suffixIcon: IconButton(
+          onPressed: () => setState(() => _obscure = !_obscure),
+          icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+        ),
+        filled: true,
+        fillColor: const Color(0xFF121922),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF263445)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+        ),
+      ),
+    );
+  }
+}
+
+
+class SignUpScreen extends StatefulWidget {
+  const SignUpScreen({super.key});
+
+  @override
+  State<SignUpScreen> createState() => _SignUpScreenState();
+}
+
+class _SignUpScreenState extends State<SignUpScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
+  bool _hidePassword = true;
+  bool _hideConfirmPassword = true;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirmPassword.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+      await credential.user?.updateDisplayName(_name.text.trim());
+      await _syncAfterLogin();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const RootShell()),
+        (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      final message = switch (e.code) {
+        'email-already-in-use' => 'Is email par account pehle se bana hua hai.',
+        'invalid-email' => 'Email address valid nahi hai.',
+        'weak-password' => 'Password aur strong rakho.',
+        'operation-not-allowed' => 'Firebase Console me Email/Password sign-in enable karo.',
+        _ => e.message ?? 'Account create nahi ho paya.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Account create nahi ho paya. Dobara try karo.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: const Color(0xFF121922),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF263445)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090D12),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF090D12),
+          foregroundColor: Colors.white,
+          title: const Text('Create account'),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(Icons.person_add_alt_1_rounded,
+                          color: Color(0xFFB8F36B), size: 48),
+                      const SizedBox(height: 18),
+                      const Text('Join Territory',
+                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 6),
+                      const Text('Apna account banane ke liye details bharo.',
+                          style: TextStyle(color: Colors.white54)),
+                      const SizedBox(height: 26),
+                      TextFormField(
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration('Full name', Icons.person_outline),
+                        validator: (value) => (value == null || value.trim().isEmpty)
+                            ? 'Name enter karo'
+                            : null,
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration('Email', Icons.mail_outline),
+                        validator: (value) {
+                          final email = value?.trim() ?? '';
+                          return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
+                              ? null
+                              : 'Valid email enter karo';
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _hidePassword,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration(
+                          'Password',
+                          Icons.lock_outline,
+                          suffix: IconButton(
+                            onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                            icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                        ),
+                        validator: (value) => (value ?? '').length >= 8
+                            ? null
+                            : 'Password kam se kam 8 characters ka ho',
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _confirmPassword,
+                        obscureText: _hideConfirmPassword,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: _decoration(
+                          'Confirm password',
+                          Icons.lock_reset_outlined,
+                          suffix: IconButton(
+                            onPressed: () => setState(() => _hideConfirmPassword = !_hideConfirmPassword),
+                            icon: Icon(_hideConfirmPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                        ),
+                        validator: (value) => value == _password.text
+                            ? null
+                            : 'Passwords match nahi karte',
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: _busy ? null : _submit,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFB8F36B),
+                            foregroundColor: const Color(0xFF09110A),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: _busy
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Text('Create account', style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Already have an account? Login'),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Account creation will work after authentication is connected.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white38, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ForgotPasswordScreen extends StatefulWidget {
+  const ForgotPasswordScreen({super.key});
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: _email.text.trim());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password reset link email par bhej diya hai.')),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      final message = e.code == 'invalid-email'
+          ? 'Email address valid nahi hai.'
+          : e.code == 'user-not-found'
+              ? 'Is email se account nahi mila.'
+              : e.message ?? 'Reset email nahi bhej paye.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reset email nahi bhej paye. Dobara try karo.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090D12),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF090D12),
+          foregroundColor: Colors.white,
+          title: const Text('Reset password'),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(Icons.mark_email_read_outlined,
+                          color: Color(0xFFB8F36B), size: 52),
+                      const SizedBox(height: 20),
+                      const Text('Forgot password?',
+                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Apne account ka email enter karo. Reset link bhejne ki service authentication setup ke baad chalegi.',
+                        style: TextStyle(color: Colors.white54, height: 1.5),
+                      ),
+                      const SizedBox(height: 26),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: const Icon(Icons.mail_outline),
+                          filled: true,
+                          fillColor: const Color(0xFF121922),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: Color(0xFF263445)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+                          ),
+                        ),
+                        validator: (value) {
+                          final email = value?.trim() ?? '';
+                          return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
+                              ? null
+                              : 'Valid email enter karo';
+                        },
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: _submit,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFB8F36B),
+                            foregroundColor: const Color(0xFF09110A),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Text('Continue',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Back to login'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class RootShell extends StatefulWidget{const RootShell({super.key});@override State<RootShell> createState()=>_RootShellState();}
+class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalKey<TrackerScreenState>();int _homeVersion=0;int _insightsVersion=0;
+ void _record(){setState(()=>_tab=1);WidgetsBinding.instance.addPostFrameCallback((_)=>_tracker.currentState?.startRecording());}
+ void _select(int i){if(i==2){_record();return;}setState((){_tab=i;if(i==0)_homeVersion++;if(i==3)_insightsVersion++;});}
+ void _openActivity(Activity a)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityDetailScreen(activity:a)));
+ void _openActivityHistory(List<Activity> activities)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityHistoryScreen(activities:activities,onOpen:_openActivity)));
+ @override Widget build(BuildContext c)=>Scaffold(body:IndexedStack(index:_tab,children:[HomeScreen(key:ValueKey(_homeVersion),onRecord:_record,onOpenMap:()=>setState(()=>_tab=1),onOpenActivity:_openActivity,onOpenHistory:_openActivityHistory),Theme(data:_dark(),child:TrackerScreen(key:_tracker)),const SizedBox.shrink(),InsightsScreen(key:ValueKey(_insightsVersion),onRecord:_record),ProfileScreen()]),bottomNavigationBar: Container(
+  decoration: BoxDecoration(
+    color: Theme.of(c).scaffoldBackgroundColor,
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withOpacity(0.06),
+        blurRadius: 16,
+        offset: const Offset(0, -4),
+      ),
+    ],
+  ),
+  child: NavigationBarTheme(
+    data: NavigationBarThemeData(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: AppColors.primary.withOpacity(0.15),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected
+              ? Theme.of(c).colorScheme.onSurface
+              : Theme.of(c).colorScheme.onSurfaceVariant,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          size: 22,
+          color: selected
+              ? Theme.of(c).colorScheme.onSurface
+              : Theme.of(c).colorScheme.onSurfaceVariant,
+        );
+      }),
+    ),
+    child: NavigationBar(
+      // Navigation logic intentionally unchanged.
+      selectedIndex: _tab,
+      onDestinationSelected: _select,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: 'Home',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.map_outlined),
+          selectedIcon: Icon(Icons.map),
+          label: 'Maps',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.radio_button_checked),
+          label: 'Record',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.insights_outlined),
+          selectedIcon: Icon(Icons.insights),
+          label: 'Insights',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person),
+          label: 'You',
+        ),
+      ],
+    ),
+  ),
+));}
+class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
+
+class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
+class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{final MapController _map=MapController();StreamSubscription<Position>? _gps;DateTime? _lastFixAt;DateTime? _lastDraftAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:15,minimumMovementM:1.5));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_territoryEngine=TerritoryEngine();_load();_locate();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_territoryEngine.ownedCells.addAll(_claimed);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});unawaited(_offerDraftRecovery());}
+ Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_lastAccuracy=p.accuracy;_status='Ready';});_move(_center,16);}catch(_){_set('Could not get GPS fix');}}
+ Future<void> startRecording() async {
+    if (_recording || _starting || _finishing) return;
+    _starting = true;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) { _set('Location is off'); return; }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.deniedForever) {
+        _set('Location blocked. Allow it in app settings.');
+        await Geolocator.openAppSettings();
+        return;
+      }
+      if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) {
+        _set('Location permission required');
+        return;
+      }
+      if (!mounted) return;
+      await BackgroundGuard.prepare(context);
+      if (!mounted) return;
+      setState(() {
+        _recording=true; _paused=false; _autoPaused=false; _started=DateTime.now();
+        _lastTimestamp=null; _lastMoveAt=DateTime.now(); _lastFixAt=DateTime.now(); _route.clear(); _distanceKm=0;
+        _movingSeconds=0; _elevationGain=0; _lastAltitude=0; _maxSpeed=0; _newCells=0;
+        _rejected=0; _candidate=null; _candidateHits=0; _lastRawFix=null;
+        _lastRawTimestamp=null; _resumeGap=false; _smoother.reset(); _gpsEngine.reset(); _status='Recording activity';
+        RecordingDraft.begin(); _lastDraftAt=null;
+      });
+      _subscribe();
+    } catch (_) { _set('Could not start GPS recording'); }
+    finally { _starting = false; }
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _maybePersistDraft(force: true);
+      return;
+    }
+    if (!_recording || _paused || _finishing) return;
+    final last = _lastFixAt;
+    final stale = _gps == null ||
+        last == null ||
+        DateTime.now().difference(last) > const Duration(seconds: 30);
+    if (!stale) return;
+    final old = _gps;
+    _gps = null;
+    if (old != null) unawaited(old.cancel());
+    _gpsEngine.breakSegment();
+    _smoother.reset();
+    _resumeGap = true;
+    _lastRawFix = null;
+    _lastRawTimestamp = null;
+    _lastFixAt = DateTime.now();
+    _subscribe();
+    setState(() => _status = 'GPS reconnected');
+  }
+  void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
+ void _set(String s){if(!mounted)return;setState(()=>_status=s);final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
+ Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
+ void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
+ Future<void> finishRecording() async {
+    if (!_recording || _finishing) return;
+    setState(() => _finishing = true);
+    try {
+      await _gps?.cancel();
+      _gps = null;
+      final activity = _pendingActivity ??= _buildActivity();
+      await _saveCells();
+      await _saveProgress();
+      if (activity != null) await _saveActivity(activity);
+      await RecordingDraft.clear();
+      unawaited(CloudSync.pushProgress());
+      if (!mounted) return;
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _recording=false; _paused=false; _autoPaused=false; _finishing=false;
+        _xp=prefs.getInt(_xpKey)??_xp; _status='Activity saved';
+        _pendingActivity = null;
+      });
+      if (activity != null) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Activity saved to your phone')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _finishing=false; _status='Could not save activity. Try Finish again.'; });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Activity save nahi ho payi. Dobara try karo.')),
+      );
+    }
+  }
+  void _maybePersistDraft({bool force = false}) {
+    if (!_recording || _finishing) return;
+    final now = DateTime.now();
+    final last = _lastDraftAt;
+    if (!force && last != null && now.difference(last) < const Duration(seconds: 20)) return;
+    _lastDraftAt = now;
+    final a = _buildActivity();
+    if (a != null) unawaited(RecordingDraft.save(a));
+  }
+  Future<void> _offerDraftRecovery() async {
+    final a = await RecordingDraft.load();
+    if (a == null || !mounted || _recording || _starting) return;
+    final km = a.distanceKm.toStringAsFixed(2);
+    final mins = (a.elapsedSeconds / 60).round();
+    final save = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Unfinished activity found'),
+        content: Text('Your last recording stopped before it was finished: $km km in about $mins min. Save it to your history?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Discard')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Save activity')),
+        ],
+      ),
+    );
+    if (save == true) {
+      await _saveActivity(a);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Recovered activity saved')),
+        );
+      }
+    }
+    await RecordingDraft.clear();
+  }
+  Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
+ void _onPosition(Position p) {
+    if (!mounted || !_recording) return;
+    _lastFixAt = DateTime.now();
+    final timestamp = p.timestamp;
+    final result = _gpsEngine.process(GpsSample(
+      position: LatLng(p.latitude, p.longitude),
+      timestamp: timestamp,
+      accuracyM: p.accuracy,
+      speedMps: p.speed,
+    ));
+    if (result.decision == GpsSampleDecision.rejectedInvalid ||
+        result.decision == GpsSampleDecision.rejectedSpeed) {
+      setState(() => _rejected++);
+      return;
+    }
+    if (result.decision == GpsSampleDecision.ignoredSignalGap) {
+      _smoother.reset();
+      setState(() { _rejected++; _resumeGap = true; });
+      return;
+    }
+    if (result.autoPaused) {
+      _smoother.reset();
+      if (!_paused) unawaited(pauseRecording(automatic: true));
+      return;
+    }
+    final smoothed = _smoother.update(p.latitude, p.longitude, p.accuracy, timestamp);
+    final point = LatLng(smoothed.$1, smoothed.$2);
+    if (_paused && _autoPaused) {
+      setState(() {
+        _paused = false; _autoPaused = false; _resumeGap = true;
+        _status = 'Recording activity';
+      });
+    }
+    if (_route.isEmpty || _resumeGap) {
+      _resumeGap = false;
+      _lastAltitude = p.altitude.isFinite ? p.altitude : 0;
+      _route.add(ActivityPoint(lat: point.latitude, lng: point.longitude,
+        time: timestamp, accuracy: p.accuracy, altitude: p.altitude));
+      setState(() {
+        _center = point; _lastAccuracy = p.accuracy;
+        _status = 'Recording \u2022 ${_route.length} GPS points';
+      });
+      _move(point, null);
+      return;
+    }
+    final meters = result.distanceM;
+    _movingSeconds = result.movingSeconds;
+    _distanceKm = _gpsEngine.distanceM / 1000;
+    _maxSpeed = math.max(_maxSpeed, _gpsEngine.maxSpeedMps * 3.6);
+    if (meters <= 0) {
+      setState(() {
+        _lastAccuracy = p.accuracy;
+        _status = 'Recording \u2022 ${_route.length} GPS points';
+      });
+      return;
+    }
+    _carryM += meters;
+    final earned = _carryM ~/ 100;
+    _carryM -= earned * 100;
+    if (earned > 0) unawaited(_saveProgress());
+    if (p.altitude.isFinite && _lastAltitude != 0 && p.accuracy <= 15) {
+      final elevationDelta = p.altitude - _lastAltitude;
+      if (elevationDelta > 3) _elevationGain += elevationDelta;
+    }
+    if (p.altitude.isFinite) _lastAltitude = p.altitude;
+    _route.add(ActivityPoint(lat: point.latitude, lng: point.longitude,
+      time: timestamp, accuracy: p.accuracy, altitude: p.altitude));
+    if (gameConceptEnabled) {
+      final capture = _territoryEngine.accept(point);
+      if (capture.newlyClaimed) {
+        _claimed.add(capture.cell);
+        _newCells++;
+        _polys = _buildPolys();
+        unawaited(_saveCells());
+      }
+    }
+    setState(() {
+      _center = point; _lastAccuracy = p.accuracy;
+      _status = 'Recording \u2022 ${_route.length} GPS points';
+    });
+    _maybePersistDraft();
+    _move(point, null);
+  }
+ Future<void> _saveProgress()async{final p=await SharedPreferences.getInstance();await p.setDouble(_carryKey,_carryM);}
+ Future<void> _saveCells()async{final p=await SharedPreferences.getInstance();await p.setStringList(_cellsKey,_claimed.toList());}
+ Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();if(await ActivityStore.contains(a.id))return;await ActivityStore.add(a);unawaited(CloudSync.pushActivity(a));try{await Phase2Runtime.recordActivity(a);}catch(_){/* Phase 2 must not make activity saving fail. */}if(!gameConceptEnabled)return;final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
+ void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
+ List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);_gps?.cancel();super.dispose();}
+ @override Widget build(BuildContext c){
+  return Scaffold(backgroundColor:const Color(0xFFE0F2FE),body:SafeArea(child:Stack(children:[
+   FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:(){_mapReady=true;_move(_center,16);}),children:[
+    TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),
+    if(gameConceptEnabled)PolygonLayer(polygons:_polys),
+    if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFF22D3EE))]),
+    MarkerLayer(markers:[Marker(point:_center,width:54,height:54,child:_locationMarker())]),
+    RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),
+   ]),
+   Positioned(right:12,bottom:_recording?286:170,child:Column(children:[_roundButton(Icons.my_location,()=>_move(_center,null))])),
+   Positioned(left:12,right:12,bottom:12,child:_recording?_recordingSheet():(gameConceptEnabled?_suggestedSheet():_startSheet())),
+   if(_loading)const Center(child:CircularProgressIndicator(color:Color(0xFF4A90E2))),
+  ])));
+ }
+
+ Widget _locationMarker()=>Stack(alignment:Alignment.center,children:[Container(width:48,height:48,decoration:BoxDecoration(color:const Color(0x3322D3EE),shape:BoxShape.circle)),CustomPaint(size:const Size(34,40),painter:_ConePainter()),Container(width:17,height:17,decoration:BoxDecoration(color:const Color(0xFF3B82F6),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3)))]);
+
+ Widget _roundButton(IconData icon,VoidCallback onTap)=>Material(color:Colors.white,shape:const CircleBorder(),elevation:3,child:InkWell(customBorder:const CircleBorder(),onTap:onTap,child:SizedBox(width:48,height:48,child:Icon(icon,color:const Color(0xFF1E2022),size:21))));
+
+ Widget _startSheet()=>Container(padding:const EdgeInsets.symmetric(horizontal:20,vertical:16),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(24),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:20,offset:const Offset(0,10))]),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text('Ready to record?',style:AppTypography.heading.copyWith(fontSize:18)),const SizedBox(height:4),Text('Your activity starts when you are.',style:AppTypography.caption)])),const SizedBox(width:16),Material(color:AppColors.primary,borderRadius:BorderRadius.circular(30),elevation:2,shadowColor:AppColors.primary.withOpacity(.3),child:InkWell(borderRadius:BorderRadius.circular(30),onTap:startRecording,child:const Padding(padding:EdgeInsets.symmetric(horizontal:24,vertical:14),child:Row(mainAxisSize:MainAxisSize.min,children:[Text('Start',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:16)),SizedBox(width:8),Icon(Icons.play_arrow_rounded,color:Colors.white,size:24)]))))]));
+
+ Widget _suggestedSheet()=>Container(padding:const EdgeInsets.fromLTRB(16,12,16,14),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:const Color(0xFFD5DEE5)),borderRadius:BorderRadius.circular(22)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFFD5DEE5),borderRadius:BorderRadius.circular(9))),const SizedBox(height:10),Row(children:[const Expanded(child:Text('Suggested routes',style:TextStyle(color:Color(0xFF1E2022),fontWeight:FontWeight.w800,fontSize:15))),Text('${_claimed.length} cells',style:const TextStyle(color:Color(0xFF6F7C86),fontSize:11))]),const SizedBox(height:8),_captureRow('0.8 km loop · 3 hex','Rival zone, kamzor 🔥'),_captureRow('1.9 km loop · 8 hex','Neutral + Rival, park ke aas-paas'),_captureRow('Defend run · 1.1 km','Tumhari zone protect karo')]));
+
+ Widget _captureRow(String title,String sub)=>Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),decoration:BoxDecoration(color:const Color(0xFFF2F6F8),border:Border.all(color:const Color(0xFFD5DEE5)),borderRadius:BorderRadius.circular(14)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:Color(0xFF1E2022),fontSize:13,fontWeight:FontWeight.w700)),const SizedBox(height:2),Text(sub,style:const TextStyle(color:Color(0xFF6F7C86),fontSize:11))])),_circleControl(color:const Color(0xFF4A90E2),icon:Icons.play_arrow,iconColor:Colors.white,size:42,onTap:startRecording)]));
+
+ Widget _circleControl({required Color color,required IconData icon,required Color iconColor,required double size,required VoidCallback? onTap})=>Material(color:color,shape:const CircleBorder(),elevation:color==Colors.white?1:5,shadowColor:color.withOpacity(.28),child:InkWell(customBorder:const CircleBorder(),onTap:onTap,child:SizedBox(width:size,height:size,child:Icon(icon,color:iconColor,size:size*.52))));
+
+ Widget _recordingSheet()=>Container(padding:const EdgeInsets.fromLTRB(16,12,16,16),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:const Color(0xFFD5DEE5)),borderRadius:BorderRadius.circular(24),boxShadow:[BoxShadow(color:const Color(0xFF1E2022).withOpacity(.10),blurRadius:20,offset:const Offset(0,6))]),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFFD5DEE5),borderRadius:BorderRadius.circular(9))),const SizedBox(height:10),const Text('DISTANCE',style:TextStyle(color:Color(0xFF6F7C86),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.2)),const SizedBox(height:2),Row(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.baseline,textBaseline:TextBaseline.alphabetic,children:[Text(_distanceKm.toStringAsFixed(2),style:const TextStyle(color:Color(0xFF1E2022),fontSize:58,fontWeight:FontWeight.w900,height:1.05,letterSpacing:-1.5)),const SizedBox(width:7),const Text('KM',style:TextStyle(color:Color(0xFF6F7C86),fontSize:15,fontWeight:FontWeight.w800))]),const SizedBox(height:12),Row(children:[_metric(_durShort(),'TIME'),_metric(_pace(),'PACE /KM')]),if(gameConceptEnabled)...[const SizedBox(height:9),LinearProgressIndicator(value:(_distanceKm/1.9).clamp(0,1),minHeight:5,backgroundColor:const Color(0xFFE6ECF1),color:const Color(0xFF4A90E2)),const SizedBox(height:9),Row(children:[_metric(_newCells.toString(),'HEX IN PROGRESS'),_metric('${(_distanceKm*0.5).toStringAsFixed(2)}','KM² CAPTURE'),_metric('${(_distanceKm/1.9*100).clamp(0,100).round()}%','LOOP BAND')])],const SizedBox(height:14),Row(mainAxisAlignment:MainAxisAlignment.center,children:[_circleControl(color:Colors.white,icon:_paused?Icons.play_arrow:Icons.pause,iconColor:const Color(0xFF4A90E2),size:76,onTap:(_finishing||_pendingActivity!=null)?null:(_paused?resumeRecording:()=>pauseRecording())),const SizedBox(width:22),_circleControl(color:const Color(0xFFFF7A00),icon:Icons.stop,iconColor:Colors.white,size:76,onTap:_finishing?null:finishRecording)])]));
+
+ Widget _metric(String v,String l)=>Expanded(child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(vertical:10,horizontal:6),decoration:BoxDecoration(color:const Color(0xFFF2F6F8),border:Border.all(color:const Color(0xFFE0E8EE)),borderRadius:BorderRadius.circular(14)),child:Column(children:[Text(v,style:const TextStyle(color:Color(0xFF1E2022),fontSize:20,fontWeight:FontWeight.w900)),const SizedBox(height:3),Text(l,style:const TextStyle(color:Color(0xFF6F7C86),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:.5))])));
+
+ String _durShort(){final s=_started==null?0:DateTime.now().difference(_started!).inSeconds;return '${(s~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';}
+String _pace(){if(_distanceKm<=0||_movingSeconds<=0)return '--:--';final totalMinutes=_movingSeconds/60.0;final minPerKm=totalMinutes/_distanceKm;final mins=minPerKm.floor();final secs=((minPerKm-mins)*60).round();return '${mins.toString().padLeft(2,'0')}:${secs.toString().padLeft(2,'0')}';}
+
+
+
+}
+
+class _ConePainter extends CustomPainter{ @override void paint(Canvas c,Size s){final p=Paint()..color=const Color(0x553B82F6);final q=ui.Path()..moveTo(s.width/2,0)..lineTo(s.width*.05,s.height*.9)..quadraticBezierTo(s.width/2,s.height*.55,s.width*.95,s.height*.9)..close();c.drawPath(q,p);} @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false; }
+
+class ActivityDetailScreen extends StatelessWidget{const ActivityDetailScreen({super.key,required this.activity});final Activity activity;String _dur(int s)=>'${(s~/3600).toString().padLeft(2,'0')}:${((s%3600)~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';String _pace(){final m=activity.avgPaceMinPerKm;if(m<=0)return'--:--';return'${m.floor()}:${((m-m.floor())*60).round().toString().padLeft(2,'0')}';}
+ @override Widget build(BuildContext c)=>Theme(data:_dark(),child:Scaffold(appBar:AppBar(title:Text('${activity.sport} • ${activity.distanceKm.toStringAsFixed(2)} km')),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:260,decoration:BoxDecoration(color:const Color(0xFF121922),borderRadius:BorderRadius.circular(20)),child:activity.points.length<2?const Center(child:Text('No route')):FlutterMap(options:MapOptions(initialCenter:activity.points[activity.points.length~/2].latLng,initialZoom:15,interactionOptions:const InteractionOptions(flags:InteractiveFlag.all)),children:[TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),PolylineLayer(polylines:[Polyline(points:activity.points.map((p)=>p.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))])])),const SizedBox(height:12),ActivityReplayCard(activity:activity),const SizedBox(height:12),_grid([_m('Distance','${activity.distanceKm.toStringAsFixed(2)} km'),_m('Pace','${_pace()}/km'),_m('Moving time',_dur(activity.movingSeconds)),_m('Elapsed',_dur(activity.elapsedSeconds)),_m('Avg speed','${activity.avgSpeedKmh.toStringAsFixed(1)} km/h'),_m('Max speed','${activity.maxSpeedKmh.toStringAsFixed(1)} km/h'),_m('Elevation','${activity.elevationGainM.round()} m'),_m('Territory','+${activity.newCells} cells')]),const SizedBox(height:12),Card(child:ListTile(title:const Text('Route points'),trailing:Text('${activity.points.length}')))])));
+ Widget _grid(List<Widget> x)=>GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),childAspectRatio:2.5,children:x);Widget _m(String a,String b)=>Card(color:const Color(0xFF121922),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(color:Colors.white54,fontSize:11)),Text(b,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))])));
+}
+
+class ProfileScreen extends StatefulWidget{const ProfileScreen({super.key});@override State<ProfileScreen> createState()=>_ProfileScreenState();}
+class _ProfileScreenState extends State<ProfileScreen>{List<Activity> a=[];int cells=0;@override void initState(){super.initState();_load();}Future<void>_load()async{final p=await SharedPreferences.getInstance();final loaded=await ActivityStore.loadAll();if(!mounted)return;setState((){a=loaded;cells=(p.getStringList(_cellsKey)??[]).length;});}double get km=>a.fold(0,(s,x)=>s+x.distanceKm);@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('You')),body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const CircleAvatar(radius:34,child:Icon(Icons.person,size:36)),const SizedBox(height:12),Center(child:Text(((FirebaseAuth.instance.currentUser?.displayName??'').trim().isNotEmpty)?FirebaseAuth.instance.currentUser!.displayName!.trim():(FirebaseAuth.instance.currentUser?.email??'Territory Runner'),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900))),const SizedBox(height:18),Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[_v('Activities','${a.length}'),_v('Distance','${km.toStringAsFixed(1)} km'),_v('Territory','$cells')]))) ,const SizedBox(height:20),ListTile(leading:const Icon(Icons.fitness_center),title:const Text('Strength training'),subtitle:const Text('Log sets, reps and weight'),onTap:()=>Navigator.of(c).push(MaterialPageRoute(builder:(_)=>const StrengthScreen()))),const SizedBox(height:8),ListTile(leading:const Icon(Icons.workspace_premium),title:const Text('Territory Pro'),subtitle:const Text('Advanced insights and history'),onTap:()=>Navigator.of(c).push(MaterialPageRoute(builder:(_)=>const ProScreen()))),const SizedBox(height:8),ListTile(leading:const Icon(Icons.logout,color:Colors.redAccent),title:const Text('Log out'),onTap:() async {await _signOutEverywhere();if(!c.mounted)return;Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}),const SizedBox(height:8),ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('Delete account'),subtitle:const Text('Removes your account and data on this device'),onTap:() async {final r=await deleteAccountFlow(c);if(r==DeleteAccountResult.deleted&&c.mounted){Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}}) ])));Widget _v(String a,String b)=>Expanded(child:Column(children:[Text(b,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(a,style:const TextStyle(color:Colors.grey))]));}
