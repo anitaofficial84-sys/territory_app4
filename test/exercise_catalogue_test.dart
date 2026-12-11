@@ -1,0 +1,60 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:territory_app/exercise.dart';
+import 'package:territory_app/exercise_catalogue.dart';
+import 'package:territory_app/strength_models.dart';
+
+void main() {
+  group('exercise catalogue integrity', () {
+    test('#13 all IDs unique', () {
+      final duplicates = <String>{};
+      final seen = <String>{};
+      for (final exercise in kBuiltinExercises) {
+        if (!seen.add(exercise.id)) duplicates.add(exercise.id);
+      }
+      expect(duplicates, isEmpty, reason: 'Duplicate IDs: $duplicates');
+    });
+
+    test('#14 aliases globally unique after normalization', () {
+      final aliases = <String, String>{};
+      final duplicateAliases = <String>[];
+      final displayNames = <String, String>{
+        for (final exercise in kBuiltinExercises)
+          normalizeExerciseName(exercise.name): exercise.id,
+      };
+      for (final exercise in kBuiltinExercises) {
+        for (final rawAlias in exercise.aliases) {
+          final alias = normalizeExerciseName(rawAlias);
+          final previous = aliases[alias];
+          if (previous != null && previous != exercise.id) {
+            duplicateAliases.add('$alias: $previous / ' + exercise.id);
+          } else {
+            aliases[alias] = exercise.id;
+          }
+          final nameOwner = displayNames[alias];
+          if (nameOwner != null && nameOwner != exercise.id) {
+            duplicateAliases.add('$alias alias for ' + exercise.id + ' collides with ' + nameOwner);
+          }
+        }
+      }
+      expect(duplicateAliases, isEmpty,
+          reason: 'Ambiguous normalized aliases: $duplicateAliases');
+    });
+
+    test('#15 all builtin IDs use a valid equipment prefix', () {
+      final validId = RegExp(r'^(bb|db|mach|cab|bw|kb|band|oth)_');
+      final invalidIds = kBuiltinExercises
+          .where((exercise) => !validId.hasMatch(exercise.id))
+          .map((exercise) => exercise.id)
+          .toList();
+      expect(invalidIds, isEmpty, reason: 'Invalid prefixes: $invalidIds');
+    });
+
+    test('catalogue size is in the accepted range', () {
+      expect(kBuiltinExercises.length, inInclusiveRange(125, 140));
+    });
+
+    test('catalogue version is 1', () {
+      expect(kCatalogueVersion, 1);
+    });
+  });
+}
