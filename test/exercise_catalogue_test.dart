@@ -25,7 +25,7 @@ void main() {
         for (final rawAlias in exercise.aliases) {
           final alias = normalizeExerciseName(rawAlias);
           final previous = aliases[alias];
-          if (previous != null && previous != exercise.id) {
+          if (previous != null) {
             duplicateAliases.add('$alias: $previous / ' + exercise.id);
           } else {
             aliases[alias] = exercise.id;
