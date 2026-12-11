@@ -23,24 +23,17 @@ class _GoalEdit {
 String _fmt(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
-/// Pro-only tools shown on the Insights tab. Locked tools open the paywall.
-class ProToolsSection extends StatefulWidget {
-  const ProToolsSection({
-    super.key,
-    required this.isPro,
-    required this.history,
-    required this.onUpgrade,
-  });
+/// Tools shown on the Insights tab. Everything here is free for everyone.
+class ToolsSection extends StatefulWidget {
+  const ToolsSection({super.key, required this.history});
 
-  final bool isPro;
   final List<DailyActivity> history;
-  final VoidCallback onUpgrade;
 
   @override
-  State<ProToolsSection> createState() => _ProToolsSectionState();
+  State<ToolsSection> createState() => _ToolsSectionState();
 }
 
-class _ProToolsSectionState extends State<ProToolsSection> {
+class _ToolsSectionState extends State<ToolsSection> {
   List<Activity> _activities = <Activity>[];
   CustomGoal? _goal;
 
@@ -59,14 +52,6 @@ class _ProToolsSectionState extends State<ProToolsSection> {
       _activities = activities;
       _goal = goal;
     });
-  }
-
-  void _gate(VoidCallback action) {
-    if (widget.isPro) {
-      action();
-    } else {
-      widget.onUpgrade();
-    }
   }
 
   void _snack(String text) {
@@ -249,8 +234,37 @@ class _ProToolsSectionState extends State<ProToolsSection> {
       leading: Icon(icon),
       title: Text(title),
       subtitle: subtitle,
-      trailing: Icon(widget.isPro ? Icons.chevron_right : Icons.lock_outline),
-      onTap: () => _gate(onTap),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    );
+  }
+
+  Widget _bestEfforts() {
+    final efforts = AdvancedStats.bestEfforts(_activities);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        children: [
+          for (final km in AdvancedStats.effortDistancesKm)
+            Expanded(
+              child: Column(
+                children: [
+                  Text(
+                    efforts[km] == null
+                        ? '\u2014'
+                        : StatsFormat.duration(efforts[km]!.seconds),
+                    style: const TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text('Best ${_fmt(km)} km',
+                      style:
+                          const TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -265,9 +279,10 @@ class _ProToolsSectionState extends State<ProToolsSection> {
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: Text('Pro tools',
+            child: Text('Tools',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           ),
+          _bestEfforts(),
           _tile(
             Icons.query_stats,
             'Advanced stats',
@@ -277,7 +292,7 @@ class _ProToolsSectionState extends State<ProToolsSection> {
           _tile(
             Icons.flag_outlined,
             'Custom goal',
-            goal == null || !widget.isPro
+            goal == null
                 ? const Text('Set your own 7-day target')
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
