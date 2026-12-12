@@ -1,0 +1,257 @@
+import 'package:flutter/material.dart';
+
+import 'exercise.dart';
+import 'exercise_catalogue.dart';
+import 'exercise_lookup.dart';
+import 'strength_models.dart';
+
+/// Searchable catalogue picker. The caller owns the modal route and closes it
+/// from [onSelected] when an exercise is chosen.
+class ExercisePicker extends StatefulWidget {
+  const ExercisePicker({
+    super.key,
+    required this.onSelected,
+    this.initialQuery,
+    this.customExercises = const [],
+  });
+
+  final ValueChanged<Exercise> onSelected;
+  final String? initialQuery;
+  final List<Exercise> customExercises;
+
+  @override
+  State<ExercisePicker> createState() => _ExercisePickerState();
+}
+
+class _ExercisePickerState extends State<ExercisePicker> {
+  late final TextEditingController _query;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _query = TextEditingController(text: widget.initialQuery ?? '');
+    _focusNode = FocusNode();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  String _normalise(String value) => normalizeExerciseName(value);
+
+  String _muscleLabel(MuscleGroup muscle) {
+    switch (muscle) {
+      case MuscleGroup.fullBody:
+        return 'Full body';
+      default:
+        final words = muscle.name.replaceAllMapped(
+          RegExp(r'[A-Z]'),
+          (match) => ' ${match.group(0)}',
+        );
+        return '${words[0].toUpperCase()}${words.substring(1)}';
+    }
+  }
+
+  String _equipmentLabel(Equipment equipment) {
+    switch (equipment) {
+      case Equipment.bodyweight:
+        return 'Bodyweight';
+      case Equipment.kettlebell:
+        return 'Kettlebell';
+      default:
+        return '${equipment.name[0].toUpperCase()}${equipment.name.substring(1)}';
+    }
+  }
+
+  List<Exercise> _results(String rawQuery) {
+    final query = _normalise(rawQuery);
+    if (query.isEmpty) return const [];
+
+    final exact = findExerciseByQuery(rawQuery);
+    final customExact = widget.customExercises.where((exercise) {
+      return _normalise(exercise.name) == query ||
+          exercise.aliases.any((alias) => _normalise(alias) == query);
+    }).toList();
+    final candidates = <Exercise>[
+      ...kBuiltinExercises.where(
+        (exercise) => _normalise(exercise.name).contains(query),
+      ),
+      ...widget.customExercises.where((exercise) {
+        return _normalise(exercise.name).contains(query) ||
+            exercise.aliases.any((alias) => _normalise(alias).contains(query));
+      }),
+    ];
+
+    final ordered = <Exercise>[];
+    final preferred = exact ?? (customExact.isEmpty ? null : customExact.first);
+    if (preferred != null) ordered.add(preferred);
+    for (final exercise in candidates) {
+      if (!ordered.any((item) => item.id == exercise.id)) {
+        ordered.add(exercise);
+      }
+    }
+    return ordered;
+  }
+
+  Widget _exerciseRow(Exercise exercise, {bool highlighted = false}) {
+    return ListTile(
+      key: ValueKey('exercise-${exercise.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      title: Text(
+        exercise.name,
+        style: TextStyle(
+          fontWeight: highlighted ? FontWeight.w800 : FontWeight.w600,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 5),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _smallBadge(_equipmentLabel(exercise.equipment)),
+            Text(
+              _muscleLabel(exercise.primaryMuscle),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (exercise.isCustom) _smallBadge('Custom'),
+          ],
+        ),
+      ),
+      trailing: highlighted ? const Icon(Icons.check_circle_outline) : null,
+      onTap: () => widget.onSelected(exercise),
+    );
+  }
+
+  Widget _smallBadge(String label) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final results = _results(_query.text);
+    final exact = findExerciseByQuery(_query.text);
+    final exactCustom = widget.customExercises.where((exercise) {
+      final query = _normalise(_query.text);
+      return query.isNotEmpty &&
+          (_normalise(exercise.name) == query ||
+              exercise.aliases.any((alias) => _normalise(alias) == query));
+    });
+    final preferredId = exact?.id ?? (exactCustom.isEmpty ? null : exactCustom.first.id);
+    final preferred = results.where((exercise) => exercise.id == preferredId).toList();
+    final grouped = <MuscleGroup, List<Exercise>>{};
+    for (final exercise in results) {
+      if (exercise.id == preferredId) continue;
+      grouped.putIfAbsent(exercise.primaryMuscle, () => []).add(exercise);
+    }
+
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(context).dividerColor,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              child: TextField(
+                key: const Key('exercise-search-field'),
+                controller: _query,
+                focusNode: _focusNode,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search exercises...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _query.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () {
+                            _query.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close),
+                        ),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _query.text.trim().isEmpty
+                  ? const Center(
+                      child: Text('Search by exercise name, alias or equipment.'),
+                    )
+                  : results.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'No exercise found. Try different spelling or add custom exercise.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          children: [
+                            if (preferred.isNotEmpty) ...[
+                              const Padding(
+                                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                                child: Text(
+                                  'Best match',
+                                  style: TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                              _exerciseRow(preferred.first, highlighted: true),
+                              const Divider(height: 1),
+                            ],
+                            for (final muscle in MuscleGroup.values)
+                              if (grouped.containsKey(muscle)) ...[
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                                  child: Text(
+                                    _muscleLabel(muscle),
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                  ),
+                                ),
+                                for (final exercise in grouped[muscle]!)
+                                  _exerciseRow(exercise),
+                              ],
+                          ],
+                        ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

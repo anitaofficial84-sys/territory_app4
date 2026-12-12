@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'custom_exercise_store.dart';
+import 'exercise.dart';
+import 'exercise_picker.dart';
 
 import 'strength_models.dart';
 import 'strength_stats.dart';
@@ -283,7 +288,6 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   final List<_ExerciseDraft> _drafts = [];
   final DateTime _opened = DateTime.now();
   late final WeightUnit _unit = UnitPrefs.unit.value;
-  late final List<String> _knownNames = displayNames(widget.others).values.toList();
 
   @override
   void initState() {
@@ -351,31 +355,40 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     });
   }
 
-  void _pickName(_ExerciseDraft d, String name) {
-    setState(() {
-      d.name.text = name;
-      final blank = d.sets.length == 1 &&
-          d.sets.first.weight.text.isEmpty &&
-          d.sets.first.reps.text.isEmpty;
-      if (blank) {
-        d.sets.first.dispose();
-        d.sets
-          ..clear()
-          ..add(_prefilled(_lastSetFor(name)));
-      }
-    });
-  }
+  Future<void> _openExercisePicker(_ExerciseDraft draft) async {
+    final userId = FirebaseAuth.instance.currentUser?.uid ?? 'local';
+    final customExercises =
+        await CustomExerciseStore(userId: userId).load();
+    if (!mounted) return;
 
-  List<String> _suggestions(_ExerciseDraft d) {
-    final typed = normalizeExerciseName(d.name.text);
-    if (typed.isEmpty) return const [];
-    return _knownNames
-        .where((n) {
-          final k = normalizeExerciseName(n);
-          return k != typed && k.contains(typed);
-        })
-        .take(4)
-        .toList();
+    final selected = await showModalBottomSheet<Exercise>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: 0.85,
+        child: ExercisePicker(
+          customExercises: customExercises,
+          onSelected: (exercise) =>
+              Navigator.of(sheetContext).pop(exercise),
+        ),
+      ),
+    );
+
+    if (selected != null && mounted) {
+      setState(() {
+        draft.name.text = selected.name;
+        final blank = draft.sets.length == 1 &&
+            draft.sets.first.weight.text.isEmpty &&
+            draft.sets.first.reps.text.isEmpty;
+        if (blank) {
+          draft.sets.first.dispose();
+          draft.sets
+            ..clear()
+            ..add(_prefilled(_lastSetFor(selected.name)));
+        }
+      });
+    }
   }
 
   double? _parse(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
@@ -528,7 +541,6 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   }
 
   Widget _exerciseCard(_ExerciseDraft d) {
-    final suggestions = _suggestions(d);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -540,10 +552,12 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 Expanded(
                   child: TextField(
                     controller: d.name,
-                    textCapitalization: TextCapitalization.sentences,
-                    onChanged: (_) => setState(() {}),
+                    readOnly: true,
+                    onTap: () => _openExercisePicker(d),
                     decoration: const InputDecoration(
                       labelText: 'Exercise',
+                      hintText: 'Choose an exercise',
+                      suffixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -558,17 +572,6 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 ),
               ],
             ),
-            if (suggestions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final n in suggestions)
-                      ActionChip(label: Text(n), onPressed: () => _pickName(d, n)),
-                  ],
-                ),
-              ),
             const SizedBox(height: 8),
             const Text('Tick the box for a warm-up set. RPE is optional (1 to 10).'),
             for (var i = 0; i < d.sets.length; i++) _setRow(d, i),
