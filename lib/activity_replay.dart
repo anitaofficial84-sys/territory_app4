@@ -169,13 +169,13 @@ String formatReplayTime(double seconds) {
   return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
 }
 
-const Color _lime = Color(0xFFB8F36B);
-const Color _cyan = Color(0xFF22D3EE);
-const Color _limeGlow = Color(0x44B8F36B);
-const Color _limeFill = Color(0x40B8F36B);
-const Color _limeFillEnd = Color(0x00B8F36B);
-const Color _faint = Color(0x33FFFFFF);
-const Color _labelColor = Color(0x99FFFFFF);
+const Color _lime = Color(0xFFEF7A4C); // route accent (orange on light)
+const Color _cyan = Color(0xFF2B8FB8);
+const Color _limeGlow = Color(0x44EF7A4C);
+const Color _limeFill = Color(0x40EF7A4C);
+const Color _limeFillEnd = Color(0x00EF7A4C);
+const Color _faint = Color(0x22000000);
+const Color _labelColor = Color(0x991D2328);
 
 /// Animated route + pace chart for the activity detail screen.
 class ActivityReplayCard extends StatefulWidget {
@@ -232,8 +232,8 @@ class _ActivityReplayCardState extends State<ActivityReplayCard> with SingleTick
   Widget _stat(String label, String value) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          Text(label, style: const TextStyle(color: Colors.black54, fontSize: 11)),
+          Text(value, style: const TextStyle(color: Color(0xFF1D2328), fontSize: 16, fontWeight: FontWeight.w800)),
         ],
       );
 
@@ -241,16 +241,16 @@ class _ActivityReplayCardState extends State<ActivityReplayCard> with SingleTick
   Widget build(BuildContext context) {
     if (!_data.isUsable) {
       return const Card(
-        color: Color(0xFF121922),
+        color: Colors.white,
         child: Padding(
           padding: EdgeInsets.all(16),
-          child: Text('Not enough route data for a replay.', style: TextStyle(color: Colors.white54)),
+          child: Text('Not enough route data for a replay.', style: TextStyle(color: Colors.black54)),
         ),
       );
     }
     final total = _data.totalDistanceM;
     return Card(
-      color: const Color(0xFF121922),
+      color: const Colors.white,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
         child: Column(
@@ -282,7 +282,7 @@ class _ActivityReplayCardState extends State<ActivityReplayCard> with SingleTick
                       ),
                       if (_data.hasPace) ...[
                         const SizedBox(height: 8),
-                        const Text('Pace (min/km)', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                        const Text('Pace (min/km)', style: TextStyle(color: Colors.black54, fontSize: 11)),
                         const SizedBox(height: 4),
                         SizedBox(
                           height: 120,
