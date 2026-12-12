@@ -289,7 +289,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.barbell,
-    aliases: <String>['back squat', 'high bar squat'],
+    aliases: <String>['squat', 'back squat', 'bb squat', 'high bar squat'],
   ),
   Exercise(
     id: 'bb_front_squat',
@@ -529,7 +529,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.shoulders,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps],
     equipment: Equipment.barbell,
-    aliases: <String>['upright row', 'barbell high pull', 'standing barbell high pull'],
+    aliases: <String>['upright row', 'bb upright row', 'standing upright row'],
   ),
   Exercise(
     id: 'bw_plank',
