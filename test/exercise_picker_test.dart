@@ -74,6 +74,14 @@ void main() {
     await tester.pumpWidget(host());
     await search(tester, 'press');
     expect(find.text('Chest'), findsWidgets);
+
+    await tester.scrollUntilVisible(
+      find.text('Shoulders'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Shoulders'), findsWidgets);
   });
 
