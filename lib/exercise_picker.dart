@@ -236,6 +236,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                             for (final muscle in MuscleGroup.values)
                               if (grouped.containsKey(muscle)) ...[
                                 Padding(
+                                  key: ValueKey('muscle-header-${muscle.name}'),
                                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                                   child: Text(
                                     _muscleLabel(muscle),
