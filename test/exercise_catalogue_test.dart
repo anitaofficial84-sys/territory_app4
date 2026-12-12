@@ -14,6 +14,32 @@ void main() {
       expect(duplicates, isEmpty, reason: 'Duplicate IDs: $duplicates');
     });
 
+    test('#13b display names unique after normalization', () {
+      final names = <String>{};
+      final dupes = <String>[];
+      for (final e in kBuiltinExercises) {
+        if (!names.add(normalizeExerciseName(e.name))) {
+          dupes.add(e.id);
+        }
+      }
+      expect(dupes, isEmpty, reason: 'Duplicate display names: $dupes');
+    });
+
+    test('#13c fundamental strength coverage is present', () {
+      final ids = kBuiltinExercises.map((e) => e.id).toSet();
+      expect(ids, containsAll(<String>[
+        'bb_back_squat',
+        'bb_front_squat',
+        'bb_overhead_press',
+        'bb_romanian_deadlift',
+        'bb_hip_thrust',
+        'bb_barbell_curl',
+        'bb_upright_row',
+        'db_lateral_raise',
+        'db_shoulder_press',
+      ]));
+    });
+
     test('#14 aliases globally unique after normalization', () {
       final aliases = <String, String>{};
       final duplicateAliases = <String>[];
