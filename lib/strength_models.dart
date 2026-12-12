@@ -83,6 +83,9 @@ class Workout {
   final String? note;
   final List<ExerciseEntry> exercises;
 
+  /// When the workout was last saved. Sync keeps the newer copy.
+  DateTime get updatedAt => ended ?? started;
+
   int get setCount => exercises.fold(0, (n, e) => n + e.sets.length);
 
   /// Total weight x reps over working sets (warm-ups left out), in kg.
