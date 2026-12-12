@@ -35,6 +35,19 @@ void main() {
     }
   });
 
+  Future<List<File>> findBackups() async {
+    final userDirectory =
+        Directory('${tempDirectory.path}/${Uri.encodeComponent('userA')}');
+    if (!await userDirectory.exists()) return <File>[];
+    return userDirectory
+        .list()
+        .whereType<File>()
+        .where((candidate) =>
+            candidate.path.contains('.corrupt.') &&
+            candidate.path.endsWith('.bak'))
+        .toList();
+  }
+
   group('custom exercise store', () {
     test('#19 add, load, and remove lifecycle', () async {
       await store.add(sampleExercise());
@@ -77,16 +90,74 @@ void main() {
       expect((await store.load()).length, 1);
     });
 
-    test('#23a corrupted JSON returns empty and remains on disk', () async {
+    test('#23a malformed exercise structure is backed up', () async {
       final userDirectory =
           Directory('${tempDirectory.path}/${Uri.encodeComponent('userA')}');
       await userDirectory.create(recursive: true);
       final file = File('${userDirectory.path}/custom_exercises.json');
-      await file.writeAsString('{not valid json');
+      const damaged = '{"exercises": "not a list"}';
+      await file.writeAsString(damaged);
 
       expect(await store.load(), isEmpty);
+      expect(await file.exists(), isFalse);
+      final backups = await findBackups();
+      expect(backups, hasLength(1));
+      expect(await backups.single.readAsString(), damaged);
+    });
+
+    test('#49 corrupt JSON is backed up before load returns empty', () async {
+      final userDirectory =
+          Directory('${tempDirectory.path}/${Uri.encodeComponent('userA')}');
+      await userDirectory.create(recursive: true);
+      final file = File('${userDirectory.path}/custom_exercises.json');
+      const damaged = '{invalid';
+      await file.writeAsString(damaged);
+
+      expect(await store.load(), isEmpty);
+      final backups = await findBackups();
+      expect(backups, hasLength(1));
+      expect(await backups.single.readAsString(), damaged);
+    });
+
+    test('#50 add after corrupt load preserves backup and writes valid data',
+        () async {
+      final userDirectory =
+          Directory('${tempDirectory.path}/${Uri.encodeComponent('userA')}');
+      await userDirectory.create(recursive: true);
+      final file = File('${userDirectory.path}/custom_exercises.json');
+      const damaged = '{invalid';
+      await file.writeAsString(damaged);
+
+      await store.load();
+      await store.add(sampleExercise(id: 'custom_test_x', name: 'Test'));
+
+      final backups = await findBackups();
+      expect(backups, hasLength(1));
+      expect(await backups.single.readAsString(), damaged);
+      expect(await store.load(), hasLength(1));
       expect(await file.exists(), isTrue);
-      expect(await file.readAsString(), '{not valid json');
+    });
+
+    test('#51 repeated corrupt loads allocate unique backup names', () async {
+      CustomExerciseStore.useBackupTimestampForTest(123456789);
+      final userDirectory =
+          Directory('${tempDirectory.path}/${Uri.encodeComponent('userA')}');
+      await userDirectory.create(recursive: true);
+      final file = File('${userDirectory.path}/custom_exercises.json');
+
+      await file.writeAsString('{invalid1');
+      await store.load();
+      await file.writeAsString('{invalid2');
+      await store.load();
+
+      final backups = await findBackups();
+      expect(backups, hasLength(2));
+      expect(backups.map((backup) => backup.path).toSet(), hasLength(2));
+      final contents = <String>{};
+      for (final backup in backups) {
+        contents.add(await backup.readAsString());
+      }
+      expect(contents, {'{invalid1', '{invalid2'});
     });
 
     test('#23b duplicate IDs are rejected', () async {

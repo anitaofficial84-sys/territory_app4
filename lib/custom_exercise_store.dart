@@ -16,6 +16,7 @@ class CustomExerciseStore {
 
   static Directory? _testDirectory;
   static int _lastGeneratedTimestamp = 0;
+  static int? _testBackupTimestamp;
 
   @visibleForTesting
   static void useDirectoryForTest(Directory? directory) {
@@ -23,9 +24,15 @@ class CustomExerciseStore {
   }
 
   @visibleForTesting
+  static void useBackupTimestampForTest(int? timestamp) {
+    _testBackupTimestamp = timestamp;
+  }
+
+  @visibleForTesting
   static void resetForTest() {
     _testDirectory = null;
     _lastGeneratedTimestamp = 0;
+    _testBackupTimestamp = null;
   }
 
   Future<Directory> _directory() async {
@@ -43,25 +50,51 @@ class CustomExerciseStore {
     return File('${directory.path}/custom_exercises.json');
   }
 
-  /// Reads this user's exercises. Corrupt data is left untouched for recovery.
+  /// Reads this user's exercises. Corrupt data is backed up before recovery.
   Future<List<Exercise>> load() async {
+    final file = await _file();
+    if (!await file.exists()) return <Exercise>[];
     try {
-      final file = await _file();
-      if (!await file.exists()) return <Exercise>[];
       final decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map<String, dynamic>) return <Exercise>[];
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Custom exercise data must be a JSON object.');
+      }
       final rawExercises = decoded['exercises'];
-      if (rawExercises is! List) return <Exercise>[];
+      if (rawExercises is! List) {
+        throw const FormatException('Custom exercise data must contain an exercises list.');
+      }
       return rawExercises.map((raw) {
-        final json = Map<String, dynamic>.from(raw as Map);
+        if (raw is! Map) {
+          throw const FormatException('Each custom exercise must be a JSON object.');
+        }
+        final json = Map<String, dynamic>.from(raw);
         // Never trust the persisted flag: everything in this store is custom.
         json['isCustom'] = true;
         return Exercise.fromJson(json);
       }).toList(growable: false);
     } catch (_) {
-      // Do not delete or overwrite a damaged file; callers can recover it.
+      // Preserve damaged data before callers can save a replacement.
+      await _backupCorrupt(file);
       return <Exercise>[];
     }
+  }
+
+  /// Moves a damaged file aside using a timestamp and collision-safe suffix.
+  Future<File> _backupCorrupt(File file) async {
+    final timestamp =
+        _testBackupTimestamp ?? DateTime.now().millisecondsSinceEpoch;
+    var counter = 0;
+    File backup;
+    do {
+      final suffix = counter == 0 ? '' : '.$counter';
+      backup = File('${file.path}.corrupt.$timestamp$suffix.bak');
+      counter++;
+      if (counter > 100) {
+        throw StateError('Cannot allocate unique backup name for ${file.path}');
+      }
+    } while (await backup.exists());
+    await file.rename(backup.path);
+    return backup;
   }
 
   /// Replaces this user's custom exercise collection.
