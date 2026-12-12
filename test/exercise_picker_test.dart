@@ -78,7 +78,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Shoulders'),
       300,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.byKey(const Key('exercise_picker_list')),
     );
     await tester.pumpAndSettle();
 

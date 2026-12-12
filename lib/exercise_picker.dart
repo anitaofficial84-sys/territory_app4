@@ -219,6 +219,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                           ),
                         )
                       : ListView(
+                          key: const Key('exercise_picker_list'),
                           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                           children: [
                             if (preferred.isNotEmpty) ...[
