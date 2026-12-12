@@ -1,6 +1,10 @@
+import 'workout_store.dart';
+import 'activity_store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'cloud_sync.dart';
 
 enum DeleteAccountResult { deleted, cancelled, failed }
 
@@ -38,6 +42,9 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   if (confirmed != true) return DeleteAccountResult.cancelled;
   if (!context.mounted) return DeleteAccountResult.cancelled;
   try {
+    await CloudSync.deleteAll().timeout(const Duration(seconds: 10), onTimeout: () {});
+  } catch (_) {}
+  try {
     try {
       await user.delete();
     } on FirebaseAuthException catch (e) {
@@ -58,6 +65,8 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   }
   final prefs = await SharedPreferences.getInstance();
   await prefs.clear();
+  await ActivityStore.clear();
+  await WorkoutStore.clear();
   messenger.showSnackBar(const SnackBar(content: Text('Account deleted.')));
   return DeleteAccountResult.deleted;
 }

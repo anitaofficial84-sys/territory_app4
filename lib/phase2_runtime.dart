@@ -1,3 +1,4 @@
+import 'activity_store.dart';
 import 'activity_model.dart';
 import 'challenge_system.dart';
 import 'daily_activity.dart';
@@ -17,7 +18,7 @@ class Phase2Runtime {
   static Future<void> recordActivity(Activity activity) async {
     final prefs = await SharedPreferences.getInstance();
     final activities =
-        decodeActivities(prefs.getString(_activitiesKey));
+        await ActivityStore.loadAll();
 
     if (!activities.any((item) => item.id == activity.id)) {
       activities.add(activity);
