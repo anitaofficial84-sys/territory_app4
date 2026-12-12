@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'custom_exercise_store.dart';
 import 'exercise.dart';
 import 'exercise_picker.dart';
+import 'exercise_lookup.dart';
+import 'unclassified_chip.dart';
 
 import 'strength_models.dart';
 import 'strength_stats.dart';
@@ -32,6 +34,7 @@ class _StrengthScreenState extends State<StrengthScreen> {
   List<Workout> _workouts = const [];
   bool _loading = true;
   bool _syncing = false;
+  Set<String> _unclassifiedNames = const {};
 
   @override
   void initState() {
@@ -57,8 +60,12 @@ class _StrengthScreenState extends State<StrengthScreen> {
   Future<void> _reload() async {
     final list = await WorkoutStore.loadAll();
     if (!mounted) return;
+    final unclassified = findUnclassified(
+      list.expand((w) => w.exercises.map((e) => e.name)),
+    );
     setState(() {
       _workouts = list;
+      _unclassifiedNames = unclassified;
       _loading = false;
     });
   }
@@ -197,6 +204,10 @@ class _StrengthScreenState extends State<StrengthScreen> {
                     ),
                     const SizedBox(height: 12),
                     _prCard(unit),
+                    if (_unclassifiedNames.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      UnclassifiedChip(unclassifiedNames: _unclassifiedNames),
+                    ],
                     const SizedBox(height: 8),
                     if (recent.isEmpty)
                       const Padding(
