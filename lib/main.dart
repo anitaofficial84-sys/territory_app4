@@ -82,9 +82,9 @@ class _AuthGateState extends State<AuthGate> {
     future: _initialUser,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return Theme(data: _dark(), child: const Scaffold(
+        return const Scaffold(
           body: Center(child: CircularProgressIndicator()),
-        ));
+        );
       }
       return snapshot.data == null ? const LoginScreen() : const RootShell();
     },
@@ -193,9 +193,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _dark(),
+      data: Theme.of(context),
       child: Scaffold(
-        backgroundColor: const Color(0xFF090D12),
+        backgroundColor: Soft.bg,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -210,13 +210,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: 68,
                         height: 68,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF121922),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFF263445)),
+                          border: Border.all(color: const Color(0xFFD5DEE5)),
                         ),
                         child: const Icon(
                           Icons.explore_rounded,
-                          color: Color(0xFFB8F36B),
+                          color: Soft.skyDeep,
                           size: 34,
                         ),
                       ),
@@ -229,7 +229,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 6),
                     const Text(
                       'Territory me continue karne ke liye login karo.',
-                      style: TextStyle(color: Colors.white54, fontSize: 14),
+                      style: TextStyle(color: Colors.black54, fontSize: 14),
                     ),
                     const SizedBox(height: 28),
                     _field(_email, 'Email', Icons.mail_outline, TextInputType.emailAddress),
@@ -253,9 +253,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: FilledButton(
                         onPressed: _busy ? null : _login,
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFB8F36B),
-                          foregroundColor: const Color(0xFF09110A),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          backgroundColor: Soft.orange,
+                          foregroundColor: Colors.white,
+                          shape: const StadiumBorder(),
                         ),
                         child: _busy
                             ? const SizedBox(
@@ -269,12 +269,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 20),
                     Row(
                       children: [
-                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                        const Expanded(child: Divider(color: Color(0xFFD5DEE5))),
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Text('OR', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.w700)),
+                          child: Text('OR', style: TextStyle(color: Colors.black38, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
-                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                        const Expanded(child: Divider(color: Color(0xFFD5DEE5))),
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -284,9 +284,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: OutlinedButton(
                         onPressed: _busy ? null : _googleLogin,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFF263445)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          foregroundColor: Soft.ink,
+                          side: const BorderSide(color: Color(0xFFD5DEE5)),
+                          shape: const StadiumBorder(),
                         ),
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -303,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Wrap(
                         alignment: WrapAlignment.center,
                         children: [
-                          const Text('New to Territory? ', style: TextStyle(color: Colors.white54)),
+                          const Text('New to Territory? ', style: TextStyle(color: Colors.black54)),
                           TextButton(
                             onPressed: () {
                               Navigator.of(context).push(
@@ -319,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Center(
                       child: Text(
                         'Your activity data stays on your device.',
-                        style: TextStyle(color: Colors.white30, fontSize: 11),
+                        style: TextStyle(color: Colors.black38, fontSize: 11),
                       ),
                     ),
                   ],
@@ -336,23 +336,23 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextField(
       controller: controller,
       keyboardType: type,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: Soft.ink),
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: const Color(0xFF121922),
+        fillColor: Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF263445)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Soft.skyDeep),
         ),
       ),
     );
@@ -362,7 +362,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextField(
       controller: _password,
       obscureText: _obscure,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: Soft.ink),
       decoration: InputDecoration(
         labelText: 'Password',
         prefixIcon: const Icon(Icons.lock_outline),
@@ -371,18 +371,18 @@ class _LoginScreenState extends State<LoginScreen> {
           icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
         ),
         filled: true,
-        fillColor: const Color(0xFF121922),
+        fillColor: Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF263445)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Soft.skyDeep),
         ),
       ),
     );
@@ -456,18 +456,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
       prefixIcon: Icon(icon),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFF121922),
+      fillColor: Colors.white,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF263445)),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: Soft.skyDeep),
       ),
     );
   }
@@ -475,12 +475,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _dark(),
+      data: Theme.of(context),
       child: Scaffold(
-        backgroundColor: const Color(0xFF090D12),
+        backgroundColor: Soft.bg,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF090D12),
-          foregroundColor: Colors.white,
+          backgroundColor: Soft.bg,
+          foregroundColor: Soft.ink,
           title: const Text('Create account'),
         ),
         body: SafeArea(
@@ -495,13 +495,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Icon(Icons.person_add_alt_1_rounded,
-                          color: Color(0xFFB8F36B), size: 48),
+                          color: Soft.skyDeep, size: 48),
                       const SizedBox(height: 18),
                       const Text('Join Territory',
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 6),
                       const Text('Apna account banane ke liye details bharo.',
-                          style: TextStyle(color: Colors.white54)),
+                          style: TextStyle(color: Colors.black54)),
                       const SizedBox(height: 26),
                       TextFormField(
                         controller: _name,
@@ -566,9 +566,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         child: FilledButton(
                           onPressed: _busy ? null : _submit,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB8F36B),
-                            foregroundColor: const Color(0xFF09110A),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            backgroundColor: Soft.orange,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
                           ),
                           child: _busy
                               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -584,7 +584,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       const Text(
                         'Account creation will work after authentication is connected.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white38, fontSize: 11),
+                        style: TextStyle(color: Colors.black38, fontSize: 11),
                       ),
                     ],
                   ),
@@ -641,12 +641,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _dark(),
+      data: Theme.of(context),
       child: Scaffold(
-        backgroundColor: const Color(0xFF090D12),
+        backgroundColor: Soft.bg,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF090D12),
-          foregroundColor: Colors.white,
+          backgroundColor: Soft.bg,
+          foregroundColor: Soft.ink,
           title: const Text('Reset password'),
         ),
         body: SafeArea(
@@ -661,14 +661,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Icon(Icons.mark_email_read_outlined,
-                          color: Color(0xFFB8F36B), size: 52),
+                          color: Soft.skyDeep, size: 52),
                       const SizedBox(height: 20),
                       const Text('Forgot password?',
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 8),
                       const Text(
                         'Apne account ka email enter karo. Reset link bhejne ki service authentication setup ke baad chalegi.',
-                        style: TextStyle(color: Colors.white54, height: 1.5),
+                        style: TextStyle(color: Colors.black54, height: 1.5),
                       ),
                       const SizedBox(height: 26),
                       TextFormField(
@@ -680,18 +680,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           labelText: 'Email',
                           prefixIcon: const Icon(Icons.mail_outline),
                           filled: true,
-                          fillColor: const Color(0xFF121922),
+                          fillColor: Colors.white,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                             borderSide: BorderSide.none,
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: Color(0xFF263445)),
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(color: Soft.skyDeep),
                           ),
                         ),
                         validator: (value) {
@@ -707,9 +707,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         child: FilledButton(
                           onPressed: _submit,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB8F36B),
-                            foregroundColor: const Color(0xFF09110A),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            backgroundColor: Soft.orange,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
                           ),
                           child: const Text('Continue',
                               style: TextStyle(fontWeight: FontWeight.w800)),
