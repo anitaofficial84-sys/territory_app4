@@ -233,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 112),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 48),
           children: [
             _header(),
             const SizedBox(height: 14),
@@ -848,12 +848,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icons.directions_run_rounded),
                       ),
                       Positioned(
-                        left: 48,
+                        left: 12,
                         right: 12,
                         bottom: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(.62),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                             Text(a.sport,
                                 style: const TextStyle(
                                     color: Colors.white,
@@ -872,7 +879,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700),
                             ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
