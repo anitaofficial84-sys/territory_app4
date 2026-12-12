@@ -236,6 +236,8 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _header(),
             const SizedBox(height: 14),
+            _weekStrip(),
+            const SizedBox(height: 14),
             _profileCard(),
             const SizedBox(height: 14),
             _miniStats(),
@@ -286,6 +288,85 @@ class _HomeScreenState extends State<HomeScreen> {
         _darkCircle(Icons.calendar_month_rounded,
             () => widget.onOpenHistory(_activities)),
       ],
+    );
+  }
+
+  Widget _weekStrip() {
+    final now = DateUtils.dateOnly(DateTime.now());
+    final sunday = DateTime(now.year, now.month, now.day - (now.weekday % 7));
+    const names = <String>['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = <String>[
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    final active = <DateTime>{
+      for (final a in _activities) DateUtils.dateOnly(a.started),
+    };
+    return _card(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Training Days',
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: _ink)),
+              ),
+              Text(months[now.month - 1],
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _muted)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: List.generate(7, (i) {
+              final d = DateTime(sunday.year, sunday.month, sunday.day + i);
+              final isToday = d == now;
+              final did = active.contains(d);
+              final Color fill =
+                  did ? _lime : (isToday ? _sky : Colors.transparent);
+              return Expanded(
+                child: Column(
+                  children: [
+                    Text(names[i],
+                        style: const TextStyle(
+                            fontSize: 11,
+                            color: _muted,
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: fill,
+                        border: isToday
+                            ? Border.all(color: _charcoal, width: 1.5)
+                            : null,
+                      ),
+                      child: did
+                          ? const Icon(Icons.check_rounded,
+                              size: 20, color: _charcoal)
+                          : Text(d.day.toString(),
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: _ink)),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
     );
   }
 

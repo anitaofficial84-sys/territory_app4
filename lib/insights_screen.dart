@@ -14,6 +14,7 @@ import 'performance_engine.dart';
 import 'performance_snapshot.dart';
 import 'pro_engine/resting_hr.dart';
 import 'pro_tools.dart';
+import 'ui_kit.dart';
 
 const String _activitiesKey = 'territory_activities_v2';
 
@@ -113,7 +114,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return _card(
       child: Row(
         children: [
-          const Icon(Icons.monitor_heart_outlined, size: 28),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: Soft.sky),
+            child: const Icon(Icons.monitor_heart_outlined, size: 24, color: Soft.ink),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -162,6 +168,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final today = _today;
 
     return Scaffold(
+      backgroundColor: Soft.bg,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -172,25 +179,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: Text('Insights',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                    style: TextStyle(
+                        fontSize: 30,
+                        height: 1.05,
+                        fontWeight: FontWeight.w900,
+                        color: Soft.ink)),
               ),
               if (!hasData) _emptyCard(),
-              _card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Today',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                    const SizedBox(height: 12),
-                    Row(children: [
-                      _stat('${today?.steps ?? 0}', 'Steps'),
-                      _stat((today?.distanceKm ?? 0).toStringAsFixed(2), 'km'),
-                      _stat('${today?.activeMinutes ?? 0}', 'Active min'),
-                      _stat('${today?.sessions ?? 0}', 'Sessions'),
-                    ]),
-                  ],
-                ),
-              ),
+              _todayCard(today),
               _healthCard(),
               _card(child: _performance(period)),
               _card(
@@ -230,6 +226,81 @@ class _InsightsScreenState extends State<InsightsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _todayCard(DailyActivity? today) {
+    final steps = today?.steps ?? 0;
+    const goal = 10000;
+    Widget tile(IconData icon, Color tint, String value, String label) {
+      return Expanded(
+        child: Column(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: tint),
+              child: Icon(icon, size: 20, color: Soft.ink),
+            ),
+            const SizedBox(height: 8),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: Soft.ink)),
+            const SizedBox(height: 2),
+            Text(label,
+                style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          ],
+        ),
+      );
+    }
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Today',
+              style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 17,
+                  color: Soft.ink)),
+          const SizedBox(height: 10),
+          Center(
+            child: SoftRing(
+              value: steps / goal,
+              size: 176,
+              stroke: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.directions_walk_rounded,
+                      size: 22, color: Soft.ink),
+                  const SizedBox(height: 2),
+                  Text('$steps',
+                      style: const TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w900,
+                          color: Soft.ink)),
+                  const Text('of 10,000 steps',
+                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              tile(Icons.route_rounded, Soft.sky,
+                  (today?.distanceKm ?? 0).toStringAsFixed(2), 'km'),
+              tile(Icons.timer_rounded, Soft.lime,
+                  '${today?.activeMinutes ?? 0}', 'Active min'),
+              tile(Icons.bolt_rounded, Soft.orange,
+                  '${today?.sessions ?? 0}', 'Sessions'),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -327,7 +398,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
           const SizedBox(height: 10),
           LinearProgressIndicator(
             value: c.completion(_history, now),
-            minHeight: 7,
+            minHeight: 8,
+            color: Soft.skyDeep,
+            backgroundColor: Soft.sky,
             borderRadius: BorderRadius.circular(6),
           ),
           const SizedBox(height: 6),
@@ -340,9 +413,20 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  Widget _card({required Widget child}) => Card(
+  Widget _card({required Widget child}) => Container(
         margin: const EdgeInsets.only(bottom: 12),
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(.04),
+                blurRadius: 20,
+                offset: const Offset(0, 8))
+          ],
+        ),
+        child: child,
       );
 
   Widget _stat(String value, String label) => Expanded(
