@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'strength_models.dart';
 
@@ -79,6 +80,37 @@ class WorkoutStore {
     try {
       final f = File('${(await _dir()).path}/${_fileName(id)}');
       if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
+  static String get _pendingKey =>
+      'workout_pending_deletes_v1_${Uri.encodeComponent(ownerProvider())}';
+
+  /// Ids deleted on this phone whose deletion the cloud has not confirmed
+  /// yet. Kept so a sync never brings a deleted workout back.
+  static Future<Set<String>> pendingDeletes() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getStringList(_pendingKey) ?? <String>[]).toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  static Future<void> addPendingDelete(String id) async {
+    final ids = (await pendingDeletes())..add(id);
+    await _writePending(ids);
+  }
+
+  static Future<void> clearPendingDelete(String id) async {
+    final ids = (await pendingDeletes())..remove(id);
+    await _writePending(ids);
+  }
+
+  static Future<void> _writePending(Set<String> ids) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_pendingKey, ids.toList());
     } catch (_) {}
   }
 

@@ -77,6 +77,10 @@ class SyncTracker {
   /// True when something is waiting or failed, so a retry makes sense.
   static bool get hasUnsynced => pendingCount > 0 || attentionCount > 0;
 
+  /// True when an id that starts with [prefix] is waiting or needs attention.
+  static bool hasUnsyncedWithPrefix(String prefix) => _states.entries
+      .any((e) => e.key.startsWith(prefix) && e.value != SyncState.synced);
+
   static Future<void> markPending(String id) => _set(id, SyncState.pending);
 
   static Future<void> markSynced(String id) async {
