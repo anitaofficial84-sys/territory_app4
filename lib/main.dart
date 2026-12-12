@@ -1250,13 +1250,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Log sets, reps and weight',
                   () => Navigator.of(c).push(MaterialPageRoute(
                       builder: (_) => const StrengthScreen()))),
-              _menu(
-                  Icons.workspace_premium_rounded,
-                  Soft.lime,
-                  'Territory Pro',
-                  'Advanced insights and history',
-                  () => Navigator.of(c).push(
-                      MaterialPageRoute(builder: (_) => const ProScreen()))),
               const SizedBox(height: 10),
               _menu(Icons.logout_rounded, Soft.pill, 'Log out', '', () async {
                 await _signOutEverywhere();
