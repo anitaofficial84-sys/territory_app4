@@ -101,4 +101,57 @@ void main() {
     final exactTop = tester.getTopLeft(find.byKey(const Key('exercise-bb_bench_press'))).dy;
     expect(exactTop, greaterThan(bestMatchTop));
   });
+
+  testWidgets('#41 renders All + 12 muscle filter chips', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('filter-all')), findsOneWidget);
+    expect(MuscleGroup.values, hasLength(12));
+    for (final muscle in MuscleGroup.values) {
+      expect(
+        find.byKey(ValueKey('filter-${muscle.name}')),
+        findsOneWidget,
+        reason: 'Missing filter chip for ${muscle.name}',
+      );
+    }
+  });
+
+  testWidgets('#42 chest filter + empty search shows chest exercises', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('filter-chest')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Barbell Bench Press'), findsOneWidget);
+    expect(find.text('Conventional Deadlift'), findsNothing);
+  });
+
+  testWidgets('#43 filter + search combines correctly', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('filter-chest')));
+    await tester.pumpAndSettle();
+    await search(tester, 'bench');
+
+    expect(find.text('Barbell Bench Press'), findsOneWidget);
+    expect(find.text('Conventional Deadlift'), findsNothing);
+  });
+
+  testWidgets('#44 tapping All resets to instruction state', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('filter-chest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('filter-all')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Search by exercise name, alias or equipment.'),
+      findsOneWidget,
+    );
+  });
 }

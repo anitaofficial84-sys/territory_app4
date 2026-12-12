@@ -26,6 +26,7 @@ class ExercisePicker extends StatefulWidget {
 class _ExercisePickerState extends State<ExercisePicker> {
   late final TextEditingController _query;
   late final FocusNode _focusNode;
+  MuscleGroup? _selectedFilter;
 
   @override
   void initState() {
@@ -72,7 +73,20 @@ class _ExercisePickerState extends State<ExercisePicker> {
 
   List<Exercise> _results(String rawQuery) {
     final query = _normalise(rawQuery);
-    if (query.isEmpty) return const [];
+
+    // Empty query + All filter keeps the existing instruction state.
+    if (query.isEmpty && _selectedFilter == null) return const [];
+
+    // Empty query + a selected muscle browses that muscle's catalogue.
+    if (query.isEmpty && _selectedFilter != null) {
+      return <Exercise>[
+        ...kBuiltinExercises.where((e) => e.primaryMuscle == _selectedFilter),
+        ...widget.customExercises.where((e) => e.primaryMuscle == _selectedFilter),
+      ];
+    }
+
+    bool matchesFilter(Exercise exercise) =>
+        _selectedFilter == null || exercise.primaryMuscle == _selectedFilter;
 
     final exact = findExerciseByQuery(rawQuery);
     final customExact = widget.customExercises.where((exercise) {
@@ -81,16 +95,21 @@ class _ExercisePickerState extends State<ExercisePicker> {
     }).toList();
     final candidates = <Exercise>[
       ...kBuiltinExercises.where(
-        (exercise) => _normalise(exercise.name).contains(query),
+        (exercise) =>
+            matchesFilter(exercise) && _normalise(exercise.name).contains(query),
       ),
       ...widget.customExercises.where((exercise) {
-        return _normalise(exercise.name).contains(query) ||
-            exercise.aliases.any((alias) => _normalise(alias).contains(query));
+        return matchesFilter(exercise) &&
+            (_normalise(exercise.name).contains(query) ||
+                exercise.aliases.any((alias) => _normalise(alias).contains(query)));
       }),
     ];
 
     final ordered = <Exercise>[];
-    final preferred = exact ?? (customExact.isEmpty ? null : customExact.first);
+    final matchingCustomExact = customExact.where(matchesFilter).toList();
+    final preferred = exact != null && matchesFilter(exact)
+        ? exact
+        : (matchingCustomExact.isEmpty ? null : matchingCustomExact.first);
     if (preferred != null) ordered.add(preferred);
     for (final exercise in candidates) {
       if (!ordered.any((item) => item.id == exercise.id)) {
@@ -203,8 +222,34 @@ class _ExercisePickerState extends State<ExercisePicker> {
                 ),
               ),
             ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  FilterChip(
+                    key: const ValueKey('filter-all'),
+                    label: const Text('All'),
+                    selected: _selectedFilter == null,
+                    onSelected: (_) => setState(() => _selectedFilter = null),
+                  ),
+                  for (final muscle in MuscleGroup.values)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: FilterChip(
+                        key: ValueKey('filter-${muscle.name}'),
+                        label: Text(_muscleLabel(muscle)),
+                        selected: _selectedFilter == muscle,
+                        onSelected: (_) => setState(() {
+                          _selectedFilter = _selectedFilter == muscle ? null : muscle;
+                        }),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             Expanded(
-              child: _query.text.trim().isEmpty
+              child: _query.text.trim().isEmpty && _selectedFilter == null
                   ? const Center(
                       child: Text('Search by exercise name, alias or equipment.'),
                     )
