@@ -250,7 +250,7 @@ class _ActivityReplayCardState extends State<ActivityReplayCard> with SingleTick
     }
     final total = _data.totalDistanceM;
     return Card(
-      color: const Colors.white,
+      color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
         child: Column(
