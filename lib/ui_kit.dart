@@ -83,7 +83,7 @@ class PillNavItem {
   final bool primary;
 }
 
-/// Floating dark pill bottom bar; active tab = light-blue circle,
+/// Floating white pill bottom bar; active tab = light-blue circle,
 /// primary (record) action = orange circle.
 class PillNavBar extends StatelessWidget {
   const PillNavBar({
@@ -108,8 +108,16 @@ class PillNavBar extends StatelessWidget {
           child: Container(
             height: 68,
             decoration: BoxDecoration(
-              color: Soft.pill,
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE2EAF0)),
               borderRadius: BorderRadius.circular(34),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x1A14191F),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ],
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -131,7 +139,7 @@ class PillNavBar extends StatelessWidget {
         : (selected ? Soft.sky : Colors.transparent);
     final Color fg = item.primary
         ? Colors.white
-        : (selected ? Soft.pill : Colors.white70);
+        : (selected ? Soft.ink : const Color(0xFF6B7280));
     return Semantics(
       button: true,
       label: item.label,

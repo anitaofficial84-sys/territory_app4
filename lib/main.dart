@@ -1135,7 +1135,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration:
                       BoxDecoration(shape: BoxShape.circle, color: tint),
                   child: Icon(icon,
-                      size: 22, color: danger ? Colors.white : Soft.ink),
+                      size: 22,
+                      color: (danger || tint == Soft.pill)
+                          ? Colors.white
+                          : Soft.ink),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -1264,6 +1267,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     MaterialPageRoute(builder: (_) => const LoginScreen()),
                     (route) => false);
               }),
+              const SizedBox(height: 14),
               _menu(Icons.delete_forever_rounded, Colors.red.shade400,
                   'Delete account',
                   'Removes your account and data on this device', () async {
