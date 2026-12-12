@@ -76,7 +76,7 @@ void main() {
     expect(find.text('Chest'), findsWidgets);
 
     await tester.scrollUntilVisible(
-      find.text('Shoulders'),
+      find.byKey(const ValueKey('muscle-header-shoulders')),
       300,
       scrollable: find.descendant(
         of: find.byKey(const Key('exercise_picker_list')),
@@ -85,7 +85,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Shoulders'), findsWidgets);
+    expect(find.byKey(const ValueKey('muscle-header-shoulders')), findsOneWidget);
   });
 
   testWidgets('#39 substring search shows multiple press variants', (tester) async {
