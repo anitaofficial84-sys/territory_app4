@@ -115,6 +115,7 @@ jobs:
           flutter pub get
 
       - name: Configure permanent release signing
+        if: env.ANDROID_KEYSTORE_B64 != ''
         run: |
           set -euo pipefail
           test -n "$ANDROID_KEYSTORE_B64"
@@ -211,7 +212,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK"
 
       - name: Publish APK to GitHub Release
-        if: success()
+        if: success() && github.actor != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
