@@ -97,7 +97,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.chest,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps, MuscleGroup.shoulders],
     equipment: Equipment.dumbbell,
-    aliases: <String>['decline dumbbell press', 'decline db press'],
+    aliases: <String>['decline dumbbell press', 'decline db press', 'decline bench press'],
   ),
   Exercise(
     id: 'bb_paused_bench_press',
@@ -129,7 +129,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.barbell,
-    aliases: <String>['conventional deadlift', 'barbell floor pull'],
+    aliases: <String>['barbell floor pull', 'deadlift'],
   ),
   Exercise(
     id: 'bb_bent_over_row',
@@ -137,7 +137,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.barbell,
-    aliases: <String>['bent over barbell row', 'overhand barbell row'],
+    aliases: <String>['bent over barbell row', 'overhand barbell row', 'bent-over row'],
   ),
   Exercise(
     id: 'db_single_arm_row',
@@ -217,7 +217,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.kettlebell,
-    aliases: <String>['kettlebell renegade row', 'renegade row'],
+    aliases: <String>['renegade row'],
   ),
   Exercise(
     id: 'cab_face_pull',
@@ -225,7 +225,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.cable,
-    aliases: <String>['rope face pull', 'high cable face pull'],
+    aliases: <String>['rope face pull', 'high cable face pull', 'face pull'],
   ),
   Exercise(
     id: 'mach_high_row',
@@ -233,7 +233,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.machine,
-    aliases: <String>['high machine row', 'plate loaded high row'],
+    aliases: <String>['high machine row', 'plate loaded high row', 'high row'],
   ),
   Exercise(
     id: 'mach_low_row',
@@ -241,7 +241,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.machine,
-    aliases: <String>['low seated machine row', 'low pulley row'],
+    aliases: <String>['low seated machine row', 'low pulley row', 'low row'],
   ),
   Exercise(
     id: 'bb_rack_pull',
@@ -249,7 +249,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.barbell,
-    aliases: <String>['rack deadlift', 'barbell rack pull'],
+    aliases: <String>['rack deadlift', 'rack pull'],
   ),
   Exercise(
     id: 'db_dumbbell_pullover',
@@ -257,7 +257,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.back,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.biceps],
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell pullover', 'lat pullover'],
+    aliases: <String>['lat pullover', 'pullover'],
   ),
   Exercise(
     id: 'bw_inverted_row',
@@ -297,7 +297,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.barbell,
-    aliases: <String>['front rack squat', 'clean grip front squat'],
+    aliases: <String>['front rack squat', 'clean grip front squat', 'front squat'],
   ),
   Exercise(
     id: 'db_goblet_squat',
@@ -305,7 +305,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell goblet squat', 'db goblet squat'],
+    aliases: <String>['db goblet squat', 'goblet squat'],
   ),
   Exercise(
     id: 'mach_leg_press',
@@ -313,7 +313,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.machine,
-    aliases: <String>['45 degree leg press', 'sled leg press'],
+    aliases: <String>['45 degree leg press', 'sled leg press', 'leg press'],
   ),
   Exercise(
     id: 'mach_leg_extension',
@@ -329,7 +329,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.bodyweight,
-    aliases: <String>['unweighted split squat', 'static split squat'],
+    aliases: <String>['unweighted split squat', 'static split squat', 'split squat'],
   ),
   Exercise(
     id: 'db_bulgarian_split_squat',
@@ -337,7 +337,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.dumbbell,
-    aliases: <String>['rear foot elevated split squat', 'db Bulgarian squat'],
+    aliases: <String>['rear foot elevated split squat', 'db Bulgarian squat', 'bulgarian split squat'],
   ),
   Exercise(
     id: 'bb_hack_squat',
@@ -345,7 +345,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.barbell,
-    aliases: <String>['behind the legs squat', 'barbell hack lift'],
+    aliases: <String>['behind the legs squat', 'barbell hack lift', 'hack squat'],
   ),
   Exercise(
     id: 'bw_step_up',
@@ -393,7 +393,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.quads,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.band,
-    aliases: <String>['band TKE', 'banded TKE'],
+    aliases: <String>['band TKE', 'banded TKE', 'terminal knee extension'],
   ),
   Exercise(
     id: 'bw_sissy_squat',
@@ -409,7 +409,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.shoulders,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps],
     equipment: Equipment.barbell,
-    aliases: <String>['military press', 'barbell shoulder press', 'ohp'],
+    aliases: <String>['military press', 'barbell shoulder press', 'ohp', 'overhead press'],
   ),
   Exercise(
     id: 'db_lateral_raise',
@@ -457,7 +457,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.shoulders,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps],
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell reverse fly', 'bent over rear delt fly'],
+    aliases: <String>['dumbbell reverse fly', 'bent over rear delt fly', 'rear delt fly'],
   ),
   Exercise(
     id: 'cab_reverse_fly',
@@ -465,7 +465,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.shoulders,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps],
     equipment: Equipment.cable,
-    aliases: <String>['dual cable rear delt fly', 'standing cable reverse fly'],
+    aliases: <String>['dual cable rear delt fly', 'standing cable reverse fly', 'reverse fly'],
   ),
   Exercise(
     id: 'bb_push_press',
@@ -473,7 +473,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.shoulders,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps],
     equipment: Equipment.barbell,
-    aliases: <String>['leg drive press', 'push press barbell'],
+    aliases: <String>['leg drive press', 'push press barbell', 'push press'],
   ),
   Exercise(
     id: 'bw_pike_push_up',
@@ -513,7 +513,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.shoulders,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps],
     equipment: Equipment.kettlebell,
-    aliases: <String>['bottoms up kettlebell press', 'KB stability press'],
+    aliases: <String>['bottoms up kettlebell press', 'KB stability press', 'bottoms-up press'],
   ),
   Exercise(
     id: 'band_external_rotation',
@@ -521,7 +521,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.shoulders,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.triceps],
     equipment: Equipment.band,
-    aliases: <String>['rotator cuff band rotation', 'resistance band shoulder rotation'],
+    aliases: <String>['rotator cuff band rotation', 'resistance band shoulder rotation', 'external rotation'],
   ),
   Exercise(
     id: 'bb_upright_row',
@@ -550,14 +550,14 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     name: 'Dead Bug',
     primaryMuscle: MuscleGroup.core,
     equipment: Equipment.bodyweight,
-    aliases: <String>['dead bug', 'deadbug'],
+    aliases: <String>['deadbug'],
   ),
   Exercise(
     id: 'bw_bicycle_crunch',
     name: 'Bicycle Crunch',
     primaryMuscle: MuscleGroup.core,
     equipment: Equipment.bodyweight,
-    aliases: <String>['bicycle crunch', 'bicycle abs'],
+    aliases: <String>['bicycle abs'],
   ),
   Exercise(
     id: 'cab_cable_crunch',
@@ -585,7 +585,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     name: 'Reverse Crunch',
     primaryMuscle: MuscleGroup.core,
     equipment: Equipment.bodyweight,
-    aliases: <String>['reverse crunch', 'lying reverse crunch'],
+    aliases: <String>['lying reverse crunch'],
   ),
   Exercise(
     id: 'bw_russian_twist',
@@ -606,7 +606,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     name: 'Bird Dog',
     primaryMuscle: MuscleGroup.core,
     equipment: Equipment.bodyweight,
-    aliases: <String>['bird dog', 'quadruped reach'],
+    aliases: <String>['quadruped reach'],
   ),
   Exercise(
     id: 'bw_hollow_body_hold',
@@ -650,7 +650,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.biceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.forearms],
     equipment: Equipment.dumbbell,
-    aliases: <String>['alternating dumbbell curl', 'alternating biceps curl'],
+    aliases: <String>['alternating biceps curl'],
   ),
   Exercise(
     id: 'db_hammer_curl',
@@ -658,7 +658,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.biceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.forearms],
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell hammer curl', 'neutral grip hammer curl'],
+    aliases: <String>['neutral grip hammer curl', 'hammer curl'],
   ),
   Exercise(
     id: 'cab_cable_curl',
@@ -666,7 +666,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.biceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.forearms],
     equipment: Equipment.cable,
-    aliases: <String>['cable biceps curl', 'low cable curl'],
+    aliases: <String>['low cable curl'],
   ),
   Exercise(
     id: 'mach_preacher_curl',
@@ -682,7 +682,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.biceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.forearms],
     equipment: Equipment.dumbbell,
-    aliases: <String>['concentration curl', 'seated concentration curl'],
+    aliases: <String>['seated concentration curl'],
   ),
   Exercise(
     id: 'bb_reverse_curl',
@@ -690,7 +690,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.biceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.forearms],
     equipment: Equipment.barbell,
-    aliases: <String>['barbell reverse curl', 'overhand bar curl'],
+    aliases: <String>['overhand bar curl', 'reverse curl'],
   ),
   Exercise(
     id: 'cab_rope_hammer_curl',
@@ -706,7 +706,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.biceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.forearms],
     equipment: Equipment.bodyweight,
-    aliases: <String>['underhand inverted row', 'reverse grip body row'],
+    aliases: <String>['reverse grip body row'],
   ),
   Exercise(
     id: 'band_biceps_curl',
@@ -746,7 +746,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.triceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.chest, MuscleGroup.shoulders],
     equipment: Equipment.cable,
-    aliases: <String>['overhead rope extension', 'cable triceps overhead extension'],
+    aliases: <String>['overhead rope extension', 'cable triceps overhead extension', 'overhead triceps extension'],
   ),
   Exercise(
     id: 'bw_diamond_push_up',
@@ -770,7 +770,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.triceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.chest, MuscleGroup.shoulders],
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell skull crusher', 'lying dumbbell extension'],
+    aliases: <String>['lying dumbbell extension', 'skull crusher'],
   ),
   Exercise(
     id: 'bb_lying_triceps_extension',
@@ -778,7 +778,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.triceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.chest, MuscleGroup.shoulders],
     equipment: Equipment.barbell,
-    aliases: <String>['barbell skull crusher', 'lying barbell extension'],
+    aliases: <String>['barbell skull crusher', 'lying barbell extension', 'lying triceps extension'],
   ),
   Exercise(
     id: 'band_triceps_pushdown',
@@ -786,7 +786,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.triceps,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.chest, MuscleGroup.shoulders],
     equipment: Equipment.band,
-    aliases: <String>['band triceps pressdown', 'resistance band pressdown'],
+    aliases: <String>['band triceps pressdown', 'resistance band pressdown', 'triceps pushdown'],
   ),
   Exercise(
     id: 'bw_bench_dip',
@@ -802,7 +802,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.hamstrings,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.barbell,
-    aliases: <String>['barbell RDL', 'barbell Romanian deadlift'],
+    aliases: <String>['barbell RDL', 'rdl', 'romanian deadlift'],
   ),
   Exercise(
     id: 'db_romanian_deadlift',
@@ -834,7 +834,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.hamstrings,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.barbell,
-    aliases: <String>['good morning lift', 'barbell hip hinge'],
+    aliases: <String>['good morning lift', 'barbell hip hinge', 'good morning'],
   ),
   Exercise(
     id: 'bw_single_leg_hamstring_bridge',
@@ -874,7 +874,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.hamstrings,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.glutes],
     equipment: Equipment.cable,
-    aliases: <String>['rope cable pull through', 'low pulley glute hinge'],
+    aliases: <String>['rope cable pull through', 'low pulley glute hinge', 'pull-through'],
   ),
   Exercise(
     id: 'bb_hip_thrust',
@@ -914,7 +914,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.glutes,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.hamstrings],
     equipment: Equipment.cable,
-    aliases: <String>['ankle strap kickback', 'standing cable kickback'],
+    aliases: <String>['ankle strap kickback', 'standing cable kickback', 'glute kickback'],
   ),
   Exercise(
     id: 'bb_sumo_deadlift',
@@ -930,7 +930,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.glutes,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.hamstrings],
     equipment: Equipment.kettlebell,
-    aliases: <String>['two handed kettlebell swing', 'hardstyle kettlebell swing'],
+    aliases: <String>['two handed kettlebell swing', 'hardstyle kettlebell swing', 'swing'],
   ),
   Exercise(
     id: 'bw_frog_pump',
@@ -970,7 +970,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.fullBody,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.quads, MuscleGroup.shoulders],
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell thruster', 'dumbbell squat to press'],
+    aliases: <String>['dumbbell squat to press'],
   ),
   Exercise(
     id: 'kb_clean_and_press',
@@ -978,7 +978,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.fullBody,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.quads, MuscleGroup.shoulders],
     equipment: Equipment.kettlebell,
-    aliases: <String>['single arm kettlebell clean press', 'KB clean press'],
+    aliases: <String>['single arm kettlebell clean press', 'KB clean press', 'clean and press'],
   ),
   Exercise(
     id: 'bw_burpee',
@@ -994,7 +994,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.fullBody,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.quads, MuscleGroup.shoulders],
     equipment: Equipment.kettlebell,
-    aliases: <String>['kettlebell squat to press', 'goblet squat press'],
+    aliases: <String>['kettlebell squat to press', 'goblet squat press', 'goblet squat to press'],
   ),
   Exercise(
     id: 'oth_sled_push',
@@ -1018,7 +1018,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     primaryMuscle: MuscleGroup.fullBody,
     secondaryMuscles: <MuscleGroup>[MuscleGroup.quads, MuscleGroup.shoulders],
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell man maker', 'man maker complex'],
+    aliases: <String>['man maker complex', 'man maker'],
   ),
   Exercise(
     id: 'mach_standing_calf_raise',
@@ -1046,7 +1046,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     name: 'Barbell Standing Calf Raise',
     primaryMuscle: MuscleGroup.calves,
     equipment: Equipment.barbell,
-    aliases: <String>['barbell calf raise', 'standing barbell heel raise'],
+    aliases: <String>['barbell calf raise', 'standing barbell heel raise', 'standing calf raise'],
   ),
   Exercise(
     id: 'bw_donkey_calf_raise',
@@ -1081,7 +1081,7 @@ const List<Exercise> kBuiltinExercises = <Exercise>[
     name: 'Dumbbell Farmer Carry',
     primaryMuscle: MuscleGroup.forearms,
     equipment: Equipment.dumbbell,
-    aliases: <String>['dumbbell farmer walk', 'farmer walk with dumbbells'],
+    aliases: <String>['dumbbell farmer walk', 'farmer walk with dumbbells', 'farmer carry'],
   ),
   Exercise(
     id: 'cab_wrist_curl',

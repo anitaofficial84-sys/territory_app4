@@ -40,6 +40,26 @@ void main() {
       ]));
     });
 
+    test('#13d key aliases present for top lifts', () {
+      final required = <String, List<String>>{
+        'bb_back_squat': ['squat', 'back squat'],
+        'bb_bench_press': ['bench press', 'bp', 'flat bench'],
+        'bb_deadlift': ['deadlift'],
+        'bb_romanian_deadlift': ['rdl', 'romanian deadlift'],
+        'bb_overhead_press': ['ohp', 'overhead press'],
+        'bw_push_up': ['push up', 'pushup'],
+        'db_farmer_carry': ['farmer carry'],
+      };
+      for (final entry in required.entries) {
+        final exercise = kBuiltinExercises.firstWhere((e) => e.id == entry.key);
+        final normalized = exercise.aliases.map(normalizeExerciseName).toSet();
+        for (final alias in entry.value) {
+          expect(normalized.contains(alias), isTrue,
+              reason: '${entry.key} missing alias "$alias"');
+        }
+      }
+    });
+
     test('#14 aliases globally unique after normalization', () {
       final aliases = <String, String>{};
       final duplicateAliases = <String>[];
@@ -64,6 +84,19 @@ void main() {
       }
       expect(duplicateAliases, isEmpty,
           reason: 'Ambiguous normalized aliases: $duplicateAliases');
+    });
+
+    test('#14b no redundant aliases matching own display name', () {
+      final redundant = <String>[];
+      for (final e in kBuiltinExercises) {
+        final ownName = normalizeExerciseName(e.name);
+        for (final alias in e.aliases) {
+          if (normalizeExerciseName(alias) == ownName) {
+            redundant.add('${e.id}: "$alias"');
+          }
+        }
+      }
+      expect(redundant, isEmpty, reason: 'Redundant aliases: $redundant');
     });
 
     test('#15 all builtin IDs use a valid equipment prefix', () {
