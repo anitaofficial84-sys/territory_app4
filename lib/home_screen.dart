@@ -12,9 +12,9 @@ import 'performance_snapshot.dart';
 import 'phase2_runtime.dart';
 import 'territory_v3_flagship.dart';
 
-const _green = Color(0xFF12A150);
-const _greenDark = Color(0xFF087A3D);
-const _softGreen = Color(0xFFEAF8EF);
+const _blue = Color(0xFF2B8FB8);
+const _blueDark = Color(0xFF216E8C);
+const _softBlue = Color(0xFFEAF5FA);
 const _ink = Color(0xFF14191F);
 const _muted = Color(0xFF6B7280);
 const _line = Color(0xFFE5E7EB);
@@ -227,14 +227,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final latest = _activities.isEmpty ? null : _activities.last;
     return Scaffold(
       backgroundColor: _bg,
-      body: RefreshIndicator(
-        color: _green,
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 30),
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: _blue,
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 48),
           children: [
             _header(),
+            const SizedBox(height: 14),
+            _weekStrip(),
             const SizedBox(height: 14),
             _profileCard(),
             const SizedBox(height: 14),
@@ -248,13 +251,13 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             V3FlagshipCard(latest: latest, territoryCells: _cells, coins: _coins, onOpenMap: widget.onOpenMap),
             const SizedBox(height: 18),
-            _section('Last Activity', 'View details',
-                () => widget.onOpenHistory(_activities)),
+            _cardHeader('Last Activity'),
             const SizedBox(height: 8),
             latest == null ? _emptyActivity() : _activityCard(latest),
             const SizedBox(height: 18),
             _achievementGoalRow(),
           ],
+          ),
         ),
       ),
     );
@@ -286,6 +289,85 @@ class _HomeScreenState extends State<HomeScreen> {
         _darkCircle(Icons.calendar_month_rounded,
             () => widget.onOpenHistory(_activities)),
       ],
+    );
+  }
+
+  Widget _weekStrip() {
+    final now = DateUtils.dateOnly(DateTime.now());
+    final sunday = DateTime(now.year, now.month, now.day - (now.weekday % 7));
+    const names = <String>['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = <String>[
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    final active = <DateTime>{
+      for (final a in _activities) DateUtils.dateOnly(a.started),
+    };
+    return _card(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Training Days',
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: _ink)),
+              ),
+              Text(months[now.month - 1],
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _muted)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: List.generate(7, (i) {
+              final d = DateTime(sunday.year, sunday.month, sunday.day + i);
+              final isToday = d == now;
+              final did = active.contains(d);
+              final Color fill =
+                  did ? _lime : (isToday ? _sky : Colors.transparent);
+              return Expanded(
+                child: Column(
+                  children: [
+                    Text(names[i],
+                        style: const TextStyle(
+                            fontSize: 11,
+                            color: _muted,
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: fill,
+                        border: isToday
+                            ? Border.all(color: _charcoal, width: 1.5)
+                            : null,
+                      ),
+                      child: did
+                          ? const Icon(Icons.check_rounded,
+                              size: 20, color: _charcoal)
+                          : Text(d.day.toString(),
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: _ink)),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
     );
   }
 
@@ -373,13 +455,13 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 72,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: _softGreen,
-              border: Border.all(color: _green, width: 3),
+              color: _softBlue,
+              border: Border.all(color: _blue, width: 3),
             ),
             child: Center(
               child: Text(_initials,
                   style: TextStyle(
-                      color: _greenDark,
+                      color: _blueDark,
                       fontSize: 21,
                       fontWeight: FontWeight.w900)),
             ),
@@ -420,9 +502,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: LinearProgressIndicator(
                     value: Progression.progress(_xp),
                     minHeight: 7,
-                    backgroundColor: _softGreen,
+                    backgroundColor: _softBlue,
                     valueColor:
-                        const AlwaysStoppedAnimation<Color>(_green),
+                        const AlwaysStoppedAnimation<Color>(_blue),
                   ),
                 )],
               ],
@@ -477,14 +559,14 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.insights_rounded, color: _green, size: 23),
+              const Icon(Icons.insights_rounded, color: _blue, size: 23),
               const SizedBox(width: 7),
               const Expanded(
                 child: Text('Performance Path',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
               ),
               Text(p.trend.toUpperCase(),
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _greenDark)),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _blueDark)),
             ],
           ),
           const SizedBox(height: 12),
@@ -502,7 +584,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: _softGreen, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: _softBlue, borderRadius: BorderRadius.circular(14)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -533,7 +615,7 @@ class _HomeScreenState extends State<HomeScreen> {
               value: _challengeProgress,
               minHeight: 7,
               backgroundColor: _line,
-              valueColor: const AlwaysStoppedAnimation<Color>(_green),
+              valueColor: const AlwaysStoppedAnimation<Color>(_blue),
             ),
           ),
         ],
@@ -569,7 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               const Icon(Icons.local_fire_department_rounded,
-                  color: _green, size: 23),
+                  color: _blue, size: 23),
               const SizedBox(width: 7),
               const Expanded(
                 child: Text('Your Activity This Week',
@@ -766,11 +848,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icons.directions_run_rounded),
                       ),
                       Positioned(
-                        left: 15,
+                        left: 12,
+                        right: 12,
                         bottom: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(.62),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                             Text(a.sport,
                                 style: const TextStyle(
                                     color: Colors.white,
@@ -789,7 +879,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700),
                             ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -819,10 +910,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const Text('View activity',
                       style: TextStyle(
-                          color: _greenDark,
+                          color: _blueDark,
                           fontSize: 12,
                           fontWeight: FontWeight.w900)),
-                  const Icon(Icons.chevron_right, color: _greenDark),
+                  const Icon(Icons.chevron_right, color: _blueDark),
                 ],
               ),
             ),
@@ -902,9 +993,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           CircularProgressIndicator(
                             value: goal,
                             strokeWidth: 7,
-                            backgroundColor: _softGreen,
+                            backgroundColor: _softBlue,
                             valueColor:
-                                const AlwaysStoppedAnimation<Color>(_green),
+                                const AlwaysStoppedAnimation<Color>(_blue),
                           ),
                           Text((goal * 100).round().toString() + '%',
                               style: const TextStyle(
@@ -930,9 +1021,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: LinearProgressIndicator(
                               value: goal,
                               minHeight: 5,
-                              backgroundColor: _softGreen,
+                              backgroundColor: _softBlue,
                               valueColor:
-                                  const AlwaysStoppedAnimation<Color>(_green),
+                                  const AlwaysStoppedAnimation<Color>(_blue),
                             ),
                           ),
                         ],
@@ -951,11 +1042,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _cardHeader(String title, [String? action, VoidCallback? onTap]) {
     return Row(
       children: [
-        Text(title,
-            style: const TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w900, color: _ink)),
-        const Spacer(),
-        if (action != null && onTap != null)
+        Expanded(
+          child: Text(title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w900, color: _ink)),
+        ),
+        if (action != null && onTap != null) ...[
+          const SizedBox(width: 8),
           InkWell(
             onTap: onTap,
             child: Row(
@@ -967,6 +1062,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+        ],
       ],
     );
   }
@@ -979,8 +1075,8 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 39,
             height: 39,
             decoration:
-                const BoxDecoration(color: _softGreen, shape: BoxShape.circle),
-            child: Icon(icon, color: _greenDark, size: 20),
+                const BoxDecoration(color: _softBlue, shape: BoxShape.circle),
+            child: Icon(icon, color: _blueDark, size: 20),
           ),
           const SizedBox(height: 4),
           Text(value,
@@ -1001,9 +1097,9 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 56,
             height: 56,
             decoration: const BoxDecoration(
-                color: _softGreen, shape: BoxShape.circle),
+                color: _softBlue, shape: BoxShape.circle),
             child: const Icon(Icons.directions_run_rounded,
-                color: _green, size: 27),
+                color: _blue, size: 27),
           ),
           const SizedBox(height: 9),
           const Text('No activities yet',
@@ -1021,7 +1117,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Start Activity'),
             style: FilledButton.styleFrom(
-                backgroundColor: _green, foregroundColor: Colors.white),
+                backgroundColor: _blue, foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -1119,7 +1215,7 @@ class _RoutePainter extends CustomPainter {
           metrics.last.getTangentForOffset(metrics.last.length);
       if (first != null) {
         canvas.drawCircle(first.position, 8, Paint()..color = Colors.white);
-        canvas.drawCircle(first.position, 5, Paint()..color = _green);
+        canvas.drawCircle(first.position, 5, Paint()..color = _blue);
       }
       if (last != null) {
         canvas.drawCircle(last.position, 8, Paint()..color = Colors.white);

@@ -1,3 +1,4 @@
+import 'ui_kit.dart';
 import 'strength_screen.dart';
 import 'activity_store.dart';
 import 'dart:async';
@@ -12,7 +13,6 @@ import 'firebase_options.dart';
 import 'territory_engine.dart';
 import 'insights_screen.dart';
 import 'app_flags.dart';
-import 'pro_screen.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -36,7 +36,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
   runApp(const TerritoryApp());
 }
-class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF12A150)),scaffoldBackgroundColor:const Color(0xFFF4F5F7)),home:const AuthGate());}
+class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Soft.skyDeep),scaffoldBackgroundColor:Soft.bg,appBarTheme:const AppBarTheme(backgroundColor:Soft.bg,foregroundColor:Soft.ink,elevation:0,scrolledUnderElevation:0)),home:const AuthGate());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 
 final Future<void> _googleInit = GoogleSignIn.instance.initialize(
@@ -82,9 +82,9 @@ class _AuthGateState extends State<AuthGate> {
     future: _initialUser,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return Theme(data: _dark(), child: const Scaffold(
+        return const Scaffold(
           body: Center(child: CircularProgressIndicator()),
-        ));
+        );
       }
       return snapshot.data == null ? const LoginScreen() : const RootShell();
     },
@@ -193,9 +193,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _dark(),
+      data: Theme.of(context),
       child: Scaffold(
-        backgroundColor: const Color(0xFF090D12),
+        backgroundColor: Soft.bg,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -210,13 +210,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: 68,
                         height: 68,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF121922),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFF263445)),
+                          border: Border.all(color: const Color(0xFFD5DEE5)),
                         ),
                         child: const Icon(
                           Icons.explore_rounded,
-                          color: Color(0xFFB8F36B),
+                          color: Soft.skyDeep,
                           size: 34,
                         ),
                       ),
@@ -229,7 +229,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 6),
                     const Text(
                       'Territory me continue karne ke liye login karo.',
-                      style: TextStyle(color: Colors.white54, fontSize: 14),
+                      style: TextStyle(color: Colors.black54, fontSize: 14),
                     ),
                     const SizedBox(height: 28),
                     _field(_email, 'Email', Icons.mail_outline, TextInputType.emailAddress),
@@ -253,9 +253,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: FilledButton(
                         onPressed: _busy ? null : _login,
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFB8F36B),
-                          foregroundColor: const Color(0xFF09110A),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          backgroundColor: Soft.orange,
+                          foregroundColor: Colors.white,
+                          shape: const StadiumBorder(),
                         ),
                         child: _busy
                             ? const SizedBox(
@@ -269,12 +269,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 20),
                     Row(
                       children: [
-                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                        const Expanded(child: Divider(color: Color(0xFFD5DEE5))),
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Text('OR', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.w700)),
+                          child: Text('OR', style: TextStyle(color: Colors.black38, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
-                        const Expanded(child: Divider(color: Color(0xFF263445))),
+                        const Expanded(child: Divider(color: Color(0xFFD5DEE5))),
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -284,9 +284,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: OutlinedButton(
                         onPressed: _busy ? null : _googleLogin,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFF263445)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          foregroundColor: Soft.ink,
+                          side: const BorderSide(color: Color(0xFFD5DEE5)),
+                          shape: const StadiumBorder(),
                         ),
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -303,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Wrap(
                         alignment: WrapAlignment.center,
                         children: [
-                          const Text('New to Territory? ', style: TextStyle(color: Colors.white54)),
+                          const Text('New to Territory? ', style: TextStyle(color: Colors.black54)),
                           TextButton(
                             onPressed: () {
                               Navigator.of(context).push(
@@ -319,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Center(
                       child: Text(
                         'Your activity data stays on your device.',
-                        style: TextStyle(color: Colors.white30, fontSize: 11),
+                        style: TextStyle(color: Colors.black38, fontSize: 11),
                       ),
                     ),
                   ],
@@ -336,23 +336,23 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextField(
       controller: controller,
       keyboardType: type,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: Soft.ink),
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: const Color(0xFF121922),
+        fillColor: Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF263445)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Soft.skyDeep),
         ),
       ),
     );
@@ -362,7 +362,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextField(
       controller: _password,
       obscureText: _obscure,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: Soft.ink),
       decoration: InputDecoration(
         labelText: 'Password',
         prefixIcon: const Icon(Icons.lock_outline),
@@ -371,18 +371,18 @@ class _LoginScreenState extends State<LoginScreen> {
           icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
         ),
         filled: true,
-        fillColor: const Color(0xFF121922),
+        fillColor: Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF263445)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Soft.skyDeep),
         ),
       ),
     );
@@ -456,18 +456,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
       prefixIcon: Icon(icon),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFF121922),
+      fillColor: Colors.white,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF263445)),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: Soft.skyDeep),
       ),
     );
   }
@@ -475,12 +475,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _dark(),
+      data: Theme.of(context),
       child: Scaffold(
-        backgroundColor: const Color(0xFF090D12),
+        backgroundColor: Soft.bg,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF090D12),
-          foregroundColor: Colors.white,
+          backgroundColor: Soft.bg,
+          foregroundColor: Soft.ink,
           title: const Text('Create account'),
         ),
         body: SafeArea(
@@ -495,13 +495,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Icon(Icons.person_add_alt_1_rounded,
-                          color: Color(0xFFB8F36B), size: 48),
+                          color: Soft.skyDeep, size: 48),
                       const SizedBox(height: 18),
                       const Text('Join Territory',
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 6),
                       const Text('Apna account banane ke liye details bharo.',
-                          style: TextStyle(color: Colors.white54)),
+                          style: TextStyle(color: Colors.black54)),
                       const SizedBox(height: 26),
                       TextFormField(
                         controller: _name,
@@ -566,9 +566,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         child: FilledButton(
                           onPressed: _busy ? null : _submit,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB8F36B),
-                            foregroundColor: const Color(0xFF09110A),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            backgroundColor: Soft.orange,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
                           ),
                           child: _busy
                               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -584,7 +584,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       const Text(
                         'Account creation will work after authentication is connected.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white38, fontSize: 11),
+                        style: TextStyle(color: Colors.black38, fontSize: 11),
                       ),
                     ],
                   ),
@@ -641,12 +641,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _dark(),
+      data: Theme.of(context),
       child: Scaffold(
-        backgroundColor: const Color(0xFF090D12),
+        backgroundColor: Soft.bg,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF090D12),
-          foregroundColor: Colors.white,
+          backgroundColor: Soft.bg,
+          foregroundColor: Soft.ink,
           title: const Text('Reset password'),
         ),
         body: SafeArea(
@@ -661,14 +661,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Icon(Icons.mark_email_read_outlined,
-                          color: Color(0xFFB8F36B), size: 52),
+                          color: Soft.skyDeep, size: 52),
                       const SizedBox(height: 20),
                       const Text('Forgot password?',
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 8),
                       const Text(
                         'Apne account ka email enter karo. Reset link bhejne ki service authentication setup ke baad chalegi.',
-                        style: TextStyle(color: Colors.white54, height: 1.5),
+                        style: TextStyle(color: Colors.black54, height: 1.5),
                       ),
                       const SizedBox(height: 26),
                       TextFormField(
@@ -680,18 +680,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           labelText: 'Email',
                           prefixIcon: const Icon(Icons.mail_outline),
                           filled: true,
-                          fillColor: const Color(0xFF121922),
+                          fillColor: Colors.white,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                             borderSide: BorderSide.none,
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: Color(0xFF263445)),
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(color: Color(0xFFD5DEE5)),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: Color(0xFFB8F36B)),
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(color: Soft.skyDeep),
                           ),
                         ),
                         validator: (value) {
@@ -707,9 +707,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         child: FilledButton(
                           onPressed: _submit,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB8F36B),
-                            foregroundColor: const Color(0xFF09110A),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            backgroundColor: Soft.orange,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
                           ),
                           child: const Text('Continue',
                               style: TextStyle(fontWeight: FontWeight.w800)),
@@ -738,7 +738,7 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
  void _select(int i){if(i==2){_record();return;}setState((){_tab=i;if(i==0)_homeVersion++;if(i==3)_insightsVersion++;});}
  void _openActivity(Activity a)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityDetailScreen(activity:a)));
  void _openActivityHistory(List<Activity> activities)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivityHistoryScreen(activities:activities,onOpen:_openActivity)));
- @override Widget build(BuildContext c)=>Scaffold(body:IndexedStack(index:_tab,children:[HomeScreen(key:ValueKey(_homeVersion),onRecord:_record,onOpenMap:()=>setState(()=>_tab=1),onOpenActivity:_openActivity,onOpenHistory:_openActivityHistory),Theme(data:_dark(),child:TrackerScreen(key:_tracker)),const SizedBox.shrink(),InsightsScreen(key:ValueKey(_insightsVersion),onRecord:_record),ProfileScreen()]),bottomNavigationBar:NavigationBar(selectedIndex:_tab,onDestinationSelected:_select,destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),NavigationDestination(icon:Icon(Icons.map_outlined),selectedIcon:Icon(Icons.map),label:'Maps'),NavigationDestination(icon:Icon(Icons.radio_button_checked),label:'Record'),NavigationDestination(icon:Icon(Icons.insights_outlined),selectedIcon:Icon(Icons.insights),label:'Insights'),NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'You')]));}
+ @override Widget build(BuildContext c)=>Scaffold(body:IndexedStack(index:_tab,children:[HomeScreen(key:ValueKey(_homeVersion),onRecord:_record,onOpenMap:()=>setState(()=>_tab=1),onOpenActivity:_openActivity,onOpenHistory:_openActivityHistory),TrackerScreen(key:_tracker),const SizedBox.shrink(),InsightsScreen(key:ValueKey(_insightsVersion),onRecord:_record),ProfileScreen()]),bottomNavigationBar:PillNavBar(selectedIndex:_tab,onSelected:_select,items:const[PillNavItem(Icons.home_outlined,Icons.home_rounded,'Home'),PillNavItem(Icons.map_outlined,Icons.map_rounded,'Maps'),PillNavItem(Icons.play_arrow_rounded,Icons.play_arrow_rounded,'Record',primary:true),PillNavItem(Icons.insights_outlined,Icons.insights_rounded,'Insights'),PillNavItem(Icons.person_outline,Icons.person_rounded,'You')]));}
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
@@ -877,14 +877,21 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     if (!mounted || !_recording) return;
     _lastFixAt = DateTime.now();
     final timestamp = p.timestamp;
+    // Smooth first and measure distance on the smoothed track: the km shown then matches the route drawn, and
+    // GPS jitter no longer inflates distance. Only usable fixes feed the filter.
+    final usable = p.accuracy.isFinite && p.accuracy > 0 && p.accuracy <= _gpsEngine.maxAccuracyM;
+    final smoothed = usable
+        ? _smoother.update(p.latitude, p.longitude, p.accuracy, timestamp)
+        : (p.latitude, p.longitude);
     final result = _gpsEngine.process(GpsSample(
-      position: LatLng(p.latitude, p.longitude),
+      position: LatLng(smoothed.$1, smoothed.$2),
       timestamp: timestamp,
       accuracyM: p.accuracy,
       speedMps: p.speed,
     ));
     if (result.decision == GpsSampleDecision.rejectedInvalid ||
         result.decision == GpsSampleDecision.rejectedSpeed) {
+      if (result.decision == GpsSampleDecision.rejectedSpeed) _smoother.reset();
       setState(() => _rejected++);
       return;
     }
@@ -898,7 +905,6 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       if (!_paused) unawaited(pauseRecording(automatic: true));
       return;
     }
-    final smoothed = _smoother.update(p.latitude, p.longitude, p.accuracy, timestamp);
     final point = LatLng(smoothed.$1, smoothed.$2);
     if (_paused && _autoPaused) {
       setState(() {
@@ -960,43 +966,46 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
  Future<void> _saveCells()async{final p=await SharedPreferences.getInstance();await p.setStringList(_cellsKey,_claimed.toList());}
  Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();if(await ActivityStore.contains(a.id))return;await ActivityStore.add(a);unawaited(CloudSync.pushActivity(a));try{await Phase2Runtime.recordActivity(a);}catch(_){/* Phase 2 must not make activity saving fail. */}if(!gameConceptEnabled)return;final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
- List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x557ED957),borderColor:const Color(0xFFB8F36B),borderStrokeWidth:1);}).whereType<Polygon>().toList();
+ List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x552B8FB8),borderColor:const Color(0xFF2B8FB8),borderStrokeWidth:1);}).whereType<Polygon>().toList();
  @override void dispose(){WidgetsBinding.instance.removeObserver(this);_gps?.cancel();super.dispose();}
  @override Widget build(BuildContext c){
- return Scaffold(backgroundColor:const Color(0xFF0B1118),body:SafeArea(child:Stack(children:[
-  ColorFiltered(colorFilter:const ColorFilter.matrix(<double>[.48,0,0,0,0,0,.52,0,0,0,0,0,.58,0,0,0,0,0,1,0]),child:FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:(){_mapReady=true;_move(_center,16);}),children:[
+ return Scaffold(backgroundColor:Soft.bg,body:SafeArea(child:Stack(children:[
+  FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:(){_mapReady=true;_move(_center,16);}),children:[
    TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),
    if(gameConceptEnabled)PolygonLayer(polygons:_polys),
-   if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:const Color(0xFF22D3EE))]),
+   if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:Soft.orange)]),
    MarkerLayer(markers:[Marker(point:_center,width:54,height:54,child:_locationMarker())]),
    RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),
-  ])),
+  ]),
+  if(_recording)Positioned(top:12,right:12,child:_timerChip()),
   Positioned(right:12,bottom:_recording?260:170,child:Column(children:[_roundButton(Icons.my_location,()=>_move(_center,null))])),
   Positioned(left:12,right:12,bottom:12,child:_recording?_recordingSheet():(gameConceptEnabled?_suggestedSheet():_startSheet())),
   if(_loading)const Center(child:CircularProgressIndicator()),
  ])));
 }
 
-Widget _locationMarker()=>Stack(alignment:Alignment.center,children:[Container(width:48,height:48,decoration:BoxDecoration(color:const Color(0x3322D3EE),shape:BoxShape.circle)),CustomPaint(size:const Size(34,40),painter:_ConePainter()),Container(width:17,height:17,decoration:BoxDecoration(color:const Color(0xFF3B82F6),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3)))]);
+Widget _locationMarker()=>Stack(alignment:Alignment.center,children:[Container(width:48,height:48,decoration:BoxDecoration(color:const Color(0x332B8FB8),shape:BoxShape.circle)),CustomPaint(size:const Size(34,40),painter:_ConePainter()),Container(width:17,height:17,decoration:BoxDecoration(color:const Color(0xFF3B82F6),shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3)))]);
 
 
 
 
-Widget _roundButton(IconData icon,VoidCallback onTap)=>Material(color:const Color(0xEE0E151E),shape:const CircleBorder(side:BorderSide(color:Color(0xFF223142))),child:InkWell(customBorder:const CircleBorder(),onTap:onTap,child:SizedBox(width:46,height:46,child:Icon(icon,color:Colors.white70,size:20))));
+Widget _timerChip()=>Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),decoration:BoxDecoration(color:Soft.lime,borderRadius:BorderRadius.circular(20)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.timer_outlined,size:18,color:Soft.ink),const SizedBox(width:6),Text(_durShort(),style:const TextStyle(fontWeight:FontWeight.w900,color:Soft.ink))]));
 
-Widget _suggestedSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14),decoration:BoxDecoration(color:const Color(0xF20E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(20)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFF223142),borderRadius:BorderRadius.circular(9))),const SizedBox(height:10),Row(children:[const Expanded(child:Text('Suggested captures',style:TextStyle(fontWeight:FontWeight.w800,fontSize:15))),Text('${_claimed.length} cells',style:const TextStyle(color:Colors.white54,fontSize:11))]),const SizedBox(height:8),_captureRow('0.8 km loop · 3 hex','Rival zone, kamzor 🔥'),_captureRow('1.9 km loop · 8 hex','Neutral + Rival, park ke aas-paas'),_captureRow('Defend run · 1.1 km','Tumhari zone protect karo')]));
+Widget _roundButton(IconData icon,VoidCallback onTap)=>Material(color:Colors.white,shape:const CircleBorder(side:BorderSide(color:Color(0xFFD5DEE5))),child:InkWell(customBorder:const CircleBorder(),onTap:onTap,child:SizedBox(width:46,height:46,child:Icon(icon,color:Soft.ink,size:20))));
 
-Widget _startSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,12,14,14),decoration:BoxDecoration(color:const Color(0xF20E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(20)),child:Row(children:[const Expanded(child:Text('Ready to record?',style:TextStyle(fontWeight:FontWeight.w800,fontSize:15))),FilledButton(onPressed:startRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C),padding:const EdgeInsets.symmetric(horizontal:18,vertical:11)),child:const Text('Start'))]));
+Widget _suggestedSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14),decoration:BoxDecoration(color:Colors.white,boxShadow:[BoxShadow(color:Colors.black.withOpacity(.10),blurRadius:24,offset:const Offset(0,8))],borderRadius:BorderRadius.circular(28)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFFD5DEE5),borderRadius:BorderRadius.circular(9))),const SizedBox(height:10),Row(children:[const Expanded(child:Text('Suggested captures',style:TextStyle(fontWeight:FontWeight.w800,fontSize:15))),Text('${_claimed.length} cells',style:const TextStyle(color:Colors.black54,fontSize:11))]),const SizedBox(height:8),_captureRow('0.8 km loop · 3 hex','Rival zone, kamzor 🔥'),_captureRow('1.9 km loop · 8 hex','Neutral + Rival, park ke aas-paas'),_captureRow('Defend run · 1.1 km','Tumhari zone protect karo')]));
 
-Widget _captureRow(String title,String sub)=>Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(10),decoration:BoxDecoration(border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(12)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700)),const SizedBox(height:2),Text(sub,style:const TextStyle(fontSize:11,color:Colors.white54))])),FilledButton(onPressed:startRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C),padding:const EdgeInsets.symmetric(horizontal:14,vertical:9)),child:const Text('Start'))]));
+Widget _startSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,12,14,14),decoration:BoxDecoration(color:Colors.white,boxShadow:[BoxShadow(color:Colors.black.withOpacity(.10),blurRadius:24,offset:const Offset(0,8))],borderRadius:BorderRadius.circular(28)),child:Row(children:[const Expanded(child:Text('Ready to record?',style:TextStyle(fontWeight:FontWeight.w800,fontSize:15))),FilledButton(onPressed:startRecording,style:FilledButton.styleFrom(shape:const StadiumBorder(),backgroundColor:Soft.orange,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:18,vertical:11)),child:const Text('Start'))]));
 
-Widget _recordingSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14),decoration:BoxDecoration(color:const Color(0xF20E151E),border:Border.all(color:const Color(0xFF223142)),borderRadius:BorderRadius.circular(20)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFF223142),borderRadius:BorderRadius.circular(9))),const SizedBox(height:8),if(gameConceptEnabled)...[LinearProgressIndicator(value:(_distanceKm/1.9).clamp(0,1),minHeight:6,backgroundColor:const Color(0xFF0F1822),color:const Color(0xFF22D3EE)),const SizedBox(height:10)],Row(children:[_metric(_durShort(),'Time'),_metric(_pace(),'Pace /km'),_metric(_distanceKm.toStringAsFixed(2),'km')]),if(gameConceptEnabled)...[const SizedBox(height:8),Row(children:[_metric(_newCells.toString(),'Hex in progress'),_metric('${(_distanceKm*0.5).toStringAsFixed(2)}','km² capture'),_metric('${(_distanceKm/1.9*100).clamp(0,100).round()}%','Loop band')])],const SizedBox(height:9),Row(children:[
- Expanded(child:FilledButton(onPressed:(_finishing||_pendingActivity!=null)?null:(_paused?resumeRecording:()=>pauseRecording()),style:FilledButton.styleFrom(backgroundColor:const Color(0xFF22D3EE),foregroundColor:const Color(0xFF02181C)),child:Text(_paused?'Resume':'Pause'))),
+Widget _captureRow(String title,String sub)=>Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(10),decoration:BoxDecoration(border:Border.all(color:const Color(0xFFD5DEE5)),borderRadius:BorderRadius.circular(12)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700)),const SizedBox(height:2),Text(sub,style:const TextStyle(fontSize:11,color:Colors.black54))])),FilledButton(onPressed:startRecording,style:FilledButton.styleFrom(shape:const StadiumBorder(),backgroundColor:Soft.orange,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:14,vertical:9)),child:const Text('Start'))]));
+
+Widget _recordingSheet()=>Container(padding:const EdgeInsets.fromLTRB(14,9,14,14),decoration:BoxDecoration(color:Colors.white,boxShadow:[BoxShadow(color:Colors.black.withOpacity(.10),blurRadius:24,offset:const Offset(0,8))],borderRadius:BorderRadius.circular(28)),child:Column(children:[Container(width:38,height:4,decoration:BoxDecoration(color:const Color(0xFFD5DEE5),borderRadius:BorderRadius.circular(9))),const SizedBox(height:8),if(gameConceptEnabled)...[LinearProgressIndicator(value:(_distanceKm/1.9).clamp(0,1),minHeight:6,backgroundColor:Soft.sky,color:Soft.skyDeep),const SizedBox(height:10)],Row(children:[_metric(_durShort(),'Time'),_metric(_pace(),'Pace /km'),_metric(_distanceKm.toStringAsFixed(2),'km')]),if(gameConceptEnabled)...[const SizedBox(height:8),Row(children:[_metric(_newCells.toString(),'Hex in progress'),_metric('${(_distanceKm*0.5).toStringAsFixed(2)}','km² capture'),_metric('${(_distanceKm/1.9*100).clamp(0,100).round()}%','Loop band')])],const SizedBox(height:9),Row(children:[
+ Expanded(child:FilledButton(onPressed:(_finishing||_pendingActivity!=null)?null:(_paused?resumeRecording:()=>pauseRecording()),style:FilledButton.styleFrom(shape:const StadiumBorder(),backgroundColor:Soft.sky,foregroundColor:Soft.ink),child:Text(_paused?'Resume':'Pause'))),
  const SizedBox(width:8),
- Expanded(child:FilledButton(onPressed:_finishing?null:finishRecording,style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFF4D5E),foregroundColor:Colors.white),child:Text(_finishing?'Saving…':'Finish')))
+ Expanded(child:FilledButton(onPressed:_finishing?null:finishRecording,style:FilledButton.styleFrom(shape:const StadiumBorder(),backgroundColor:Soft.pill,foregroundColor:Colors.white),child:Text(_finishing?'Saving…':'Finish')))
 ])]));
 
-Widget _metric(String v,String l)=>Expanded(child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(vertical:9,horizontal:5),decoration:BoxDecoration(color:const Color(0xFF0F1822),borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(v,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:2),Text(l,style:const TextStyle(fontSize:10,color:Colors.white54))])));
+Widget _metric(String v,String l)=>Expanded(child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(vertical:9,horizontal:5),decoration:BoxDecoration(color:Soft.bg,borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(v,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:2),Text(l,style:const TextStyle(fontSize:10,color:Colors.black54))])));
 
 String _durShort(){final s=_started==null?0:DateTime.now().difference(_started!).inSeconds;return '${(s~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';}
 String _pace(){if(_distanceKm<=0||_movingSeconds<=0)return '--:--';final totalMinutes=_movingSeconds/60.0;final minPerKm=totalMinutes/_distanceKm;final mins=minPerKm.floor();final secs=((minPerKm-mins)*60).round();return '${mins.toString().padLeft(2,'0')}:${secs.toString().padLeft(2,'0')}';}
@@ -1008,9 +1017,271 @@ String _pace(){if(_distanceKm<=0||_movingSeconds<=0)return '--:--';final totalMi
 class _ConePainter extends CustomPainter{ @override void paint(Canvas c,Size s){final p=Paint()..color=const Color(0x553B82F6);final q=ui.Path()..moveTo(s.width/2,0)..lineTo(s.width*.05,s.height*.9)..quadraticBezierTo(s.width/2,s.height*.55,s.width*.95,s.height*.9)..close();c.drawPath(q,p);} @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false; }
 
 class ActivityDetailScreen extends StatelessWidget{const ActivityDetailScreen({super.key,required this.activity});final Activity activity;String _dur(int s)=>'${(s~/3600).toString().padLeft(2,'0')}:${((s%3600)~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}';String _pace(){final m=activity.avgPaceMinPerKm;if(m<=0)return'--:--';return'${m.floor()}:${((m-m.floor())*60).round().toString().padLeft(2,'0')}';}
- @override Widget build(BuildContext c)=>Theme(data:_dark(),child:Scaffold(appBar:AppBar(title:Text('${activity.sport} • ${activity.distanceKm.toStringAsFixed(2)} km')),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:260,decoration:BoxDecoration(color:const Color(0xFF121922),borderRadius:BorderRadius.circular(20)),child:activity.points.length<2?const Center(child:Text('No route')):FlutterMap(options:MapOptions(initialCenter:activity.points[activity.points.length~/2].latLng,initialZoom:15,interactionOptions:const InteractionOptions(flags:InteractiveFlag.all)),children:[TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),PolylineLayer(polylines:[Polyline(points:activity.points.map((p)=>p.latLng).toList(),strokeWidth:5,color:const Color(0xFFB8F36B))])])),const SizedBox(height:12),ActivityReplayCard(activity:activity),const SizedBox(height:12),_grid([_m('Distance','${activity.distanceKm.toStringAsFixed(2)} km'),_m('Pace','${_pace()}/km'),_m('Moving time',_dur(activity.movingSeconds)),_m('Elapsed',_dur(activity.elapsedSeconds)),_m('Avg speed','${activity.avgSpeedKmh.toStringAsFixed(1)} km/h'),_m('Max speed','${activity.maxSpeedKmh.toStringAsFixed(1)} km/h'),_m('Elevation','${activity.elevationGainM.round()} m'),_m('Territory','+${activity.newCells} cells')]),const SizedBox(height:12),Card(child:ListTile(title:const Text('Route points'),trailing:Text('${activity.points.length}')))])));
- Widget _grid(List<Widget> x)=>GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),childAspectRatio:2.5,children:x);Widget _m(String a,String b)=>Card(color:const Color(0xFF121922),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(color:Colors.white54,fontSize:11)),Text(b,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))])));
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Soft.bg,appBar:AppBar(title:Text('${activity.sport} • ${activity.distanceKm.toStringAsFixed(2)} km')),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:260,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(20)),child:activity.points.length<2?const Center(child:Text('No route')):FlutterMap(options:MapOptions(initialCenter:activity.points[activity.points.length~/2].latLng,initialZoom:15,interactionOptions:const InteractionOptions(flags:InteractiveFlag.all)),children:[TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),PolylineLayer(polylines:[Polyline(points:activity.points.map((p)=>p.latLng).toList(),strokeWidth:5,color:Soft.orange)])])),const SizedBox(height:12),ActivityReplayCard(activity:activity),const SizedBox(height:12),_grid([_m('Distance','${activity.distanceKm.toStringAsFixed(2)} km'),_m('Pace','${_pace()}/km'),_m('Moving time',_dur(activity.movingSeconds)),_m('Elapsed',_dur(activity.elapsedSeconds)),_m('Avg speed','${activity.avgSpeedKmh.toStringAsFixed(1)} km/h'),_m('Max speed','${activity.maxSpeedKmh.toStringAsFixed(1)} km/h'),_m('Elevation','${activity.elevationGainM.round()} m'),_m('Territory','+${activity.newCells} cells')]),const SizedBox(height:12),Card(child:ListTile(title:const Text('Route points'),trailing:Text('${activity.points.length}')))]));
+ Widget _grid(List<Widget> x)=>GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),childAspectRatio:2.5,children:x);Widget _m(String a,String b)=>Card(color:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22)),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(color:Colors.black54,fontSize:11)),Text(b,style:const TextStyle(color:Soft.ink,fontSize:17,fontWeight:FontWeight.w800))])));
 }
 
-class ProfileScreen extends StatefulWidget{const ProfileScreen({super.key});@override State<ProfileScreen> createState()=>_ProfileScreenState();}
-class _ProfileScreenState extends State<ProfileScreen>{List<Activity> a=[];int cells=0;@override void initState(){super.initState();_load();}Future<void>_load()async{final p=await SharedPreferences.getInstance();final loaded=await ActivityStore.loadAll();if(!mounted)return;setState((){a=loaded;cells=(p.getStringList(_cellsKey)??[]).length;});}double get km=>a.fold(0,(s,x)=>s+x.distanceKm);@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('You')),body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const CircleAvatar(radius:34,child:Icon(Icons.person,size:36)),const SizedBox(height:12),Center(child:Text(((FirebaseAuth.instance.currentUser?.displayName??'').trim().isNotEmpty)?FirebaseAuth.instance.currentUser!.displayName!.trim():(FirebaseAuth.instance.currentUser?.email??'Territory Runner'),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900))),const SizedBox(height:18),Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[_v('Activities','${a.length}'),_v('Distance','${km.toStringAsFixed(1)} km'),_v('Territory','$cells')]))) ,const SizedBox(height:20),ListTile(leading:const Icon(Icons.fitness_center),title:const Text('Strength training'),subtitle:const Text('Log sets, reps and weight'),onTap:()=>Navigator.of(c).push(MaterialPageRoute(builder:(_)=>const StrengthScreen()))),const SizedBox(height:8),ListTile(leading:const Icon(Icons.workspace_premium),title:const Text('Territory Pro'),subtitle:const Text('Advanced insights and history'),onTap:()=>Navigator.of(c).push(MaterialPageRoute(builder:(_)=>const ProScreen()))),const SizedBox(height:8),ListTile(leading:const Icon(Icons.logout,color:Colors.redAccent),title:const Text('Log out'),onTap:() async {await _signOutEverywhere();if(!c.mounted)return;Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}),const SizedBox(height:8),ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('Delete account'),subtitle:const Text('Removes your account and data on this device'),onTap:() async {final r=await deleteAccountFlow(c);if(r==DeleteAccountResult.deleted&&c.mounted){Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}}) ])));Widget _v(String a,String b)=>Expanded(child:Column(children:[Text(b,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(a,style:const TextStyle(color:Colors.grey))]));}
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  List<Activity> a = [];
+  int cells = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    final loaded = await ActivityStore.loadAll();
+    if (!mounted) return;
+    setState(() {
+      a = loaded;
+      cells = (p.getStringList(_cellsKey) ?? []).length;
+    });
+  }
+
+  double get km => a.fold(0, (s, x) => s + x.distanceKm);
+  int get _moving => a.fold(0, (s, x) => s + x.movingSeconds);
+
+  String get _name {
+    final u = FirebaseAuth.instance.currentUser;
+    final n = (u?.displayName ?? '').trim();
+    if (n.isNotEmpty) return n;
+    return u?.email ?? 'Territory Runner';
+  }
+
+  String get _initials {
+    final parts = _name
+        .split(RegExp(r'[\s@._-]+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'TR';
+    if (parts.length == 1) {
+      return String.fromCharCodes(parts.first.runes.take(2)).toUpperCase();
+    }
+    return (String.fromCharCode(parts[0].runes.first) +
+            String.fromCharCode(parts[1].runes.first))
+        .toUpperCase();
+  }
+
+  String _time(int s) {
+    final h = s ~/ 3600;
+    final mi = (s % 3600) ~/ 60;
+    return h > 0 ? '${h}h ${mi}m' : '${mi}m';
+  }
+
+  Widget _tile(IconData icon, Color tint, String label, String value) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: tint),
+              child: Icon(icon, size: 19, color: Soft.ink),
+            ),
+            const SizedBox(height: 10),
+            Text(label,
+                style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value,
+                  style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Soft.ink)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _menu(IconData icon, Color tint, String title, String sub,
+      VoidCallback onTap,
+      {bool danger = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration:
+                      BoxDecoration(shape: BoxShape.circle, color: tint),
+                  child: Icon(icon,
+                      size: 22,
+                      color: (danger || tint == Soft.pill)
+                          ? Colors.white
+                          : Soft.ink),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: danger ? Colors.red.shade700 : Soft.ink)),
+                      if (sub.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(sub,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.grey)),
+                        ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final user = FirebaseAuth.instance.currentUser;
+    final hasName = (user?.displayName ?? '').trim().isNotEmpty;
+    return Scaffold(
+      backgroundColor: Soft.bg,
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            children: [
+              const Text('You',
+                  style: TextStyle(
+                      fontSize: 30,
+                      height: 1.05,
+                      fontWeight: FontWeight.w900,
+                      color: Soft.ink)),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: const BoxDecoration(
+                          shape: BoxShape.circle, color: Soft.sky),
+                      child: Center(
+                        child: Text(_initials,
+                            style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: Soft.ink)),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: Soft.ink)),
+                          if (hasName && (user?.email ?? '').isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(user!.email!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _tile(Icons.directions_run_rounded, Soft.orange,
+                      'Activities', '${a.length}'),
+                  _tile(Icons.route_rounded, Soft.sky, 'Distance',
+                      '${km.toStringAsFixed(1)} km'),
+                  gameConceptEnabled
+                      ? _tile(Icons.terrain_rounded, Soft.lime, 'Territory',
+                          '$cells')
+                      : _tile(Icons.timer_rounded, Soft.lime, 'Time',
+                          _time(_moving)),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _menu(
+                  Icons.fitness_center_rounded,
+                  Soft.sky,
+                  'Strength training',
+                  'Log sets, reps and weight',
+                  () => Navigator.of(c).push(MaterialPageRoute(
+                      builder: (_) => const StrengthScreen()))),
+              const SizedBox(height: 10),
+              _menu(Icons.logout_rounded, Soft.pill, 'Log out', '', () async {
+                await _signOutEverywhere();
+                if (!c.mounted) return;
+                Navigator.of(c).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (route) => false);
+              }),
+              const SizedBox(height: 14),
+              _menu(Icons.delete_forever_rounded, Colors.red.shade400,
+                  'Delete account',
+                  'Removes your account and data on this device', () async {
+                final r = await deleteAccountFlow(c);
+                if (r == DeleteAccountResult.deleted && c.mounted) {
+                  Navigator.of(c).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (route) => false);
+                }
+              }, danger: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,3 +1,4 @@
+import 'workout_sync.dart';
 import 'activity_store.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -97,6 +98,7 @@ class CloudSync {
         ..sort((x, y) => x.started.compareTo(y.started));
       await _syncProgress(prefs, switched: owner != null && owner != user.uid);
       await ActivityStore.replaceAll(list);
+      unawaited(WorkoutSync.sync());
       await prefs.setString(_ownerKey, user.uid);
       SyncTracker.clearError();
     } catch (e) {
@@ -108,6 +110,7 @@ class CloudSync {
   /// Firebase account itself is deleted.
   static Future<void> deleteAll() async {
     try {
+      await WorkoutSync.deleteAll();
       final col = _col();
       if (col == null) return;
       await _progressDoc()?.delete();
