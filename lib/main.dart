@@ -1012,5 +1012,270 @@ class ActivityDetailScreen extends StatelessWidget{const ActivityDetailScreen({s
  Widget _grid(List<Widget> x)=>GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),childAspectRatio:2.5,children:x);Widget _m(String a,String b)=>Card(color:const Color(0xFF121922),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(color:Colors.white54,fontSize:11)),Text(b,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w800))])));
 }
 
-class ProfileScreen extends StatefulWidget{const ProfileScreen({super.key});@override State<ProfileScreen> createState()=>_ProfileScreenState();}
-class _ProfileScreenState extends State<ProfileScreen>{List<Activity> a=[];int cells=0;@override void initState(){super.initState();_load();}Future<void>_load()async{final p=await SharedPreferences.getInstance();final loaded=await ActivityStore.loadAll();if(!mounted)return;setState((){a=loaded;cells=(p.getStringList(_cellsKey)??[]).length;});}double get km=>a.fold(0,(s,x)=>s+x.distanceKm);@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('You')),body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const CircleAvatar(radius:34,child:Icon(Icons.person,size:36)),const SizedBox(height:12),Center(child:Text(((FirebaseAuth.instance.currentUser?.displayName??'').trim().isNotEmpty)?FirebaseAuth.instance.currentUser!.displayName!.trim():(FirebaseAuth.instance.currentUser?.email??'Territory Runner'),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900))),const SizedBox(height:18),Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[_v('Activities','${a.length}'),_v('Distance','${km.toStringAsFixed(1)} km'),_v('Territory','$cells')]))) ,const SizedBox(height:20),ListTile(leading:const Icon(Icons.fitness_center),title:const Text('Strength training'),subtitle:const Text('Log sets, reps and weight'),onTap:()=>Navigator.of(c).push(MaterialPageRoute(builder:(_)=>const StrengthScreen()))),const SizedBox(height:8),ListTile(leading:const Icon(Icons.logout,color:Colors.redAccent),title:const Text('Log out'),onTap:() async {await _signOutEverywhere();if(!c.mounted)return;Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}),const SizedBox(height:8),ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('Delete account'),subtitle:const Text('Removes your account and data on this device'),onTap:() async {final r=await deleteAccountFlow(c);if(r==DeleteAccountResult.deleted&&c.mounted){Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder:(_)=>const LoginScreen()),(route)=>false);}}) ])));Widget _v(String a,String b)=>Expanded(child:Column(children:[Text(b,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(a,style:const TextStyle(color:Colors.grey))]));}
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  List<Activity> a = [];
+  int cells = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    final loaded = await ActivityStore.loadAll();
+    if (!mounted) return;
+    setState(() {
+      a = loaded;
+      cells = (p.getStringList(_cellsKey) ?? []).length;
+    });
+  }
+
+  double get km => a.fold(0, (s, x) => s + x.distanceKm);
+  int get _moving => a.fold(0, (s, x) => s + x.movingSeconds);
+
+  String get _name {
+    final u = FirebaseAuth.instance.currentUser;
+    final n = (u?.displayName ?? '').trim();
+    if (n.isNotEmpty) return n;
+    return u?.email ?? 'Territory Runner';
+  }
+
+  String get _initials {
+    final parts = _name
+        .split(RegExp(r'[\s@._-]+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'TR';
+    if (parts.length == 1) {
+      return String.fromCharCodes(parts.first.runes.take(2)).toUpperCase();
+    }
+    return (String.fromCharCode(parts[0].runes.first) +
+            String.fromCharCode(parts[1].runes.first))
+        .toUpperCase();
+  }
+
+  String _time(int s) {
+    final h = s ~/ 3600;
+    final mi = (s % 3600) ~/ 60;
+    return h > 0 ? '${h}h ${mi}m' : '${mi}m';
+  }
+
+  Widget _tile(IconData icon, Color tint, String label, String value) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: tint),
+              child: Icon(icon, size: 19, color: Soft.ink),
+            ),
+            const SizedBox(height: 10),
+            Text(label,
+                style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value,
+                  style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Soft.ink)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _menu(IconData icon, Color tint, String title, String sub,
+      VoidCallback onTap,
+      {bool danger = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration:
+                      BoxDecoration(shape: BoxShape.circle, color: tint),
+                  child: Icon(icon,
+                      size: 22, color: danger ? Colors.white : Soft.ink),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: danger ? Colors.red.shade700 : Soft.ink)),
+                      if (sub.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(sub,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.grey)),
+                        ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final user = FirebaseAuth.instance.currentUser;
+    final hasName = (user?.displayName ?? '').trim().isNotEmpty;
+    return Scaffold(
+      backgroundColor: Soft.bg,
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            children: [
+              const Text('You',
+                  style: TextStyle(
+                      fontSize: 30,
+                      height: 1.05,
+                      fontWeight: FontWeight.w900,
+                      color: Soft.ink)),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: const BoxDecoration(
+                          shape: BoxShape.circle, color: Soft.sky),
+                      child: Center(
+                        child: Text(_initials,
+                            style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: Soft.ink)),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: Soft.ink)),
+                          if (hasName && (user?.email ?? '').isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(user!.email!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _tile(Icons.directions_run_rounded, Soft.orange,
+                      'Activities', '${a.length}'),
+                  _tile(Icons.route_rounded, Soft.sky, 'Distance',
+                      '${km.toStringAsFixed(1)} km'),
+                  gameConceptEnabled
+                      ? _tile(Icons.terrain_rounded, Soft.lime, 'Territory',
+                          '$cells')
+                      : _tile(Icons.timer_rounded, Soft.lime, 'Time',
+                          _time(_moving)),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _menu(
+                  Icons.fitness_center_rounded,
+                  Soft.sky,
+                  'Strength training',
+                  'Log sets, reps and weight',
+                  () => Navigator.of(c).push(MaterialPageRoute(
+                      builder: (_) => const StrengthScreen()))),
+              _menu(
+                  Icons.workspace_premium_rounded,
+                  Soft.lime,
+                  'Territory Pro',
+                  'Advanced insights and history',
+                  () => Navigator.of(c).push(
+                      MaterialPageRoute(builder: (_) => const ProScreen()))),
+              const SizedBox(height: 10),
+              _menu(Icons.logout_rounded, Soft.pill, 'Log out', '', () async {
+                await _signOutEverywhere();
+                if (!c.mounted) return;
+                Navigator.of(c).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (route) => false);
+              }),
+              _menu(Icons.delete_forever_rounded, Colors.red.shade400,
+                  'Delete account',
+                  'Removes your account and data on this device', () async {
+                final r = await deleteAccountFlow(c);
+                if (r == DeleteAccountResult.deleted && c.mounted) {
+                  Navigator.of(c).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (route) => false);
+                }
+              }, danger: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
