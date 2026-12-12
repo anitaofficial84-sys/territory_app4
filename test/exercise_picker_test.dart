@@ -75,13 +75,10 @@ void main() {
     await search(tester, 'press');
     expect(find.text('Chest'), findsWidgets);
 
-    await tester.scrollUntilVisible(
+    await tester.dragUntilVisible(
       find.byKey(const ValueKey('muscle-header-shoulders')),
-      300,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('exercise_picker_list')),
-        matching: find.byType(Scrollable),
-      ),
+      find.byKey(const Key('exercise_picker_list')),
+      const Offset(0, -300),
     );
     await tester.pumpAndSettle();
 
