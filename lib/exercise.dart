@@ -30,6 +30,20 @@ enum Equipment {
   other,
 }
 
+MuscleGroup _parseMuscleGroup(String? name) {
+  return MuscleGroup.values.firstWhere(
+    (muscle) => muscle.name == name,
+    orElse: () => MuscleGroup.fullBody,
+  );
+}
+
+Equipment _parseEquipment(String? name) {
+  return Equipment.values.firstWhere(
+    (equipment) => equipment.name == name,
+    orElse: () => Equipment.other,
+  );
+}
+
 class Exercise {
   const Exercise({
     required this.id,
@@ -40,6 +54,26 @@ class Exercise {
     this.aliases = const <String>[],
     this.isCustom = false,
   });
+
+  /// Creates a user exercise with defensive, unmodifiable collection fields.
+  factory Exercise.custom({
+    required String id,
+    required String name,
+    required MuscleGroup primaryMuscle,
+    List<MuscleGroup> secondaryMuscles = const <MuscleGroup>[],
+    required Equipment equipment,
+    List<String> aliases = const <String>[],
+  }) {
+    return Exercise(
+      id: id,
+      name: name,
+      primaryMuscle: primaryMuscle,
+      secondaryMuscles: List<MuscleGroup>.unmodifiable(secondaryMuscles),
+      equipment: equipment,
+      aliases: List<String>.unmodifiable(aliases),
+      isCustom: true,
+    );
+  }
 
   /// Stable, machine-readable identifier (for example, `bb_bench_press`).
   final String id;
@@ -58,4 +92,35 @@ class Exercise {
 
   /// True only for exercises created by the current user.
   final bool isCustom;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'primaryMuscle': primaryMuscle.name,
+        'secondaryMuscles':
+            secondaryMuscles.map((muscle) => muscle.name).toList(),
+        'equipment': equipment.name,
+        'aliases': List<String>.from(aliases),
+        'isCustom': isCustom,
+      };
+
+  /// Unknown enum names fall back safely for forward/backward compatibility.
+  /// The custom store independently forces loaded records to isCustom=true.
+  factory Exercise.fromJson(Map<String, dynamic> json) {
+    final secondary = json['secondaryMuscles'] as List<dynamic>? ?? const [];
+    final rawAliases = json['aliases'] as List<dynamic>? ?? const [];
+    return Exercise(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      primaryMuscle: _parseMuscleGroup(json['primaryMuscle'] as String?),
+      secondaryMuscles: List<MuscleGroup>.unmodifiable(
+        secondary.map((muscle) => _parseMuscleGroup(muscle as String?)),
+      ),
+      equipment: _parseEquipment(json['equipment'] as String?),
+      aliases: List<String>.unmodifiable(
+        rawAliases.map((alias) => alias as String),
+      ),
+      isCustom: json['isCustom'] as bool? ?? true,
+    );
+  }
 }
