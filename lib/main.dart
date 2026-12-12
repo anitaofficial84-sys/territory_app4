@@ -876,14 +876,21 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     if (!mounted || !_recording) return;
     _lastFixAt = DateTime.now();
     final timestamp = p.timestamp;
+    // Smooth first and measure distance on the smoothed track: the km shown then matches the route drawn, and
+    // GPS jitter no longer inflates distance. Only usable fixes feed the filter.
+    final usable = p.accuracy.isFinite && p.accuracy > 0 && p.accuracy <= _gpsEngine.maxAccuracyM;
+    final smoothed = usable
+        ? _smoother.update(p.latitude, p.longitude, p.accuracy, timestamp)
+        : (p.latitude, p.longitude);
     final result = _gpsEngine.process(GpsSample(
-      position: LatLng(p.latitude, p.longitude),
+      position: LatLng(smoothed.$1, smoothed.$2),
       timestamp: timestamp,
       accuracyM: p.accuracy,
       speedMps: p.speed,
     ));
     if (result.decision == GpsSampleDecision.rejectedInvalid ||
         result.decision == GpsSampleDecision.rejectedSpeed) {
+      if (result.decision == GpsSampleDecision.rejectedSpeed) _smoother.reset();
       setState(() => _rejected++);
       return;
     }
@@ -897,7 +904,6 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       if (!_paused) unawaited(pauseRecording(automatic: true));
       return;
     }
-    final smoothed = _smoother.update(p.latitude, p.longitude, p.accuracy, timestamp);
     final point = LatLng(smoothed.$1, smoothed.$2);
     if (_paused && _autoPaused) {
       setState(() {
