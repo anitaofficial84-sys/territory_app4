@@ -56,6 +56,7 @@ Future<void> _pumpPlayer(
       controller: controller,
       timerService: timerService ??
           TimerService(controller: controller, tickMs: 9999999),
+    ),
   ));
   await tester.pumpAndSettle();
 }
