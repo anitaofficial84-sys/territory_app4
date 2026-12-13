@@ -15,6 +15,9 @@ import 'sync_status.dart';
 import 'units_pref.dart';
 import 'workout_store.dart';
 import 'workout_sync.dart';
+import 'workout_player/player_exercise_selection_screen.dart';
+import 'workout_player/player_screen.dart';
+import 'workout_player/session_controller.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -173,6 +176,11 @@ class _StrengthScreenState extends State<StrengthScreen> {
               );
             },
           ),
+          IconButton(
+            icon: const Icon(Icons.fitness_center),
+            tooltip: 'Start Workout',
+            onPressed: _openExerciseSelection,
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -248,6 +256,22 @@ class _StrengthScreenState extends State<StrengthScreen> {
             ),
     );
   }
+  Future<void> _openExerciseSelection() async {
+    final controller = await Navigator.push<WorkoutSessionController>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PlayerExerciseSelectionScreen(),
+      ),
+    );
+    if (controller == null || !mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(controller: controller),
+      ),
+    );
+  }
+
 }
 
 class _SetDraft {
