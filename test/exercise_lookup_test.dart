@@ -63,6 +63,13 @@ void main() {
       expect(isValidQuery('xyz'), isFalse);
     });
 
+    test('#52b findExerciseByQuery stays name/alias only (no equipment)', () {
+      expect(findExerciseByQuery('barbell'), isNull,
+          reason: 'Equipment names are not valid exact-match queries');
+      expect(findExerciseByQuery('bodyweight'), isNull,
+          reason: 'Equipment names are not valid exact-match queries');
+    });
+
     test('#32 cached lookup is stable across repeated calls', () {
       final first = findExerciseByQuery('bench');
       final second = findExerciseByQuery('bench');

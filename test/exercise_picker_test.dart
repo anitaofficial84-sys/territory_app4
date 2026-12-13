@@ -140,6 +140,43 @@ void main() {
     expect(find.text('Conventional Deadlift'), findsNothing);
   });
 
+  testWidgets('#52 equipment-only search matches built-in and custom exercises',
+      (tester) async {
+    final custom = Exercise.custom(
+      id: 'custom_barbell_lift',
+      name: 'My Custom Lift',
+      primaryMuscle: MuscleGroup.back,
+      equipment: Equipment.barbell,
+    );
+    await tester.pumpWidget(host(customExercises: [custom]));
+    await search(tester, 'barbell');
+
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('exercise-bb_deadlift')),
+      find.byKey(const Key('exercise_picker_list')),
+      const Offset(0, -300),
+    );
+    expect(find.text('Conventional Deadlift'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('exercise-custom_barbell_lift')),
+      find.byKey(const Key('exercise_picker_list')),
+      const Offset(0, -300),
+    );
+    expect(find.text('My Custom Lift'), findsOneWidget);
+  });
+
+  testWidgets('#53 equipment search respects muscle filter', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('filter-chest')));
+    await tester.pumpAndSettle();
+    await search(tester, 'barbell');
+
+    expect(find.text('Barbell Bench Press'), findsOneWidget);
+    expect(find.text('Conventional Deadlift'), findsNothing);
+  });
+
   testWidgets('#44 tapping All resets to instruction state', (tester) async {
     await tester.pumpWidget(host());
     await tester.pumpAndSettle();
