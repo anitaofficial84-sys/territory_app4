@@ -267,7 +267,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                           child: Padding(
                             padding: EdgeInsets.all(24),
                             child: Text(
-                              'No exercise found. Try different spelling or add custom exercise.',
+                              'No exercise found. Try a different spelling.',
                               textAlign: TextAlign.center,
                             ),
                           ),

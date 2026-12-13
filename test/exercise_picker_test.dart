@@ -44,7 +44,7 @@ void main() {
     await tester.pumpWidget(host());
     await search(tester, 'xyz');
     expect(
-      find.text('No exercise found. Try different spelling or add custom exercise.'),
+      find.text('No exercise found. Try a different spelling.'),
       findsOneWidget,
     );
   });
@@ -189,6 +189,27 @@ void main() {
     expect(
       find.text('Search by exercise name, alias or equipment.'),
       findsOneWidget,
+    );
+  });
+
+
+  testWidgets('#55 empty result does not mention custom exercise creation',
+      (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+    await search(tester, 'xyznotexist');
+
+    // Custom exercise creation UI is deferred to v1.1; the empty-state
+    // message must not promise a feature that does not exist yet.
+    expect(
+      find.textContaining('add custom', findRichText: true),
+      findsNothing,
+      reason: 'Empty state must not mention custom exercise creation '
+          '(deferred to v1.1)',
+    );
+    expect(
+      find.textContaining('custom exercise', findRichText: true),
+      findsNothing,
     );
   });
 }
