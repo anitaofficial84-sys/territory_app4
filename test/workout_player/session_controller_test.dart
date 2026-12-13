@@ -122,7 +122,7 @@ class _Harness {
   late final _RecordingIdGenerator generator = _RecordingIdGenerator(
     onGenerate: (dt) {
       receivedTimestamps.add(dt);
-      return 'fake_session_\${receivedTimestamps.length}';
+      return 'fake_session_' + receivedTimestamps.length.toString();
     },
   );
 
