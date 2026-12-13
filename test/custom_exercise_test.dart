@@ -39,8 +39,8 @@ void main() {
     final userDirectory =
         Directory('${tempDirectory.path}/${Uri.encodeComponent('userA')}');
     if (!await userDirectory.exists()) return <File>[];
-    return userDirectory
-        .list()
+    final entities = await userDirectory.list().toList();
+    return entities
         .whereType<File>()
         .where((candidate) =>
             candidate.path.contains('.corrupt.') &&
