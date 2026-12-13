@@ -85,12 +85,13 @@ class ReplayData {
   }
 }
 
-/// Builds the replay series. Pace is smoothed over a time window, standing
+/// Builds the replay series. Pace is smoothed over a time and distance window, standing
 /// still is ignored, and gaps are filled with the last known pace.
 ReplayData buildReplayData(
   List<ActivityPoint> points, {
   int maxSamples = 150,
-  double windowSeconds = 30,
+  double windowSeconds = 45,
+  double minWindowMeters = 100,
 }) {
   if (points.length < 2) return const ReplayData([]);
   const dist = Distance();
@@ -103,17 +104,34 @@ ReplayData buildReplayData(
     t[i] = math.max(t[i - 1], dt);
   }
 
+  double? paceOver(int a, int b) {
+    final dd = d[b] - d[a];
+    final dt = t[b] - t[a];
+    if (dd >= 15 && dt > 0 && dd / dt >= 0.4) {
+      final p = (dt / 60) / (dd / 1000);
+      if (p <= 25) return math.max(p, 1.5);
+    }
+    return null;
+  }
+
   final pace = List<double?>.filled(n, null);
   var j = 0;
   for (var i = 1; i < n; i++) {
-    while (j < i - 1 && t[i] - t[j] > windowSeconds) {
+    // Shrink the window only while it still spans the minimum time AND distance, so GPS noise on a short
+    // stretch cannot swing the pace. Until the window is full there is no pace (the start is back-filled below).
+    while (j < i - 1 && t[i] - t[j + 1] >= windowSeconds && d[i] - d[j + 1] >= minWindowMeters) {
       j++;
     }
-    final dd = d[i] - d[j];
-    final dt = t[i] - t[j];
-    if (dd >= 15 && dt > 0 && dd / dt >= 0.4) {
-      final p = (dt / 60) / (dd / 1000);
-      if (p <= 25) pace[i] = math.max(p, 1.5);
+    if (t[i] - t[j] >= windowSeconds && d[i] - d[j] >= minWindowMeters) pace[i] = paceOver(j, i);
+  }
+  if (pace.every((p) => p == null)) {
+    // Short activity: the window never filled, so fall back to a 30 s window.
+    j = 0;
+    for (var i = 1; i < n; i++) {
+      while (j < i - 1 && t[i] - t[j] > 30) {
+        j++;
+      }
+      pace[i] = paceOver(j, i);
     }
   }
 

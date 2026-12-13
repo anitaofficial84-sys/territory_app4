@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- GPS: moving time no longer collapses on stop-start fixes (a short flicker is credited once movement is confirmed), gap bridging survives the same flicker, and max speed is a short median so one GPS spike cannot set it.
+- GPS: the tracker status line shows why fixes were dropped (low accuracy, jumps, no-fix gaps) to make field runs diagnosable.
+- Activity replay: pace is smoothed over at least 45 s and 100 m, so the chart no longer swings on GPS noise.
 - Everything that was Pro is now free and lives directly on the Insights tab: advanced stats, custom goal, export, weekly summary, 30/90-day windows and Today's plan.
 - Removed the Territory Pro screen, the paywall lock icons and the Profile entry. The old billing code is kept but no longer used.
 - Today's plan now looks at your 7-day goal. A goal can hold the plan back (goal already reached) but never makes it harder.
