@@ -418,7 +418,11 @@ void main() {
 
   group('PS10 — Timer integration', () {
     testWidgets('T7 countdown displays remaining seconds', (tester) async {
-      final c = _activeController(exercises: [_ex(sets: 3)]);
+      final fixedNow = DateTime(2026, 1, 1);
+      final c = _activeController(
+        exercises: [_ex(sets: 3)],
+        now: () => fixedNow,
+      );
       final timer = TimerService(controller: c, tickMs: 9999999);
       await _pumpPlayer(tester, c, timerService: timer);
 
