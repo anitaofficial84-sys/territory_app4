@@ -34,7 +34,7 @@ Future<void> _launch(WidgetTester tester) async {
 Finder _searchField() => find.byType(TextField).first;
 
 void main() {
-  group('SS1 â Rendering', () {
+  group('SS1 — Rendering', () {
     testWidgets('renders search, chips, list, Start disabled',
         (tester) async {
       await _launch(tester);
@@ -53,7 +53,7 @@ void main() {
     });
   });
 
-  group('SS2 â Search filter', () {
+  group('SS2 — Search filter', () {
     testWidgets('search filters list to matching exercise', (tester) async {
       await _launch(tester);
 
@@ -97,7 +97,7 @@ void main() {
     });
   });
 
-  group('SS3 â Muscle filter', () {
+  group('SS3 — Muscle filter', () {
     testWidgets('Chest filter shows only chest exercises', (tester) async {
       await _launch(tester);
 
@@ -141,7 +141,7 @@ void main() {
     });
   });
 
-  group('SS4 â Selection', () {
+  group('SS4 — Selection', () {
     testWidgets('tap row expands config fields and enables Start',
         (tester) async {
       await _launch(tester);
@@ -203,7 +203,7 @@ void main() {
     });
   });
 
-  group('SS5 â Duplicate prevention', () {
+  group('SS5 — Duplicate prevention', () {
     testWidgets('same exercise cannot be selected twice', (tester) async {
       await _launch(tester);
 
@@ -217,7 +217,7 @@ void main() {
     });
   });
 
-  group('SS6 â Config validation', () {
+  group('SS6 — Config validation', () {
     testWidgets('reps = 0 disables Start', (tester) async {
       await _launch(tester);
       await tester.tap(find.widgetWithText(ListTile, 'Barbell Bench Press'));
@@ -290,8 +290,8 @@ void main() {
     });
   });
 
-  group('SS7 â Start creates controller and returns', () {
-    testWidgets('valid selection + Start â controller returned via pop',
+  group('SS7 — Start creates controller and returns', () {
+    testWidgets('valid selection + Start → controller returned via pop',
         (tester) async {
       await _launch(tester);
 

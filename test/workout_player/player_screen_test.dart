@@ -79,7 +79,7 @@ Future<void> _pumpPlayerViaLauncher(
 }
 
 void main() {
-  group('PS1 â Active view', () {
+  group('PS1 — Active view', () {
     testWidgets('renders exercise name, set counter, target reps',
         (tester) async {
       final c = _activeController();
@@ -92,7 +92,7 @@ void main() {
     });
   });
 
-  group('PS2 â Resting view', () {
+  group('PS2 — Resting view', () {
     testWidgets('renders Rest heading, no fake countdown', (tester) async {
       final c = _activeController();
       c.markSetDone(weightKg: 80, reps: 8);
@@ -104,7 +104,7 @@ void main() {
     });
   });
 
-  group('PS3 â Paused view', () {
+  group('PS3 — Paused view', () {
     testWidgets('renders Resume, Finish Early, Discard', (tester) async {
       final c = _activeController();
       c.pause();
@@ -130,7 +130,7 @@ void main() {
     });
   });
 
-  group('PS4 â Summary view', () {
+  group('PS4 — Summary view', () {
     testWidgets('shows completed exercise from actual data', (tester) async {
       final c = _activeController(exercises: [_ex(sets: 1)]);
       c.markSetDone(weightKg: 80, reps: 8);
@@ -183,7 +183,7 @@ void main() {
     });
   });
 
-  group('PS5 â Progress flow', () {
+  group('PS5 — Progress flow', () {
     testWidgets('Done set advances to resting state', (tester) async {
       final c = _activeController();
       await _pumpPlayer(tester, c);
@@ -200,7 +200,7 @@ void main() {
     });
   });
 
-  group('PS6 â Back dialog', () {
+  group('PS6 — Back dialog', () {
     testWidgets('back during active shows discard dialog', (tester) async {
       final c = _activeController();
       await _pumpPlayerViaLauncher(tester, c);
@@ -216,7 +216,7 @@ void main() {
       expect(c.disposeCount, 0, reason: 'Cancel should not dispose');
     });
 
-    testWidgets('back â confirm â safeExit called â popped â disposed',
+    testWidgets('back → confirm → safeExit called → popped → disposed',
         (tester) async {
       final c = _activeController();
       await _pumpPlayerViaLauncher(tester, c);
@@ -232,7 +232,7 @@ void main() {
     });
   });
 
-  group('PS7 â Viewing history', () {
+  group('PS7 — Viewing history', () {
     testWidgets('previous moves viewing index, Done disabled',
         (tester) async {
       final c = _activeController(exercises: [
@@ -275,7 +275,7 @@ void main() {
     });
   });
 
-  group('PS8 â Active set-entry validation', () {
+  group('PS8 — Active set-entry validation', () {
     testWidgets('invalid reps (0) shows error snackbar', (tester) async {
       final c = _activeController();
       await _pumpPlayer(tester, c);
@@ -359,7 +359,7 @@ void main() {
     });
   });
 
-  group('PS9 â Controller lifecycle', () {
+  group('PS9 — Controller lifecycle', () {
     testWidgets('discard disposes controller exactly once', (tester) async {
       final c = _activeController();
       await _pumpPlayerViaLauncher(tester, c);
@@ -373,7 +373,7 @@ void main() {
       expect(c.safeExitCount, 1);
     });
 
-    testWidgets('summary back â cleanup cached â dispose once',
+    testWidgets('summary back → cleanup cached → dispose once',
         (tester) async {
       final c = _activeController(exercises: [_ex(sets: 1)]);
       c.markSetDone(weightKg: 80, reps: 8);
