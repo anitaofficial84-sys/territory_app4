@@ -79,7 +79,7 @@ Future<void> _pumpPlayerViaLauncher(
 }
 
 void main() {
-  group('PS1 — Active view', () {
+  group('PS1 â Active view', () {
     testWidgets('renders exercise name, set counter, target reps',
         (tester) async {
       final c = _activeController();
@@ -92,7 +92,7 @@ void main() {
     });
   });
 
-  group('PS2 — Resting view', () {
+  group('PS2 â Resting view', () {
     testWidgets('renders Rest heading, no fake countdown', (tester) async {
       final c = _activeController();
       c.markSetDone(weightKg: 80, reps: 8);
@@ -104,13 +104,14 @@ void main() {
     });
   });
 
-  group('PS3 — Paused view', () {
+  group('PS3 â Paused view', () {
     testWidgets('renders Resume, Finish Early, Discard', (tester) async {
       final c = _activeController();
       c.pause();
       await _pumpPlayer(tester, c);
 
-      expect(find.text('Paused'), findsOneWidget);
+      // AppBar title "Paused" + PausedView heading "Paused" = 2 widgets
+      expect(find.text('Paused'), findsNWidgets(2));
       expect(find.text('Resume'), findsOneWidget);
       expect(find.text('Finish Early'), findsOneWidget);
       expect(find.text('Discard Workout'), findsOneWidget);
@@ -129,7 +130,7 @@ void main() {
     });
   });
 
-  group('PS4 — Summary view', () {
+  group('PS4 â Summary view', () {
     testWidgets('shows completed exercise from actual data', (tester) async {
       final c = _activeController(exercises: [_ex(sets: 1)]);
       c.markSetDone(weightKg: 80, reps: 8);
@@ -182,7 +183,7 @@ void main() {
     });
   });
 
-  group('PS5 — Progress flow', () {
+  group('PS5 â Progress flow', () {
     testWidgets('Done set advances to resting state', (tester) async {
       final c = _activeController();
       await _pumpPlayer(tester, c);
@@ -199,7 +200,7 @@ void main() {
     });
   });
 
-  group('PS6 — Back dialog', () {
+  group('PS6 â Back dialog', () {
     testWidgets('back during active shows discard dialog', (tester) async {
       final c = _activeController();
       await _pumpPlayerViaLauncher(tester, c);
@@ -215,7 +216,7 @@ void main() {
       expect(c.disposeCount, 0, reason: 'Cancel should not dispose');
     });
 
-    testWidgets('back → confirm → safeExit called → popped → disposed',
+    testWidgets('back â confirm â safeExit called â popped â disposed',
         (tester) async {
       final c = _activeController();
       await _pumpPlayerViaLauncher(tester, c);
@@ -231,7 +232,7 @@ void main() {
     });
   });
 
-  group('PS7 — Viewing history', () {
+  group('PS7 â Viewing history', () {
     testWidgets('previous moves viewing index, Done disabled',
         (tester) async {
       final c = _activeController(exercises: [
@@ -264,6 +265,9 @@ void main() {
       c.goToPreviousExercise();
       await _pumpPlayer(tester, c);
 
+      // Return to Current button is at bottom of scrollable ActiveView
+      await tester.ensureVisible(find.text('Return to Current'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Return to Current'));
       await tester.pumpAndSettle();
 
@@ -271,7 +275,7 @@ void main() {
     });
   });
 
-  group('PS8 — Active set-entry validation', () {
+  group('PS8 â Active set-entry validation', () {
     testWidgets('invalid reps (0) shows error snackbar', (tester) async {
       final c = _activeController();
       await _pumpPlayer(tester, c);
@@ -355,7 +359,7 @@ void main() {
     });
   });
 
-  group('PS9 — Controller lifecycle', () {
+  group('PS9 â Controller lifecycle', () {
     testWidgets('discard disposes controller exactly once', (tester) async {
       final c = _activeController();
       await _pumpPlayerViaLauncher(tester, c);
@@ -369,7 +373,7 @@ void main() {
       expect(c.safeExitCount, 1);
     });
 
-    testWidgets('summary back → cleanup cached → dispose once',
+    testWidgets('summary back â cleanup cached â dispose once',
         (tester) async {
       final c = _activeController(exercises: [_ex(sets: 1)]);
       c.markSetDone(weightKg: 80, reps: 8);
