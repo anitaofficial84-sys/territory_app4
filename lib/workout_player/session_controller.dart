@@ -27,7 +27,7 @@ enum SaveState { notSaved, saving, saved }
 ///
 /// ## Save state transitions
 ///
-/// Valid: \`notSaved → saving → (saved | notSaved)\`.
+/// Valid: `notSaved → saving → (saved | notSaved)`.
 /// All other transitions are silent no-ops (idempotent).
 ///
 /// [markSaving], [markSaved], [markNotSaved] are called by the save
@@ -35,8 +35,8 @@ enum SaveState { notSaved, saving, saved }
 ///
 /// ## History view interaction with terminal
 ///
-/// \`_maybeTransitionToSummary()\` contains a defensive branch
-/// (\`if (s.isViewingHistory) return;\`) that defers summary while
+/// `_maybeTransitionToSummary()` contains a defensive branch
+/// (`if (s.isViewingHistory) return;`) that defers summary while
 /// viewing history. In current public API this branch is unreachable:
 /// terminal claim paths are guarded against history view, and
 /// navigation is guarded after terminal claim. The branch is defensive
@@ -490,7 +490,7 @@ class WorkoutSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Defensive \`isViewingHistory\` branch documented in class doc —
+  /// Defensive `isViewingHistory` branch documented in class doc —
   /// unreachable in current public API.
   void _maybeTransitionToSummary() {
     final s = _session;

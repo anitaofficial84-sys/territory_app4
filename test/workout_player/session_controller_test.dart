@@ -17,17 +17,17 @@
 // Two-APK procedure with explicit evidence:
 //
 // TEMPORARY VERIFICATION APK:
-// 1. Create branch \`verify-tier3-temp\` from current feature branch.
-// 2. Add a temporary harness file guarded \`if (kReleaseMode)\` plus a
+// 1. Create branch `verify-tier3-temp` from current feature branch.
+// 2. Add a temporary harness file guarded `if (kReleaseMode)` plus a
 //    temporary verification-only trigger (explicitly enabled in the
 //    Tier 3 verification build, removed before shipping). Harness
 //    invokes startSession() with an invalid SessionExercise built via
 //    a non-asserted path (e.g., JSON deserialization or direct
 //    unchecked constructor).
-// 3. Build release APK from this branch. Tag as \`verify-tier3-v1\`.
+// 3. Build release APK from this branch. Tag as `verify-tier3-v1`.
 // 4. Install, trigger harness. Expected: ArgumentError; session does
 //    not start. Document device, Android version, result.
-// 5. Delete branch \`verify-tier3-temp\` (do NOT merge into feature).
+// 5. Delete branch `verify-tier3-temp` (do NOT merge into feature).
 //
 // SHIPPING APK:
 // 6. Rebuild clean release APK from feature branch (no harness).
