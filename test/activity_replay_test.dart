@@ -42,6 +42,17 @@ void main() {
     expect(d.samples.every((x) => x.paceMinPerKm != null), isTrue);
   });
 
+
+  test('pace stays steady when GPS noise perturbs the track', () {
+    // 2.2 m/s with a stop-start track: it holds for 3 s and then jumps ahead.
+    final pts = [for (var s = 0; s <= 600; s++) _pt(((s ~/ 4) * 4) * 2.2, s)];
+    final d = buildReplayData(pts);
+    expect(d.isUsable, isTrue);
+    final paces = [for (final x in d.samples) if (x.paceMinPerKm != null) x.paceMinPerKm!];
+    // 2.2 m/s is 7:35 per km; with the long window no sample may leave 6:48-8:24 (about 12 percent).
+    expect(paces.every((p) => p > 6.8 && p < 8.4), isTrue, reason: paces.toString());
+  });
+
   test('pace formatting', () {
     expect(formatReplayPace(5.5), '5:30');
     expect(formatReplayPace(null), '--:--');

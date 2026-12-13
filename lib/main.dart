@@ -800,6 +800,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     setState(() => _status = 'GPS reconnected');
   }
   void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
+ String _recStatus()=>'Recording \u2022 ${_route.length} GPS points \u2022 ${_gpsEngine.diagnostics.label}';
  void _set(String s){if(!mounted)return;setState(()=>_status=s);final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
  Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
  void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
@@ -917,7 +918,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
         time: timestamp, accuracy: p.accuracy, altitude: p.altitude));
       setState(() {
         _center = point; _lastAccuracy = p.accuracy;
-        _status = 'Recording \u2022 ${_route.length} GPS points';
+        _status = _recStatus();
       });
       _move(point, null);
       return;
@@ -929,7 +930,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     if (meters <= 0) {
       setState(() {
         _lastAccuracy = p.accuracy;
-        _status = 'Recording \u2022 ${_route.length} GPS points';
+        _status = _recStatus();
       });
       return;
     }
@@ -955,7 +956,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     }
     setState(() {
       _center = point; _lastAccuracy = p.accuracy;
-      _status = 'Recording \u2022 ${_route.length} GPS points';
+      _status = _recStatus();
     });
     _maybePersistDraft();
     _move(point, null);
