@@ -3,8 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:territory_app/workout_player/player_screen.dart';
 import 'package:territory_app/workout_player/session_controller.dart';
 import 'package:territory_app/workout_player/session_state.dart';
+import 'package:territory_app/workout_player/timer_service.dart';
 
 class _SpyController extends WorkoutSessionController {
+  _SpyController({super.now});
+
   int disposeCount = 0;
   int safeExitCount = 0;
 
@@ -38,22 +41,28 @@ SessionExercise _ex({
 
 _SpyController _activeController({
   List<SessionExercise>? exercises,
+  DateTime Function()? now,
 }) {
-  final c = _SpyController();
+  final c = _SpyController(now: now);
   c.startSession(exercises ?? [_ex()]);
   return c;
 }
 
 Future<void> _pumpPlayer(
-    WidgetTester tester, _SpyController controller) async {
+    WidgetTester tester, _SpyController controller,
+    {TimerService? timerService}) async {
   await tester.pumpWidget(MaterialApp(
-    home: PlayerScreen(controller: controller),
+    home: PlayerScreen(
+      controller: controller,
+      timerService: timerService ??
+          TimerService(controller: controller, tickMs: 9999999),
   ));
   await tester.pumpAndSettle();
 }
 
 Future<void> _pumpPlayerViaLauncher(
-    WidgetTester tester, _SpyController controller) async {
+    WidgetTester tester, _SpyController controller,
+    {TimerService? timerService}) async {
   await tester.pumpWidget(MaterialApp(
     home: Builder(
       builder: (ctx) => Scaffold(
@@ -64,7 +73,12 @@ Future<void> _pumpPlayerViaLauncher(
               Navigator.push(
                 ctx,
                 MaterialPageRoute(
-                  builder: (_) => PlayerScreen(controller: controller),
+                  builder: (_) => PlayerScreen(
+                    controller: controller,
+                    timerService: timerService ??
+                        TimerService(
+                            controller: controller, tickMs: 9999999),
+                  ),
                 ),
               );
             },
@@ -400,4 +414,82 @@ void main() {
       expect(find.byType(PlayerScreen), findsOneWidget);
     });
   });
+
+  group('PS10 — Timer integration', () {
+    testWidgets('T7 countdown displays remaining seconds', (tester) async {
+      final c = _activeController(exercises: [_ex(sets: 3)]);
+      final timer = TimerService(controller: c, tickMs: 9999999);
+      await _pumpPlayer(tester, c, timerService: timer);
+
+      await tester.enterText(find.byType(TextField).at(1), '8');
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+
+      expect(c.status, PlayerState.resting);
+      expect(find.text('90s'), findsOneWidget);
+
+      timer.dispose();
+    });
+
+    testWidgets('T8 tick advances state when deadline passed', (tester) async {
+      var fakeNow = DateTime(2026, 1, 1);
+      final c = _activeController(
+        exercises: [_ex(sets: 3)],
+        now: () => fakeNow,
+      );
+      final timer = TimerService(controller: c, tickMs: 100);
+      await _pumpPlayer(tester, c, timerService: timer);
+
+      await tester.enterText(find.byType(TextField).at(1), '8');
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(c.status, PlayerState.resting);
+
+      fakeNow = fakeNow.add(const Duration(seconds: 100));
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(c.status, PlayerState.active);
+
+      timer.dispose();
+    });
+
+    testWidgets('T9 leaving resting stops timer', (tester) async {
+      final c = _activeController(exercises: [_ex(sets: 3)]);
+      final timer = TimerService(controller: c, tickMs: 100);
+      await _pumpPlayer(tester, c, timerService: timer);
+
+      await tester.enterText(find.byType(TextField).at(1), '8');
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(c.status, PlayerState.resting);
+      expect(timer.isRunning, isTrue);
+
+      await tester.tap(find.text('Skip Rest'));
+      await tester.pump();
+      expect(c.status, PlayerState.active);
+      expect(timer.isRunning, isFalse);
+
+      timer.dispose();
+    });
+
+    testWidgets('T10 screen dispose disposes timer', (tester) async {
+      final c = _activeController(exercises: [_ex(sets: 3)]);
+      final timer = TimerService(controller: c, tickMs: 9999999);
+      await _pumpPlayerViaLauncher(tester, c, timerService: timer);
+
+      await tester.enterText(find.byType(TextField).at(1), '8');
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(c.status, PlayerState.resting);
+      expect(timer.isRunning, isTrue);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.pumpAndSettle();
+
+      expect(timer.isRunning, isFalse);
+    });
+  });
+
 }

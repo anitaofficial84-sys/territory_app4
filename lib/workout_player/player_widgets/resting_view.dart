@@ -34,6 +34,11 @@ class RestingView extends StatelessWidget {
             Text('Rest',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
+            Text(
+              controller.remainingRest.inSeconds.toString() + 's',
+              style: Theme.of(context).textTheme.displayMedium,
+            ),
+            const SizedBox(height: 8),
             Text(nextLabel,
                 style: Theme.of(context).textTheme.bodyLarge,
                 textAlign: TextAlign.center),

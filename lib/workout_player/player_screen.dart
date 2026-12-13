@@ -8,11 +8,17 @@ import 'player_widgets/resting_view.dart';
 import 'player_widgets/summary_view.dart';
 import 'session_controller.dart';
 import 'session_state.dart';
+import 'timer_service.dart';
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, required this.controller});
+  const PlayerScreen({
+    super.key,
+    required this.controller,
+    this.timerService,
+  });
 
   final WorkoutSessionController controller;
+  final TimerService? timerService;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -22,9 +28,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _allowPop = false;
   bool _isHandlingBack = false;
   bool _disposed = false;
+  bool _lastResting = false;
+  late final TimerService _timerService;
+
+  @override
+  void initState() {
+    super.initState();
+    _timerService = widget.timerService ??
+        TimerService(controller: widget.controller);
+    widget.controller.addListener(_syncTimer);
+    _syncTimer();
+  }
+
+  void _syncTimer() {
+    final resting = widget.controller.status == PlayerState.resting;
+    if (resting && !_lastResting) _timerService.start();
+    if (!resting && _lastResting) _timerService.stop();
+    _lastResting = resting;
+  }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_syncTimer);
+    _timerService.dispose();
     if (!_disposed) {
       _disposed = true;
       widget.controller.dispose();
