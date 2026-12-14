@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'exercise.dart';
 import 'exercise_catalogue.dart';
 import 'exercise_lookup.dart';
+import 'exercise_labels.dart';
 import 'strength_models.dart';
 
 /// Searchable catalogue picker. The caller owns the modal route and closes it
@@ -13,11 +14,17 @@ class ExercisePicker extends StatefulWidget {
     required this.onSelected,
     this.initialQuery,
     this.customExercises = const [],
+    this.onAddCustom,
+    this.onEditCustom,
+    this.onDeleteCustom,
   });
 
   final ValueChanged<Exercise> onSelected;
   final String? initialQuery;
   final List<Exercise> customExercises;
+  final Future<void> Function()? onAddCustom;
+  final Future<void> Function(Exercise)? onEditCustom;
+  final Future<void> Function(Exercise)? onDeleteCustom;
 
   @override
   State<ExercisePicker> createState() => _ExercisePickerState();
@@ -46,30 +53,6 @@ class _ExercisePickerState extends State<ExercisePicker> {
   }
 
   String _normalise(String value) => normalizeExerciseName(value);
-
-  String _muscleLabel(MuscleGroup muscle) {
-    switch (muscle) {
-      case MuscleGroup.fullBody:
-        return 'Full body';
-      default:
-        final words = muscle.name.replaceAllMapped(
-          RegExp(r'[A-Z]'),
-          (match) => ' ${match.group(0)}',
-        );
-        return '${words[0].toUpperCase()}${words.substring(1)}';
-    }
-  }
-
-  String _equipmentLabel(Equipment equipment) {
-    switch (equipment) {
-      case Equipment.bodyweight:
-        return 'Bodyweight';
-      case Equipment.kettlebell:
-        return 'Kettlebell';
-      default:
-        return '${equipment.name[0].toUpperCase()}${equipment.name.substring(1)}';
-    }
-  }
 
   List<Exercise> _results(String rawQuery) {
     final query = _normalise(rawQuery);
@@ -129,6 +112,31 @@ class _ExercisePickerState extends State<ExercisePicker> {
   }
 
   Widget _exerciseRow(Exercise exercise, {bool highlighted = false}) {
+    final existingTrailing =
+        highlighted ? const Icon(Icons.check_circle_outline) : null;
+    Widget? trailing = existingTrailing;
+    if (exercise.isCustom) {
+      final actions = <Widget>[
+        if (widget.onEditCustom != null)
+          IconButton(
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => widget.onEditCustom!(exercise),
+          ),
+        if (widget.onDeleteCustom != null)
+          IconButton(
+            tooltip: 'Delete',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => widget.onDeleteCustom!(exercise),
+          ),
+      ];
+      if (actions.isNotEmpty) {
+        trailing = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [if (existingTrailing != null) existingTrailing, ...actions],
+        );
+      }
+    }
     return ListTile(
       key: ValueKey('exercise-${exercise.id}'),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -145,16 +153,16 @@ class _ExercisePickerState extends State<ExercisePicker> {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            _smallBadge(_equipmentLabel(exercise.equipment)),
+            _smallBadge(equipmentLabel(exercise.equipment)),
             Text(
-              _muscleLabel(exercise.primaryMuscle),
+              muscleGroupLabel(exercise.primaryMuscle),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (exercise.isCustom) _smallBadge('Custom'),
           ],
         ),
       ),
-      trailing: highlighted ? const Icon(Icons.check_circle_outline) : null,
+      trailing: trailing,
       onTap: () => widget.onSelected(exercise),
     );
   }
@@ -231,6 +239,19 @@ class _ExercisePickerState extends State<ExercisePicker> {
                 ),
               ),
             ),
+            if (widget.onAddCustom != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const Key('add-custom-exercise'),
+                    onPressed: widget.onAddCustom,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add custom exercise'),
+                  ),
+                ),
+              ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -247,7 +268,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                       padding: const EdgeInsets.only(left: 8),
                       child: FilterChip(
                         key: ValueKey('filter-${muscle.name}'),
-                        label: Text(_muscleLabel(muscle)),
+                        label: Text(muscleGroupLabel(muscle)),
                         selected: _selectedFilter == muscle,
                         onSelected: (_) => setState(() {
                           _selectedFilter = _selectedFilter == muscle ? null : muscle;
@@ -293,7 +314,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                                   key: ValueKey('muscle-header-${muscle.name}'),
                                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                                   child: Text(
-                                    _muscleLabel(muscle),
+                                    muscleGroupLabel(muscle),
                                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                           fontWeight: FontWeight.w800,
                                         ),
