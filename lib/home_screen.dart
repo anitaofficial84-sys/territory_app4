@@ -99,7 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
       } catch (_) {
         // Keep the default weekly goal.
       }
-      final loadedActivities = await ActivityStore.loadAll();
+      final loadedActivities = (await ActivityStore.loadAll()).where((a) => a.distanceKm >= 0.02).toList();
       if (!mounted) return;
       setState(() {
         _activities = loadedActivities;
@@ -575,8 +575,6 @@ class _HomeScreenState extends State<HomeScreen> {
               _phaseMetric(p.activeDays.toString() + '/' +
                   ((p.periodEnd.difference(p.periodStart).inDays) + 1).toString(), 'Active days'),
               _vDivider(),
-              _phaseMetric(p.consistencyScore.round().toString() + '%', 'Consistency'),
-              _vDivider(),
               _phaseMetric(p.totalDistanceKm.toStringAsFixed(1) + ' km', '7-day distance'),
             ],
           ),
@@ -604,7 +602,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     (_challengeProgress * 100).round().toString() + '%',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ink)),
               ),
-              Text(challenge.target.toString(),
+              Text('Goal ' + challenge.target.toStringAsFixed(0),
                   style: const TextStyle(fontSize: 11, color: _muted)),
             ],
           ),
