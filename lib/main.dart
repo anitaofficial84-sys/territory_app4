@@ -742,6 +742,7 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
+final ValueNotifier<bool> _tilesFailed = ValueNotifier<bool>(false);
 class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{final MapController _map=MapController();StreamSubscription<Position>? _gps;DateTime? _lastFixAt;DateTime? _lastDraftAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:25,minimumMovementM:1.5,maxBridgeGap:Duration(minutes:5)));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_territoryEngine=TerritoryEngine();_load();_locate();}
  Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_territoryEngine.ownedCells.addAll(_claimed);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});unawaited(_offerDraftRecovery());}
@@ -821,11 +822,13 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       if (!mounted) return;
       setState(() {
         _recording=false; _paused=false; _autoPaused=false; _finishing=false;
-        _xp=prefs.getInt(_xpKey)??_xp; _status='Activity saved';
+        _xp=prefs.getInt(_xpKey)??_xp; _status=activity!=null?'Activity saved':'Too short to save';
         _pendingActivity = null;
       });
-      if (activity != null) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Activity saved to your phone')),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text(activity != null
+            ? 'Activity saved to your phone'
+            : 'Activity too short, so it was not saved')),
       );
     } catch (_) {
       if (!mounted) return;
@@ -871,7 +874,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     }
     await RecordingDraft.clear();
   }
-  Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
+  Activity? _buildActivity(){if(_route.length<2||_distanceKm<0.02||_movingSeconds<10)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
  void _onPosition(Position p) {
     if (!mounted || !_recording) return;
     _lastFixAt = DateTime.now();
@@ -970,12 +973,23 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
  @override Widget build(BuildContext c){
  return Scaffold(backgroundColor:Soft.bg,body:SafeArea(child:Stack(children:[
   FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:(){_mapReady=true;_move(_center,16);}),children:[
-   TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.territory'),
+   TileLayer(
+    urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    fallbackUrl:'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+    maxZoom:19,
+    userAgentPackageName:'com.territory.app',
+    errorTileCallback:(tile,error,stackTrace){
+     WidgetsBinding.instance.addPostFrameCallback((_){ if(!_tilesFailed.value) _tilesFailed.value=true; });
+    },
+   ),
    if(gameConceptEnabled)PolygonLayer(polygons:_polys),
    if(_route.length>1) PolylineLayer(polylines:[Polyline(points:_route.map((e)=>e.latLng).toList(),strokeWidth:5,color:Soft.orange)]),
    MarkerLayer(markers:[Marker(point:_center,width:54,height:54,child:_locationMarker())]),
-   RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors')]),
+   RichAttributionWidget(attributions:[TextSourceAttribution('© OpenStreetMap contributors, © CARTO')]),
   ]),
+  Positioned(top:12,left:12,child:ValueListenableBuilder<bool>(valueListenable:_tilesFailed,builder:(c,failed,_)=>failed
+   ?GestureDetector(onTap:()=>_tilesFailed.value=false,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14),boxShadow:const [BoxShadow(color:Color(0x22000000),blurRadius:8)]),child:const Text('Map not loading. Check your internet.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700))))
+   :const SizedBox.shrink())),
   if(_recording)Positioned(top:12,right:12,child:_timerChip()),
   Positioned(right:12,bottom:_recording?260:170,child:Column(children:[_roundButton(Icons.my_location,()=>_move(_center,null))])),
   Positioned(left:12,right:12,bottom:12,child:_recording?_recordingSheet():(gameConceptEnabled?_suggestedSheet():_startSheet())),
