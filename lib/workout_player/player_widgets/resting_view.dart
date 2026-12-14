@@ -34,6 +34,14 @@ class RestingView extends StatelessWidget {
             Text('Rest',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
+            // Countdown uses ceil() rounding:
+            //   0.001s → "1s"    (positive fractional second rounds up)
+            //   0.5s   → "1s"
+            //   1.0s   → "1s"
+            //   0.0s   → "0s"    (only true zero shows zero)
+            //
+            // Chosen over truncation to avoid misleading "0s" while the timer is
+            // still counting. Locked as 2B.1 UX — see docs/workout_player.md.
             Text(
               (controller.remainingRest.inMilliseconds / Duration.millisecondsPerSecond).ceil().toString() + 's',
               style: Theme.of(context).textTheme.displayMedium,

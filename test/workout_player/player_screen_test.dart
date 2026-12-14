@@ -416,6 +416,21 @@ void main() {
     });
   });
 
+  // PS10 — Timer integration.
+  //
+  // ## Fake-clock policy
+  //
+  // Every test that asserts on countdown text OR deadline-driven state
+  // transitions MUST inject a fixed clock via
+  // `_activeController(now: () => DateTime(2026, 1, 1))`.
+  //
+  // Reason: the countdown reads DateTime.now() via the controller's
+  // injected clock. Without injection, tests are time-dependent and
+  // flaky on slow CI (Build #304 failure root cause — T7 asserted
+  // exact "90s" but real time had advanced past the deadline).
+  //
+  // Non-timer tests (PS1–PS9) use the default wall-clock controller
+  // because they don't assert on any time-derived value.
   group('PS10 — Timer integration', () {
     testWidgets('T7 countdown displays remaining seconds', (tester) async {
       final fixedNow = DateTime(2026, 1, 1);
