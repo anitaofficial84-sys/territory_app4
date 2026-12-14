@@ -21,12 +21,19 @@ void main() {
         ),
       );
 
+  Future<void> settleStorageIo(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    });
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openPicker(WidgetTester tester) async {
     final exerciseField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.readOnly,
     );
     await tester.tap(exerciseField.first);
-    await tester.pumpAndSettle();
+    await settleStorageIo(tester);
   }
 
   Future<void> search(WidgetTester tester, String value) async {
@@ -66,7 +73,7 @@ void main() {
     await choose(tester, const Key('custom-exercise-equipment'), 'Dumbbell');
     await tester.ensureVisible(find.byKey(const Key('custom-exercise-save')));
     await tester.tap(find.byKey(const Key('custom-exercise-save')));
-    await tester.pumpAndSettle();
+    await settleStorageIo(tester);
 
     await search(tester, 'My New Lift');
     expect(find.text('My New Lift'), findsOneWidget);
@@ -94,7 +101,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('custom-exercise-name')), 'Renamed Lift');
     await tester.ensureVisible(find.byKey(const Key('custom-exercise-save')));
     await tester.tap(find.byKey(const Key('custom-exercise-save')));
-    await tester.pumpAndSettle();
+    await settleStorageIo(tester);
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
@@ -131,7 +138,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
-    await tester.pumpAndSettle();
+    await settleStorageIo(tester);
     expect(find.text('Delete Me Lift'), findsNothing);
     expect(await store.load(), isEmpty);
   });
