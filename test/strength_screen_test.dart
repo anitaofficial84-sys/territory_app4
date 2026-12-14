@@ -1,18 +1,50 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:territory_app/custom_exercise_store.dart';
 import 'package:territory_app/exercise.dart';
 import 'package:territory_app/strength_screen.dart';
 
-void main() {
-  late Directory storageDirectory;
+class _MemoryCustomExerciseStore extends CustomExerciseStore {
+  _MemoryCustomExerciseStore() : super(userId: 'local');
 
-  CustomExerciseStore storeFor(String userId) => CustomExerciseStore(
-        userId: userId,
-        storageDirectoryProvider: () async => storageDirectory,
-      );
+  final List<Exercise> _items = [];
+  int _nextId = 0;
+
+  @override
+  Future<List<Exercise>> load() async => List<Exercise>.of(_items);
+
+  @override
+  Future<void> add(Exercise exercise) async {
+    if (_items.any((item) => item.id == exercise.id)) {
+      throw ArgumentError('Exercise ID already exists: ${exercise.id}');
+    }
+    _items.add(exercise);
+  }
+
+  @override
+  Future<void> update(Exercise exercise) async {
+    if (!exercise.isCustom) throw ArgumentError('Only custom exercises can be updated.');
+    final index = _items.indexWhere((item) => item.id == exercise.id);
+    if (index < 0) throw ArgumentError('Custom exercise does not exist: ${exercise.id}');
+    _items[index] = exercise;
+  }
+
+  @override
+  Future<void> remove(String exerciseId) async {
+    _items.removeWhere((item) => item.id == exerciseId);
+  }
+
+  @override
+  Future<String> generateId(String name) async {
+    _nextId++;
+    return 'custom_widget_$_nextId';
+  }
+}
+
+void main() {
+  late _MemoryCustomExerciseStore memoryStore;
+
+  CustomExerciseStore storeFor(String userId) => memoryStore;
 
   Widget editor() => MaterialApp(
         home: WorkoutEditorScreen(
@@ -21,21 +53,13 @@ void main() {
         ),
       );
 
-  Future<void> settleStorageIo(WidgetTester tester) async {
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    });
-    // Flush the async store-load continuation before checking scheduled frames.
-    await tester.pump();
-    await tester.pumpAndSettle();
-  }
-
   Future<void> openPicker(WidgetTester tester) async {
     final exerciseField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.readOnly,
     );
     await tester.tap(exerciseField.first);
-    await settleStorageIo(tester);
+    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('add-custom-exercise')), findsOneWidget);
   }
 
@@ -52,16 +76,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  setUp(() async {
-    CustomExerciseStore.resetForTest();
-    storageDirectory = await Directory.systemTemp.createTemp('strength_screen_custom_');
-  });
-
-  tearDown(() async {
-    CustomExerciseStore.resetForTest();
-    if (await storageDirectory.exists()) {
-      await storageDirectory.delete(recursive: true);
-    }
+  setUp(() {
+    memoryStore = _MemoryCustomExerciseStore();
   });
 
   testWidgets('13. picker refreshes immediately after custom exercise creation',
@@ -76,7 +92,7 @@ void main() {
     await choose(tester, const Key('custom-exercise-equipment'), 'Dumbbell');
     await tester.ensureVisible(find.byKey(const Key('custom-exercise-save')));
     await tester.tap(find.byKey(const Key('custom-exercise-save')));
-    await settleStorageIo(tester);
+    await tester.pumpAndSettle();
 
     await search(tester, 'My New Lift');
     expect(find.text('My New Lift'), findsOneWidget);
@@ -104,7 +120,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('custom-exercise-name')), 'Renamed Lift');
     await tester.ensureVisible(find.byKey(const Key('custom-exercise-save')));
     await tester.tap(find.byKey(const Key('custom-exercise-save')));
-    await settleStorageIo(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
@@ -141,7 +157,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
-    await settleStorageIo(tester);
+    await tester.pumpAndSettle();
     expect(find.text('Delete Me Lift'), findsNothing);
     expect(await store.load(), isEmpty);
   });
