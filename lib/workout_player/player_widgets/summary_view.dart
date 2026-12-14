@@ -7,10 +7,12 @@ class SummaryView extends StatelessWidget {
   const SummaryView({
     super.key,
     required this.controller,
+    required this.onRetrySave,
     required this.onExit,
   });
 
   final WorkoutSessionController controller;
+  final VoidCallback onRetrySave;
   final VoidCallback onExit;
 
   @override
@@ -36,14 +38,44 @@ class SummaryView extends StatelessWidget {
           for (final ex in session.exercises)
             _buildExerciseRow(context, ex),
           const SizedBox(height: 24),
-          FilledButton(
-            onPressed: null,
-            child: const Text('Save Workout (coming in 2A.4)'),
-          ),
+          if (totalSets == 0)
+            const Text('No completed sets to save.')
+          else if (controller.saveState == SaveState.saved)
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.check_circle_outline),
+                SizedBox(width: 8),
+                Text('Saved to workout history'),
+              ],
+            )
+          else ...[
+            if (controller.saveError != null) ...[
+              Text(
+                controller.saveError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 8),
+            ],
+            FilledButton(
+              onPressed: controller.saveState == SaveState.saving
+                  ? null
+                  : onRetrySave,
+              child: Text(controller.saveState == SaveState.saving
+                  ? 'Saving workout…'
+                  : controller.saveError == null
+                      ? 'Save Workout'
+                      : 'Retry Save'),
+            ),
+          ],
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: onExit,
-            child: const Text('Exit without saving'),
+            child: Text(totalSets == 0 ||
+                    controller.saveState == SaveState.saved
+                ? 'Done'
+                : 'Exit without saving'),
           ),
         ],
       ),

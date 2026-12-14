@@ -270,6 +270,8 @@ class _StrengthScreenState extends State<StrengthScreen> {
         builder: (_) => PlayerScreen(controller: controller),
       ),
     );
+    if (!mounted) return;
+    await _reload();
   }
 
 }

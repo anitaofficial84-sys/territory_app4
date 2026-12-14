@@ -2,23 +2,34 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../strength_models.dart';
+import '../workout_store.dart';
+import '../workout_sync.dart';
+
 import 'player_widgets/active_view.dart';
 import 'player_widgets/paused_view.dart';
 import 'player_widgets/resting_view.dart';
 import 'player_widgets/summary_view.dart';
 import 'session_controller.dart';
 import 'session_state.dart';
+import 'session_workout_mapper.dart';
 import 'timer_service.dart';
+
+typedef WorkoutWrite = Future<void> Function(Workout workout);
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
     super.key,
     required this.controller,
     this.timerService,
+    this.saveWorkout,
+    this.syncWorkout,
   });
 
   final WorkoutSessionController controller;
   final TimerService? timerService;
+  final WorkoutWrite? saveWorkout;
+  final WorkoutWrite? syncWorkout;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -29,6 +40,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isHandlingBack = false;
   bool _disposed = false;
   bool _lastResting = false;
+  bool _saveInFlight = false;
+  Future<void>? _saveFuture;
   late final TimerService _timerService;
 
   @override
@@ -36,8 +49,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     _timerService = widget.timerService ??
         TimerService(controller: widget.controller);
-    widget.controller.addListener(_syncTimer);
+    widget.controller.addListener(_onControllerChanged);
+    _onControllerChanged();
+  }
+
+  void _onControllerChanged() {
     _syncTimer();
+    if (widget.controller.status == PlayerState.summary) {
+      unawaited(_saveSummary());
+    }
   }
 
   void _syncTimer() {
@@ -49,7 +69,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
-    widget.controller.removeListener(_syncTimer);
+    widget.controller.removeListener(_onControllerChanged);
     _timerService.dispose();
     if (!_disposed) {
       _disposed = true;
@@ -66,6 +86,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final status = widget.controller.status;
 
       if (status == PlayerState.summary) {
+        final pendingSave = _saveFuture;
+        if (pendingSave != null) await pendingSave;
         await widget.controller.safeExitFromError();
       } else {
         final confirmed = await showDialog<bool>(
@@ -100,6 +122,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await Navigator.maybePop(context);
     } finally {
       _isHandlingBack = false;
+    }
+  }
+
+  Future<void> _saveSummary() {
+    if (!mounted ||
+        _disposed ||
+        widget.controller.status != PlayerState.summary ||
+        widget.controller.saveState == SaveState.saved) {
+      return Future<void>.value();
+    }
+    if (_saveInFlight) return _saveFuture ?? Future<void>.value();
+
+    final workout = WorkoutSessionMapper.toWorkout(widget.controller.session);
+    if (workout == null) return Future<void>.value();
+
+    _saveInFlight = true;
+    widget.controller.markSaving();
+    final future = _persistWorkout(workout);
+    _saveFuture = future;
+    return future;
+  }
+
+  Future<void> _persistWorkout(Workout workout) async {
+    try {
+      await (widget.saveWorkout ?? WorkoutStore.save)(workout);
+      if (mounted) widget.controller.markSaved();
+      // Cloud backup is a separate best-effort operation. Local history is
+      // already committed and must remain successful if cloud sync fails.
+      unawaited(_syncSavedWorkout(workout));
+    } catch (error, stack) {
+      debugPrint('Workout Player local save failed: $error\n$stack');
+      if (mounted) {
+        widget.controller.markNotSaved(
+          error: 'Could not save workout. Please retry.',
+        );
+      }
+    } finally {
+      _saveInFlight = false;
+      if (widget.controller.saveState != SaveState.saved) {
+        _saveFuture = null;
+      }
+    }
+  }
+
+  Future<void> _syncSavedWorkout(Workout workout) async {
+    try {
+      await (widget.syncWorkout ?? WorkoutSync.pushWorkout)(workout);
+    } catch (error, stack) {
+      debugPrint('Workout Player cloud sync handoff failed: $error\n$stack');
     }
   }
 
@@ -175,6 +246,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       case PlayerState.summary:
         return SummaryView(
           controller: widget.controller,
+          onRetrySave: () => unawaited(_saveSummary()),
           onExit: () => _handleBack(context),
         );
       case PlayerState.idle:

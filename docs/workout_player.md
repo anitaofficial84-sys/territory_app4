@@ -3,6 +3,43 @@
 **Status:** Phase 2 in progress  
 **Last updated:** 2026-12-14
 
+## 2A.4 — Automatic local save and cloud handoff
+
+### Save behaviour
+
+When the Player enters its summary state, `PlayerScreen` maps completed sets
+into the existing `Workout` / `ExerciseEntry` / `StrengthSet` model and saves
+through `WorkoutStore.save()`. The existing `sessionId` is reused as
+`Workout.id`, so a retry replaces the same record rather than creating a
+duplicate. The Strength screen reloads local history after the Player closes.
+
+Only exercises with at least one completed set are included. Skipped and
+unattempted exercises with no completed sets remain visible in the Player
+summary but are omitted from saved history. If the session has zero completed
+sets, no empty workout is written and the summary explains why.
+
+### Failure and retry
+
+Local save is the success boundary. A successful `WorkoutStore.save()` changes
+`SaveState` to `saved`; a thrown local write changes it back to `notSaved` and
+shows a retry action. The user may leave the summary, but the UI never reports
+local success before the write completes.
+
+### Cloud backup
+
+After local success, `WorkoutSync.pushWorkout()` is handed the saved workout
+as a separate best-effort operation. Its current implementation queues the
+Firestore write and updates `SyncTracker` asynchronously; returning from the
+method is not proof that the server has confirmed the upload. A cloud failure
+does not roll back or hide the local workout.
+
+### Known limitations
+
+- Process-death recovery for an in-progress Player session is not included in
+  this save integration.
+- Cloud upload confirmation remains represented by the existing sync tracker,
+  not by the local `SaveState` shown in the Player summary.
+
 ## 2B.1 — Timer Service
 
 ### Overview

@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:territory_app/strength_models.dart';
+import 'package:territory_app/workout_store.dart';
 import 'package:territory_app/workout_player/player_screen.dart';
 import 'package:territory_app/workout_player/session_controller.dart';
 import 'package:territory_app/workout_player/session_state.dart';
@@ -50,12 +54,16 @@ _SpyController _activeController({
 
 Future<void> _pumpPlayer(
     WidgetTester tester, _SpyController controller,
-    {TimerService? timerService}) async {
+    {TimerService? timerService,
+    Future<void> Function(Workout)? saveWorkout,
+    Future<void> Function(Workout)? syncWorkout}) async {
   await tester.pumpWidget(MaterialApp(
     home: PlayerScreen(
       controller: controller,
       timerService: timerService ??
           TimerService(controller: controller, tickMs: 9999999),
+      saveWorkout: saveWorkout ?? (_) async {},
+      syncWorkout: syncWorkout ?? (_) async {},
     ),
   ));
   await tester.pumpAndSettle();
@@ -63,7 +71,9 @@ Future<void> _pumpPlayer(
 
 Future<void> _pumpPlayerViaLauncher(
     WidgetTester tester, _SpyController controller,
-    {TimerService? timerService}) async {
+    {TimerService? timerService,
+    Future<void> Function(Workout)? saveWorkout,
+    Future<void> Function(Workout)? syncWorkout}) async {
   await tester.pumpWidget(MaterialApp(
     home: Builder(
       builder: (ctx) => Scaffold(
@@ -79,6 +89,8 @@ Future<void> _pumpPlayerViaLauncher(
                     timerService: timerService ??
                         TimerService(
                             controller: controller, tickMs: 9999999),
+                    saveWorkout: saveWorkout ?? (_) async {},
+                    syncWorkout: syncWorkout ?? (_) async {},
                   ),
                 ),
               );
@@ -155,12 +167,104 @@ void main() {
       expect(find.text('Workout Complete'), findsWidgets);
       expect(find.textContaining('Completed'), findsOneWidget);
       expect(find.textContaining('1/1'), findsOneWidget);
-      expect(find.text('Save Workout (coming in 2A.4)'), findsOneWidget);
+      expect(find.text('Saved to workout history'), findsOneWidget);
+    });
 
-      final saveBtn = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Save Workout (coming in 2A.4)'),
+    testWidgets('automatically saves once when summary opens', (tester) async {
+      final c = _activeController(exercises: [_ex(sets: 1)]);
+      c.markSetDone(weightKg: 75, reps: 8);
+      await c.terminalFuture;
+      final saved = <Workout>[];
+
+      await _pumpPlayer(
+        tester,
+        c,
+        saveWorkout: (workout) async => saved.add(workout),
       );
-      expect(saveBtn.onPressed, isNull);
+      await tester.pump();
+
+      expect(saved, hasLength(1));
+      expect(saved.single.id, c.session.sessionId);
+      expect(saved.single.exercises.single.name, 'Bench Press');
+      expect(c.saveState, SaveState.saved);
+      await tester.pump();
+      expect(saved, hasLength(1));
+    });
+
+    testWidgets('local save failure exposes retry and retry succeeds',
+        (tester) async {
+      final c = _activeController(exercises: [_ex(sets: 1)]);
+      c.markSetDone(weightKg: 75, reps: 8);
+      await c.terminalFuture;
+      var attempts = 0;
+
+      await _pumpPlayer(
+        tester,
+        c,
+        saveWorkout: (_) async {
+          attempts++;
+          if (attempts == 1) throw StateError('disk unavailable');
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(c.saveState, SaveState.notSaved);
+      expect(find.text('Retry Save'), findsOneWidget);
+      expect(find.text('Could not save workout. Please retry.'), findsOneWidget);
+
+      await tester.tap(find.text('Retry Save'));
+      await tester.pumpAndSettle();
+
+      expect(attempts, 2);
+      expect(c.saveState, SaveState.saved);
+      expect(find.text('Saved to workout history'), findsOneWidget);
+    });
+
+    testWidgets('does not attempt to save a workout with zero completed sets',
+        (tester) async {
+      final c = _activeController(exercises: [_ex(sets: 1)]);
+      await c.finishEarly();
+      var attempts = 0;
+
+      await _pumpPlayer(
+        tester,
+        c,
+        saveWorkout: (_) async {
+          attempts++;
+        },
+      );
+
+      expect(attempts, 0);
+      expect(find.text('No completed sets to save.'), findsOneWidget);
+    });
+
+    testWidgets('cloud sync failure does not undo local save or history',
+        (tester) async {
+      final dir = Directory.systemTemp.createTempSync('player_save_');
+      WorkoutStore.useDirectoryForTest(dir);
+      WorkoutStore.ownerProvider = () => 'player-test';
+      addTearDown(() {
+        WorkoutStore.resetForTest();
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+
+      final c = _activeController(exercises: [_ex(sets: 1)]);
+      c.markSetDone(weightKg: 75, reps: 8);
+      await c.terminalFuture;
+
+      await _pumpPlayer(
+        tester,
+        c,
+        saveWorkout: WorkoutStore.save,
+        syncWorkout: (_) async => throw StateError('offline'),
+      );
+      await tester.pumpAndSettle();
+
+      final history = await WorkoutStore.loadAll();
+      expect(history, hasLength(1));
+      expect(history.single.id, c.session.sessionId);
+      expect(c.saveState, SaveState.saved);
+      expect(find.text('Saved to workout history'), findsOneWidget);
     });
 
     testWidgets('shows skipped exercise from actual data', (tester) async {

@@ -62,6 +62,7 @@ class WorkoutSessionController extends ChangeNotifier {
 
   WorkoutSession? _session;
   SaveState _saveState = SaveState.notSaved;
+  String? _saveError;
 
   TerminalIntent? _terminalIntent;
   Future<void>? _terminalOperation;
@@ -80,6 +81,7 @@ class WorkoutSessionController extends ChangeNotifier {
 
   PlayerState get status => _session?.status ?? PlayerState.idle;
   SaveState get saveState => _saveState;
+  String? get saveError => _saveError;
   bool get isViewingHistory => _session?.isViewingHistory ?? false;
   TerminalIntent? get terminalIntent => _terminalIntent;
   Future<void>? get terminalFuture => _terminalOperation;
@@ -104,18 +106,21 @@ class WorkoutSessionController extends ChangeNotifier {
   void markSaving() {
     if (_saveState != SaveState.notSaved) return;
     _saveState = SaveState.saving;
+    _saveError = null;
     notifyListeners();
   }
 
   void markSaved() {
     if (_saveState != SaveState.saving) return;
     _saveState = SaveState.saved;
+    _saveError = null;
     notifyListeners();
   }
 
-  void markNotSaved() {
+  void markNotSaved({String? error}) {
     if (_saveState != SaveState.saving) return;
     _saveState = SaveState.notSaved;
+    _saveError = error;
     notifyListeners();
   }
 
