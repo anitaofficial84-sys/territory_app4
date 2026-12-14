@@ -5,10 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Makes sure Android lets the app keep recording while the phone is locked:
 /// asks for the notification permission (needed for the foreground service
-/// notification on Android 13+) and, once, for an exemption from battery
-/// optimization, which is what usually kills tracking on locked phones.
+/// notification on Android 13+) and, up to three times until it is granted,
+/// for an exemption from battery optimization, which is what usually kills tracking on locked phones.
 class BackgroundGuard {
-  static const _askedKey = 'territory_battery_prompted';
+  static const _askedCountKey = 'territory_battery_prompt_count';
+  static const _maxAsks = 3;
 
   static Future<void> prepare(BuildContext context) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
@@ -21,8 +22,9 @@ class BackgroundGuard {
     try {
       if (await Permission.ignoreBatteryOptimizations.isGranted) return;
       final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(_askedKey) ?? false) return;
-      await prefs.setBool(_askedKey, true);
+      final asked = prefs.getInt(_askedCountKey) ?? 0;
+      if (asked >= _maxAsks) return;
+      await prefs.setInt(_askedCountKey, asked + 1);
       if (!context.mounted) return;
       final go = await showDialog<bool>(
         context: context,
