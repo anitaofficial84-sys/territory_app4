@@ -8,6 +8,9 @@ void main() {
   Widget host({
     ValueChanged<Exercise>? onSelected,
     List<Exercise> customExercises = const [],
+    Future<void> Function()? onAddCustom,
+    Future<void> Function(Exercise)? onEditCustom,
+    Future<void> Function(Exercise)? onDeleteCustom,
   }) {
     return MaterialApp(
       home: Scaffold(
@@ -16,6 +19,9 @@ void main() {
           child: ExercisePicker(
             onSelected: onSelected ?? (_) {},
             customExercises: customExercises,
+            onAddCustom: onAddCustom,
+            onEditCustom: onEditCustom,
+            onDeleteCustom: onDeleteCustom,
           ),
         ),
       ),
@@ -193,23 +199,58 @@ void main() {
   });
 
 
-  testWidgets('#55 empty result does not mention custom exercise creation',
+  testWidgets('#55 empty result message remains focused when no match exists',
       (tester) async {
-    await tester.pumpWidget(host());
+    await tester.pumpWidget(host(onAddCustom: () async {}));
     await tester.pumpAndSettle();
     await search(tester, 'xyznotexist');
 
-    // Custom exercise creation UI is deferred to v1.1; the empty-state
-    // message must not promise a feature that does not exist yet.
     expect(
-      find.textContaining('add custom', findRichText: true),
-      findsNothing,
-      reason: 'Empty state must not mention custom exercise creation '
-          '(deferred to v1.1)',
+      find.text('No exercise found. Try a different spelling.'),
+      findsOneWidget,
     );
-    expect(
-      find.textContaining('custom exercise', findRichText: true),
-      findsNothing,
+    expect(find.byKey(const Key('add-custom-exercise')), findsOneWidget);
+  });
+
+  testWidgets('Add custom action is visible with an empty query', (tester) async {
+    var adds = 0;
+    await tester.pumpWidget(host(onAddCustom: () async { adds++; }));
+    await tester.pumpAndSettle();
+    expect(find.text('Search by exercise name, alias or equipment.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('add-custom-exercise')));
+    expect(adds, 1);
+  });
+
+  testWidgets('custom rows expose edit and delete callbacks and retain highlight',
+      (tester) async {
+    final custom = Exercise.custom(
+      id: 'custom_actions',
+      name: 'My Action Exercise',
+      primaryMuscle: MuscleGroup.back,
+      equipment: Equipment.band,
     );
+    Exercise? edited;
+    Exercise? deleted;
+    await tester.pumpWidget(host(
+      customExercises: [custom],
+      onEditCustom: (exercise) async { edited = exercise; },
+      onDeleteCustom: (exercise) async { deleted = exercise; },
+    ));
+    await search(tester, 'My Action Exercise');
+    expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.tap(find.byTooltip('Delete'));
+    expect(edited?.id, custom.id);
+    expect(deleted?.id, custom.id);
+  });
+
+  testWidgets('built-in rows never show custom edit or delete actions', (tester) async {
+    await tester.pumpWidget(host(
+      onEditCustom: (_) async {},
+      onDeleteCustom: (_) async {},
+    ));
+    await search(tester, 'bench');
+    expect(find.byTooltip('Edit'), findsNothing);
+    expect(find.byTooltip('Delete'), findsNothing);
   });
 }

@@ -14,6 +14,9 @@ The original idea was a Strava-style game where the places you run become territ
 - Health Connect sync for steps, active calories and resting heart rate
 - Insights tab: daily totals, 7-day performance, path suggestion and challenges (free)
 - Insights tools, all free: advanced stats (best 1/5/10 km, weekly pace trend, longest run), custom 7-day goal, CSV/GPX export, shareable weekly summary, 30- and 90-day performance windows, and a daily plan (push / maintain / recover, with a soreness check-in)
+- Strength Tracker for recording strength workouts and sets
+- Exercise Library with a searchable built-in catalogue
+- Custom exercises: create, edit and delete from the Strength Tracker picker
 
 ## Known limitations
 - The hex grid is a custom grid on a Mercator plane (`lib/hex_grid.dart`), not Uber H3.
@@ -21,6 +24,8 @@ The original idea was a Strava-style game where the places you run become territ
 - Activity data and the daily plan inputs are stored on the phone (`shared_preferences`). Firebase is used for sign-in.
 - Foreground-service tracking is untested on many phones; Xiaomi/Oppo etc. may need battery optimisation turned off.
 - Follow the OpenStreetMap tile usage policy before any public launch.
+- Custom exercises are device-local only and are not backed up to cloud.
+- Workout Player (Phase 2) is under development on a separate branch and is not part of the current release.
 
 ## Layout
 ```

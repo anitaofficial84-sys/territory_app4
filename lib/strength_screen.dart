@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'custom_exercise_store.dart';
+import 'custom_exercise_form.dart';
 import 'exercise.dart';
 import 'exercise_picker.dart';
 import 'exercise_lookup.dart';
@@ -283,13 +284,21 @@ class _ExerciseDraft {
 }
 
 class WorkoutEditorScreen extends StatefulWidget {
-  const WorkoutEditorScreen({super.key, this.existing, required this.others});
+  const WorkoutEditorScreen({
+    super.key,
+    this.existing,
+    required this.others,
+    this.customExerciseStoreFactory,
+  });
 
   /// The workout being edited, or null for a new one.
   final Workout? existing;
 
   /// Every other saved workout, used for suggestions, prefill and records.
   final List<Workout> others;
+
+  @visibleForTesting
+  final CustomExerciseStore Function(String userId)? customExerciseStoreFactory;
 
   @override
   State<WorkoutEditorScreen> createState() => _WorkoutEditorScreenState();
@@ -366,23 +375,125 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     });
   }
 
+  String _currentUserId() {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid ?? 'local';
+    } catch (_) {
+      return 'local';
+    }
+  }
+
+  CustomExerciseStore _customStoreFor(String userId) =>
+      widget.customExerciseStoreFactory?.call(userId) ??
+      CustomExerciseStore(userId: userId);
+
   Future<void> _openExercisePicker(_ExerciseDraft draft) async {
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? 'local';
-    final customExercises =
-        await CustomExerciseStore(userId: userId).load();
+    final store = _customStoreFor(_currentUserId());
+    var customExercises = await store.load();
     if (!mounted) return;
 
     final selected = await showModalBottomSheet<Exercise>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => FractionallySizedBox(
-        heightFactor: 0.85,
-        child: ExercisePicker(
-          customExercises: customExercises,
-          onSelected: (exercise) =>
-              Navigator.of(sheetContext).pop(exercise),
-        ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          Future<void> refreshCustomExercises() async {
+            final refreshed = await store.load();
+            if (!sheetContext.mounted) return;
+            setSheetState(() => customExercises = refreshed);
+          }
+
+          Future<void> addCustomExercise() async {
+            final saved = await showModalBottomSheet<bool>(
+              context: sheetContext,
+              isScrollControlled: true,
+              builder: (_) => CustomExerciseForm(
+                validateName: (name) =>
+                    validateCustomExerciseName(name, customExercises),
+                onSave: (name, muscle, equipment) async {
+                  final id = await store.generateId(name);
+                  await store.add(Exercise.custom(
+                    id: id,
+                    name: name,
+                    primaryMuscle: muscle,
+                    equipment: equipment,
+                  ));
+                },
+              ),
+            );
+            if (saved == true) await refreshCustomExercises();
+          }
+
+          Future<void> editCustomExercise(Exercise exercise) async {
+            final saved = await showModalBottomSheet<bool>(
+              context: sheetContext,
+              isScrollControlled: true,
+              builder: (_) => CustomExerciseForm(
+                initialExercise: exercise,
+                validateName: (name) => validateCustomExerciseName(
+                  name,
+                  customExercises,
+                  excludeId: exercise.id,
+                ),
+                onSave: (name, muscle, equipment) async {
+                  await store.update(Exercise.custom(
+                    id: exercise.id,
+                    name: name,
+                    primaryMuscle: muscle,
+                    secondaryMuscles: exercise.secondaryMuscles,
+                    equipment: equipment,
+                    aliases: exercise.aliases,
+                  ));
+                },
+              ),
+            );
+            if (saved == true) await refreshCustomExercises();
+          }
+
+          Future<void> deleteCustomExercise(Exercise exercise) async {
+            final confirmed = await showDialog<bool>(
+              context: sheetContext,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Delete custom exercise?'),
+                content: Text('Delete ${exercise.name} from your exercise list?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    child: const Text('Delete'),
+                  ),
+                ],
+              ),
+            );
+            if (!sheetContext.mounted || confirmed != true) return;
+            try {
+              await store.remove(exercise.id);
+            } catch (_) {
+              if (!sheetContext.mounted) return;
+              ScaffoldMessenger.maybeOf(sheetContext)?.showSnackBar(
+                const SnackBar(content: Text('Could not delete this exercise. Try again.')),
+              );
+              return;
+            }
+            await refreshCustomExercises();
+          }
+
+          return FractionallySizedBox(
+            heightFactor: 0.85,
+            child: ExercisePicker(
+              customExercises: customExercises,
+              onSelected: (exercise) =>
+                  Navigator.of(sheetContext).pop(exercise),
+              onAddCustom: addCustomExercise,
+              onEditCustom: editCustomExercise,
+              onDeleteCustom: deleteCustomExercise,
+            ),
+          );
+        },
       ),
     );
 
