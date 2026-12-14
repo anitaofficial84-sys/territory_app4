@@ -15,6 +15,7 @@ import 'performance_snapshot.dart';
 import 'pro_engine/resting_hr.dart';
 import 'pro_tools.dart';
 import 'ui_kit.dart';
+import 'vitals.dart';
 
 const String _activitiesKey = 'territory_activities_v2';
 
@@ -37,6 +38,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   HealthStatus _healthStatus = HealthStatus.unavailable;
   bool _syncing = false;
   String? _healthNote;
+  VitalsSnapshot _vitals = VitalsSnapshot.empty;
 
   @override
   void initState() {
@@ -70,6 +72,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
       if (status == HealthStatus.ready) {
         final n = await HealthSync(source: _health, store: _store).sync();
         await RestingHrSync.run(_health, askPermission: request);
+        // Oxygen and blood pressure are only requested from their own card, never as a side effect of syncing.
+        _vitals = await VitalsSync.load(_health);
         _healthNote = n == 0 ? 'Connected. Up to date.' : 'Connected. Synced $n day${n == 1 ? '' : 's'}.';
       }
       _healthStatus = status;
@@ -84,6 +88,160 @@ class _InsightsScreenState extends State<InsightsScreen> {
     if (!mounted) return;
     setState(() => _syncing = false);
     await _load(syncHealth: false);
+  }
+
+  Future<void> _connectVitals() async {
+    setState(() => _syncing = true);
+    final v = await VitalsSync.load(_health, askPermission: true);
+    if (!mounted) return;
+    setState(() {
+      _vitals = v;
+      _syncing = false;
+    });
+  }
+
+  static const List<String> _months = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  String _when(DateTime t) {
+    final n = DateTime.now();
+    final hh = t.hour.toString().padLeft(2, '0');
+    final mm = t.minute.toString().padLeft(2, '0');
+    if (t.year == n.year && t.month == n.month && t.day == n.day) return 'Today $hh:$mm';
+    return '${t.day} ${_months[t.month - 1]} $hh:$mm';
+  }
+
+  Widget _vitalRow({
+    required String title,
+    required String value,
+    required VitalFlag flag,
+    required String note,
+    required DateTime time,
+  }) {
+    final Color color;
+    final Color background;
+    final String chip;
+    switch (flag) {
+      case VitalFlag.normal:
+        color = Colors.green.shade800;
+        background = Colors.green.shade50;
+        chip = 'Normal';
+      case VitalFlag.watch:
+        color = Colors.orange.shade900;
+        background = Colors.orange.shade50;
+        chip = 'Keep an eye';
+      case VitalFlag.seeDoctor:
+        color = Colors.red.shade800;
+        background = Colors.red.shade50;
+        chip = 'Check with a doctor';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(title, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              const Spacer(),
+              Text(_when(time), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+                child: Text(chip,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(note, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  Widget _vitalsCard() {
+    final v = _vitals;
+    final spo2 = v.latestSpO2;
+    final bp = v.latestBloodPressure;
+    final Widget? connect = v.fullyPermitted
+        ? null
+        : (v.permitted
+            ? TextButton(
+                onPressed: _syncing ? null : _connectVitals,
+                child: const Text('Add missing'),
+              )
+            : FilledButton(
+                onPressed: _syncing ? null : _connectVitals,
+                child: const Text('Connect'),
+              ));
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: Soft.sky),
+                child: const Icon(Icons.favorite_border, size: 24, color: Soft.ink),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Oxygen and blood pressure',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              if (connect != null) connect,
+            ],
+          ),
+          if (!v.permitted)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Add readings from your watch or blood pressure monitor through Health Connect.',
+                style: TextStyle(fontSize: 12),
+              ),
+            )
+          else if (spo2 == null && bp == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('No readings in the last 14 days.', style: TextStyle(fontSize: 12)),
+            )
+          else ...[
+            if (spo2 != null)
+              _vitalRow(
+                title: 'Blood oxygen (SpO2)',
+                value: '${spo2.percent.round()}%',
+                flag: VitalsRules.spo2Flag(spo2.percent),
+                note: VitalsRules.spo2Note(spo2.percent),
+                time: spo2.time,
+              ),
+            if (bp != null)
+              _vitalRow(
+                title: 'Blood pressure',
+                value: '${bp.systolic}/${bp.diastolic}',
+                flag: VitalsRules.bloodPressureFlag(bp.systolic, bp.diastolic),
+                note: VitalsRules.bloodPressureNote(bp.systolic, bp.diastolic),
+                time: bp.time,
+              ),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'General adult ranges, not medical advice. Wrist sensors can be off, so recheck unusual readings. Stays on this device.',
+            style: TextStyle(fontSize: 11, color: Colors.grey),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _healthCard() {
@@ -188,6 +346,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               if (!hasData) _emptyCard(),
               _todayCard(today),
               _healthCard(),
+              if (_healthStatus == HealthStatus.ready) _vitalsCard(),
               _card(child: _performance(period)),
               _card(
                 child: Row(
