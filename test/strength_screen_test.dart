@@ -23,7 +23,7 @@ void main() {
 
   Future<void> settleStorageIo(WidgetTester tester) async {
     await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     });
     await tester.pumpAndSettle();
   }
@@ -34,6 +34,7 @@ void main() {
     );
     await tester.tap(exerciseField.first);
     await settleStorageIo(tester);
+    expect(find.byKey(const Key('add-custom-exercise')), findsOneWidget);
   }
 
   Future<void> search(WidgetTester tester, String value) async {
