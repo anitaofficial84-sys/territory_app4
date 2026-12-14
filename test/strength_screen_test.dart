@@ -25,6 +25,8 @@ void main() {
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     });
+    // Flush the async store-load continuation before checking scheduled frames.
+    await tester.pump();
     await tester.pumpAndSettle();
   }
 
