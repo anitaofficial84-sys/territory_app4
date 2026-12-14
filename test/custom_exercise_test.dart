@@ -321,7 +321,7 @@ void main() {
       ]);
       expect((await store.load()).map((exercise) => exercise.id).toSet(),
           {'custom_a', 'custom_b'});
-      final files = await (await Directory(
+      final files = (await Directory(
         '${tempDirectory.path}/${Uri.encodeComponent('userA')}',
       ).list().toList()).whereType<File>().toList();
       expect(files.where((file) => file.path.contains('.tmp.')), isEmpty);

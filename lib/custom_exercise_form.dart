@@ -107,7 +107,7 @@ class _CustomExerciseFormState extends State<CustomExerciseForm> {
               const SizedBox(height: 12),
               DropdownButtonFormField<MuscleGroup>(
                 key: const Key('custom-exercise-muscle'),
-                value: _muscle,
+                initialValue: _muscle,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Primary muscle',
@@ -126,7 +126,7 @@ class _CustomExerciseFormState extends State<CustomExerciseForm> {
               const SizedBox(height: 12),
               DropdownButtonFormField<Equipment>(
                 key: const Key('custom-exercise-equipment'),
-                value: _equipment,
+                initialValue: _equipment,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Equipment',
