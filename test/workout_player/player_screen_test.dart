@@ -459,7 +459,10 @@ void main() {
     });
 
     testWidgets('T9 leaving resting stops timer', (tester) async {
-      final c = _activeController(exercises: [_ex(sets: 3)]);
+      final c = _activeController(
+        exercises: [_ex(sets: 3)],
+        now: () => DateTime(2026, 1, 1),
+      );
       final timer = TimerService(controller: c, tickMs: 100);
       await _pumpPlayer(tester, c, timerService: timer);
 
@@ -478,7 +481,10 @@ void main() {
     });
 
     testWidgets('T10 screen dispose disposes timer', (tester) async {
-      final c = _activeController(exercises: [_ex(sets: 3)]);
+      final c = _activeController(
+        exercises: [_ex(sets: 3)],
+        now: () => DateTime(2026, 1, 1),
+      );
       final timer = TimerService(controller: c, tickMs: 9999999);
       await _pumpPlayerViaLauncher(tester, c, timerService: timer);
 
