@@ -95,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await search(tester, 'My New Lift');
-    expect(find.text('My New Lift'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exercise-custom_widget_1')), findsOneWidget);
     expect(find.text('Custom'), findsOneWidget);
     expect(await storeFor('local').load(), hasLength(1));
   });
@@ -125,7 +125,7 @@ void main() {
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
     await search(tester, 'Renamed Lift');
-    expect(find.text('Renamed Lift'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exercise-custom_edit_me')), findsOneWidget);
     expect(find.text('Original Lift'), findsNothing);
     final saved = (await store.load()).single;
     expect(saved.id, 'custom_edit_me');
@@ -151,14 +151,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete Me Lift'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exercise-custom_delete_me')), findsOneWidget);
     expect(await store.load(), hasLength(1));
 
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete Me Lift'), findsNothing);
+    expect(find.byKey(const ValueKey('exercise-custom_delete_me')), findsNothing);
     expect(await store.load(), isEmpty);
   });
 
