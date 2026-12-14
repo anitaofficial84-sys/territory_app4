@@ -1,3 +1,4 @@
+import 'activity_bridge.dart';
 import 'activity_store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'custom_goals.dart';
@@ -49,7 +50,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  List<Activity> _activities = <Activity>[];
+  List<Activity> _activities = <Activity>[]; // meaningful recordings only (stats, streak, last activity)
+  List<Activity> _allActivities = <Activity>[]; // everything that was saved (history)
   int _cells = 0;
   int _coins = 0;
   int _xp = 0;
@@ -77,11 +79,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final p = await SharedPreferences.getInstance();
+      final loadedActivities = await ActivityStore.loadAll();
       if (!mounted) return;
       PerformanceSnapshot? performance;
       PathSuggestion? suggestion;
       Challenge? challenge;
       var challengeProgress = 0.0;
+      try {
+        // Rebuild the per-day aggregates so recordings that no longer count (under 50 m) leave the score.
+        await DailyActivityBridge.recordSaved(loadedActivities);
+      } catch (_) {}
       try {
         performance = await Phase2Runtime.snapshot();
         suggestion = await Phase2Runtime.suggestion();
@@ -99,10 +106,10 @@ class _HomeScreenState extends State<HomeScreen> {
       } catch (_) {
         // Keep the default weekly goal.
       }
-      final loadedActivities = await ActivityStore.loadAll();
       if (!mounted) return;
       setState(() {
-        _activities = loadedActivities;
+        _allActivities = loadedActivities;
+        _activities = loadedActivities.where((a) => a.isMeaningful).toList();
         _activityLoadFailed = false;
         _cells = (p.getStringList(_cellsKey) ?? <String>[]).length;
         _coins = p.getInt(_coinsKey) ?? 0;
@@ -287,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         _darkCircle(Icons.calendar_month_rounded,
-            () => widget.onOpenHistory(_activities)),
+            () => widget.onOpenHistory(_allActivities)),
       ],
     );
   }
@@ -600,11 +607,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(challenge.title + '  •  ' +
-                    (_challengeProgress * 100).round().toString() + '%',
+                child: Text('Challenge: ' + challenge.title,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ink)),
               ),
-              Text(challenge.target.toString(),
+              Text(_challengeLabel(challenge),
                   style: const TextStyle(fontSize: 11, color: _muted)),
             ],
           ),
@@ -621,6 +627,20 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+
+  String _challengeLabel(Challenge c) {
+    final unit = switch (c.metric) {
+      ChallengeMetric.steps => 'steps',
+      ChallengeMetric.distanceKm => 'km',
+      ChallengeMetric.activeMinutes => 'min',
+      ChallengeMetric.activeDays => 'days',
+    };
+    String num(double v) {
+      final r = (v * 10).round() / 10;
+      return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toStringAsFixed(1);
+    }
+    return num(_challengeProgress * c.target) + ' / ' + num(c.target) + ' ' + unit;
   }
 
   Widget _phaseMetric(String value, String label) {
@@ -661,7 +681,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: _ink)),
               ),
               TextButton(
-                onPressed: () => widget.onOpenHistory(_activities),
+                onPressed: () => widget.onOpenHistory(_allActivities),
                 style: TextButton.styleFrom(
                     foregroundColor: _ink, padding: EdgeInsets.zero),
                 child: const Text('View details'),
@@ -799,7 +819,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _darkCircle(Icons.map_rounded, widget.onOpenMap, size: 60),
         const SizedBox(width: 10),
         _darkCircle(Icons.bar_chart_rounded,
-            () => widget.onOpenHistory(_activities),
+            () => widget.onOpenHistory(_allActivities),
             size: 60),
       ],
     );
@@ -958,7 +978,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _cardHeader('Achievements', 'See all',
-                    () => widget.onOpenHistory(_activities)),
+                    () => widget.onOpenHistory(_allActivities), compact: true),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -1039,7 +1059,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _cardHeader(String title, [String? action, VoidCallback? onTap]) {
+  Widget _cardHeader(String title, [String? action, VoidCallback? onTap, bool compact = false]) {
     return Row(
       children: [
         Expanded(
@@ -1055,10 +1075,11 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: onTap,
             child: Row(
               children: [
-                Text(action,
-                    style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w800)),
-                const Icon(Icons.chevron_right, size: 15),
+                if (!compact)
+                  Text(action,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800)),
+                Icon(Icons.chevron_right, size: compact ? 20 : 15, semanticLabel: action),
               ],
             ),
           ),

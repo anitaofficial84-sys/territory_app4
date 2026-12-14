@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Home: recordings under 50 m no longer count as an active day, a run, a streak or the "last activity"; they stay in History. Finishing such a recording now asks to discard or save it.
+- Home: the Performance Path challenge row shows "1 / 5 days" like the Insights challenges instead of a second percentage; the Achievements title is no longer cut off.
+- Map: a second tile source is used when OpenStreetMap tiles fail, and a small banner shows the tile error so a blank map can be diagnosed.
 - GPS: moving time no longer collapses on stop-start fixes (a short flicker is credited once movement is confirmed), gap bridging survives the same flicker, and max speed is a short median so one GPS spike cannot set it.
 - GPS: the tracker status line shows why fixes were dropped (low accuracy, jumps, no-fix gaps) to make field runs diagnosable.
 - Activity replay: pace is smoothed over at least 45 s and 100 m, so the chart no longer swings on GPS noise.
