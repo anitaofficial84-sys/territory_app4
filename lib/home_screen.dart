@@ -978,7 +978,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _cardHeader('Achievements', 'See all',
-                    () => widget.onOpenHistory(_allActivities), compact: true),
+                    () => widget.onOpenHistory(_allActivities), true),
                 const SizedBox(height: 14),
                 Row(
                   children: [
