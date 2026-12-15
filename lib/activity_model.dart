@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:latlong2/latlong.dart';
 
+/// Recordings shorter than this are kept, but they are not counted in stats, streaks or the consistency score.
+const double kMinActivityKm = 0.05;
+
 class ActivityPoint {
   final double lat;
   final double lng;
@@ -38,6 +41,8 @@ class Activity {
 
   double get avgPaceMinPerKm => distanceKm <= 0 ? 0 : (movingSeconds / 60) / distanceKm;
   double get avgSpeedKmh => movingSeconds <= 0 ? 0 : distanceKm / (movingSeconds / 3600);
+  /// False for accidental or test recordings (under 50 m).
+  bool get isMeaningful => distanceKm >= kMinActivityKm;
 
   Map<String, dynamic> toJson() => {
     'id': id, 'sport': sport, 'started': started.toIso8601String(), 'ended': ended.toIso8601String(),
