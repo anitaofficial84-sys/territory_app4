@@ -29,6 +29,7 @@ import 'activity_replay.dart';
 import 'cloud_sync.dart';
 import 'background_guard.dart';
 import 'recording_draft.dart';
+import 'gps_stream_recovery.dart';
 
 const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
 Future<void> main() async {
@@ -742,7 +743,7 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
-class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{int _tileErrors=0;String _tileError='';final MapController _map=MapController();StreamSubscription<Position>? _gps;DateTime? _lastFixAt;DateTime? _lastDraftAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:25,minimumMovementM:1.5,maxBridgeGap:Duration(minutes:5)));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
+class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{int _tileErrors=0;String _tileError='';final MapController _map=MapController();GpsStreamRecovery<Position>? _gpsRecovery;GpsStreamRecoveryState _gpsState=GpsStreamRecoveryState.idle;DateTime? _lastFixAt;DateTime? _lastDraftAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:25,minimumMovementM:1.5,maxBridgeGap:Duration(minutes:5)));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_territoryEngine=TerritoryEngine();_load();_locate();}
  Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_territoryEngine.ownedCells.addAll(_claimed);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});unawaited(_offerDraftRecovery());}
  Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_lastAccuracy=p.accuracy;_status='Ready';});_move(_center,16);}catch(_){_set('Could not get GPS fix');}}
@@ -785,31 +786,52 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     }
     if (!_recording || _paused || _finishing) return;
     final last = _lastFixAt;
-    final stale = _gps == null ||
+    final stale = _gpsRecovery == null ||
         last == null ||
         DateTime.now().difference(last) > const Duration(seconds: 30);
     if (!stale) return;
-    final old = _gps;
-    _gps = null;
-    if (old != null) unawaited(old.cancel());
-    _smoother.reset();
-    _lastRawFix = null;
-    _lastRawTimestamp = null;
+    if (_gpsRecovery == null) { _subscribe(); return; }
+    _prepareGpsSegmentBreak();
     _lastFixAt = DateTime.now();
-    _subscribe();
-    setState(() => _status = 'GPS reconnected');
+    unawaited(_gpsRecovery?.restartNow() ?? Future<void>.value());
   }
-  void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_)=>_set('GPS stream interrupted'));}
+  void _subscribe(){
+    final LocationSettings s=defaultTargetPlatform==TargetPlatform.android
+      ?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true))
+      :const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);
+    _gpsRecovery ??= GpsStreamRecovery<Position>(
+      streamProvider:()=>Geolocator.getPositionStream(locationSettings:s),
+      onData:_onPosition,
+      onInterruption:_prepareGpsSegmentBreak,
+      onStateChanged:(state){
+        if(!mounted)return;
+        setState(() {
+          _gpsState=state;
+          if(state==GpsStreamRecoveryState.connected&&_recording)_status='Recording activity';
+        });
+      },
+    );
+    _gpsRecovery!.start();
+  }
+  void _prepareGpsSegmentBreak(){
+    if(!_recording||_paused||_finishing)return;
+    _gpsEngine.breakSegment();
+    _smoother.reset();
+    _lastRawFix=null;
+    _lastRawTimestamp=null;
+    _resumeGap=true;
+    _maybePersistDraft(force:true);
+  }
+  Future<void> _retryGps()async{await _gpsRecovery?.manualRetry();}
  String _recStatus()=>'Recording \u2022 ${_route.length} GPS points \u2022 ${_gpsEngine.diagnostics.label}';
  void _set(String s){if(!mounted)return;setState(()=>_status=s);final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
- Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
+ Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gpsRecovery?.stop();if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
  void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
  Future<void> finishRecording() async {
     if (!_recording || _finishing) return;
     setState(() => _finishing = true);
     try {
-      await _gps?.cancel();
-      _gps = null;
+      await _gpsRecovery?.stop();
       final activity = _pendingActivity ??= _buildActivity();
       var save = true;
       if (activity != null && !activity.isMeaningful) save = await _confirmShortActivity(activity.distanceKm);
@@ -986,7 +1008,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
  Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();if(await ActivityStore.contains(a.id))return;await ActivityStore.add(a);unawaited(CloudSync.pushActivity(a));try{await Phase2Runtime.recordActivity(a);}catch(_){/* Phase 2 must not make activity saving fail. */}if(!gameConceptEnabled)return;final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
  List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x552B8FB8),borderColor:const Color(0xFF2B8FB8),borderStrokeWidth:1);}).whereType<Polygon>().toList();
- @override void dispose(){WidgetsBinding.instance.removeObserver(this);_gps?.cancel();super.dispose();}
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);unawaited(_gpsRecovery?.stop() ?? Future<void>.value());super.dispose();}
  @override Widget build(BuildContext c){
  return Scaffold(backgroundColor:Soft.bg,body:SafeArea(child:Stack(children:[
   FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:(){_mapReady=true;_move(_center,16);}),children:[
@@ -1004,6 +1026,8 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
   ]),
   if(_tileErrors>=4)Positioned(top:12,left:12,right:_recording?130:12,child:_tileBanner()),
   if(_recording)Positioned(top:12,right:12,child:_timerChip()),
+   if(_recording&&(_gpsState==GpsStreamRecoveryState.recovering||_gpsState==GpsStreamRecoveryState.lost))
+    Positioned(top:62,left:12,right:12,child:_gpsRecoveryBanner()),
   Positioned(right:12,bottom:_recording?260:170,child:Column(children:[_roundButton(Icons.my_location,()=>_move(_center,null))])),
   Positioned(left:12,right:12,bottom:12,child:_recording?_recordingSheet():(gameConceptEnabled?_suggestedSheet():_startSheet())),
   if(_loading)const Center(child:CircularProgressIndicator()),
@@ -1017,7 +1041,16 @@ Widget _locationMarker()=>Stack(alignment:Alignment.center,children:[Container(w
 
 
 
-Widget _timerChip()=>Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),decoration:BoxDecoration(color:Soft.lime,borderRadius:BorderRadius.circular(20)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.timer_outlined,size:18,color:Soft.ink),const SizedBox(width:6),Text(_durShort(),style:const TextStyle(fontWeight:FontWeight.w900,color:Soft.ink))]));
+Widget _gpsRecoveryBanner(){
+  final lost=_gpsState==GpsStreamRecoveryState.lost;
+  return Material(color:const Color(0xFFFDF2E8),borderRadius:BorderRadius.circular(14),child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),child:Row(children:[
+   Icon(lost?Icons.location_off:Icons.gps_not_fixed,color:Soft.ink,size:20),const SizedBox(width:8),
+   Expanded(child:Text(lost?'GPS signal lost':'GPS interrupted • reconnecting…',style:const TextStyle(color:Soft.ink,fontSize:12,fontWeight:FontWeight.w800))),
+   if(lost)TextButton(onPressed:_retryGps,child:const Text('Retry GPS')),
+  ])));
+ }
+
+ Widget _timerChip()=>Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:9),decoration:BoxDecoration(color:Soft.lime,borderRadius:BorderRadius.circular(20)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.timer_outlined,size:18,color:Soft.ink),const SizedBox(width:6),Text(_durShort(),style:const TextStyle(fontWeight:FontWeight.w900,color:Soft.ink))]));
 
 Widget _roundButton(IconData icon,VoidCallback onTap)=>Material(color:Colors.white,shape:const CircleBorder(side:BorderSide(color:Color(0xFFD5DEE5))),child:InkWell(customBorder:const CircleBorder(),onTap:onTap,child:SizedBox(width:46,height:46,child:Icon(icon,color:Soft.ink,size:20))));
 

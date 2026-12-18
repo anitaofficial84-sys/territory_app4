@@ -1,0 +1,33 @@
+import 'dart:async';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:territory_app/gps_engine.dart';
+import 'package:territory_app/gps_stream_recovery.dart';
+
+class _FakeTimer implements Timer {
+  _FakeTimer(this.callback);
+  final void Function() callback;
+  bool _active=true;
+  @override bool get isActive=>_active;
+  @override int get tick=>0;
+  @override void cancel(){_active=false;}
+  void fire(){if(!_active)return;_active=false;callback();}
+}
+class _FakeScheduler {
+  final delays=<Duration>[];
+  final timers=<_FakeTimer>[];
+  Timer schedule(Duration delay,void Function() callback){delays.add(delay);final t=_FakeTimer(callback);timers.add(t);return t;}
+  void fireNext(){timers.firstWhere((t)=>t.isActive).fire();}
+}
+GpsSample sample(double lat,double lng,int seconds,{double speed=2})=>GpsSample(position:LatLng(lat,lng),timestamp:DateTime.fromMillisecondsSinceEpoch(seconds*1000),accuracyM:5,speedMps:speed);
+void main(){
+ test('A1 normal positions reach recording callback',()async{final c=StreamController<int>.broadcast(sync:true);final values=<int>[];final r=GpsStreamRecovery<int>(streamProvider:()=>c.stream,onData:values.add,onInterruption:(){},onStateChanged:(_){ });r.start();c.add(1);c.add(2);expect(values,[1,2]);await r.stop();await c.close();});
+ test('A2 stream error keeps recording supervisor active and schedules recovery',()async{final c=StreamController<int>(sync:true);var interruptions=0;final states=<GpsStreamRecoveryState>[];final r=GpsStreamRecovery<int>(streamProvider:()=>c.stream,onData:(_){},onInterruption:()=>interruptions++,onStateChanged:states.add);r.start();c.addError(StateError('GPS unavailable'));expect(interruptions,1);expect(r.state,GpsStreamRecoveryState.recovering);expect(states,contains(GpsStreamRecoveryState.recovering));await r.stop();await c.close();});
+ test('A3 retry creates a new subscription after cancelling old one',()async{var calls=0,cancels=0;final scheduler=_FakeScheduler();final cs=<StreamController<int>>[];final r=GpsStreamRecovery<int>(streamProvider:(){calls++;final c=StreamController<int>(sync:true,onCancel:(){cancels++;});cs.add(c);return c.stream;},onData:(_){},onInterruption:(){},onStateChanged:(_){},retryBaseDelay:const Duration(milliseconds:2),timerFactory:scheduler.schedule);r.start();cs.first.addError('lost');expect(scheduler.delays,[const Duration(milliseconds:2)]);scheduler.fireNext();expect(calls,2);expect(cancels,1);await r.stop();for(final c in cs){await c.close();}});
+ test('A4 unexpected stream close schedules recovery',()async{final c=StreamController<int>(sync:true);final states=<GpsStreamRecoveryState>[];final r=GpsStreamRecovery<int>(streamProvider:()=>c.stream,onData:(_){},onInterruption:(){},onStateChanged:states.add);r.start();await c.close();expect(r.state,GpsStreamRecoveryState.recovering);expect(states,contains(GpsStreamRecoveryState.recovering));await r.stop();});
+ test('A5 intentional stop does not trigger retry or error',()async{var calls=0,interruptions=0;final c=StreamController<int>(sync:true);final r=GpsStreamRecovery<int>(streamProvider:(){calls++;return c.stream;},onData:(_){},onInterruption:()=>interruptions++,onStateChanged:(_){},retryBaseDelay:const Duration(milliseconds:1));r.start();await r.stop();expect(calls,1);expect(interruptions,0);expect(r.state,GpsStreamRecoveryState.idle);await c.close();});
+ test('A6 repeated failures use 1-2-4-8-16 backoff then GPS lost; manual retry resets',()async{var calls=0,fail=true;final scheduler=_FakeScheduler();final cs=<StreamController<int>>[];final r=GpsStreamRecovery<int>(streamProvider:(){calls++;final c=StreamController<int>(sync:true);cs.add(c);if(fail)scheduleMicrotask(()=>c.addError('lost'));return c.stream;},onData:(_){},onInterruption:(){},onStateChanged:(_){},retryBaseDelay:const Duration(milliseconds:1),maxRetries:5,timerFactory:scheduler.schedule);r.start();await Future<void>.delayed(Duration.zero);for(var i=0;i<5;i++){scheduler.fireNext();await Future<void>.delayed(Duration.zero);}expect(calls,6);expect(scheduler.delays,[for(final n in [1,2,4,8,16])Duration(milliseconds:n)]);expect(r.state,GpsStreamRecoveryState.lost);fail=false;await r.manualRetry();expect(calls,7);expect(r.retryCount,0);cs.last.add(1);expect(r.state,GpsStreamRecoveryState.connected);await r.stop();for(final c in cs){await c.close();}});
+ test('A7 interruption preserves route distance and moving-time totals through next segment',()async{final scheduler=_FakeScheduler();final cs=<StreamController<GpsSample>>[];final route=<GpsSample>[];final engine=GpsEngine();var resumeGap=false;final r=GpsStreamRecovery<GpsSample>(streamProvider:(){final c=StreamController<GpsSample>(sync:true);cs.add(c);return c.stream;},onData:(s){final result=engine.process(s);if(resumeGap){route.add(s);resumeGap=false;}else if(route.isEmpty||result.distanceM>0)route.add(s);},onInterruption:(){engine.breakSegment();resumeGap=true;},onStateChanged:(_){},retryBaseDelay:const Duration(milliseconds:1),timerFactory:scheduler.schedule);r.start();cs[0].add(sample(28,77,0));cs[0].add(sample(28,77.00002,5));cs[0].add(sample(28,77.00004,10));final d=engine.distanceM,t=engine.movingSeconds,p=route.length;cs[0].addError('temporary');expect(engine.distanceM,d);expect(engine.movingSeconds,t);expect(route.length,p);scheduler.fireNext();cs[1].add(sample(28,77.0001,20));expect(engine.distanceM,d);expect(engine.movingSeconds,t);expect(route.length,p+1);await r.stop();for(final c in cs){await c.close();}});
+ test('A8 explicit foreground restart cancels pending retry and resubscribes immediately',()async{var calls=0;final scheduler=_FakeScheduler();final cs=<StreamController<int>>[];final r=GpsStreamRecovery<int>(streamProvider:(){calls++;final c=StreamController<int>(sync:true);cs.add(c);return c.stream;},onData:(_){},onInterruption:(){},onStateChanged:(_){},retryBaseDelay:const Duration(seconds:5),timerFactory:scheduler.schedule);r.start();cs[0].addError('stale');await r.restartNow();expect(calls,2);expect(scheduler.timers.single.isActive,isFalse);await r.stop();for(final c in cs){await c.close();}});
+ test('A9 repeated start is idempotent and restart cancels previous subscription',()async{var calls=0,cancels=0;final cs=<StreamController<int>>[];final r=GpsStreamRecovery<int>(streamProvider:(){calls++;final c=StreamController<int>(sync:true,onCancel:(){cancels++;});cs.add(c);return c.stream;},onData:(_){},onInterruption:(){},onStateChanged:(_){},retryBaseDelay:const Duration(seconds:1));r.start();r.start();expect(calls,1);await r.restartNow();expect(calls,2);expect(cancels,1);await r.stop();for(final c in cs){await c.close();}});
+}
