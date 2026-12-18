@@ -1,0 +1,3 @@
+# Releases that retention cleanup must never delete.
+# One exact GitHub release tag per line.
+build-325
