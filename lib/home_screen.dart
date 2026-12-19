@@ -278,14 +278,16 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hello, ' + first + ' \u{1F44B}',
-                  style: const TextStyle(
+              const Text('Dashboard',
+                  style: TextStyle(
                       fontSize: 14,
                       color: _muted,
                       fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              const Text('Dashboard',
-                  style: TextStyle(
+              Text('Hello, ' + first + ' \u{1F44B}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                       fontSize: 30,
                       height: 1.05,
                       fontWeight: FontWeight.w900,
