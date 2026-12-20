@@ -829,7 +829,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     setState(() => _status = 'GPS reconnected');
   }
   void _subscribe(){
-   if(!_recording||_finishing||(_paused&&!_autoPaused))return;
+   if(!mounted||!_recording||_finishing||(_paused&&!_autoPaused))return;
    final generation=++_gpsGeneration;
    final LocationSettings s=defaultTargetPlatform==TargetPlatform.android
      ?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true))
@@ -844,7 +844,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
    );
   }
   void _handleGpsStreamEnd(int generation){
-   if(generation!=_gpsGeneration||!_recording||_finishing||(_paused&&!_autoPaused))return;
+   if(!mounted||generation!=_gpsGeneration||!_recording||_finishing||(_paused&&!_autoPaused))return;
    if(mounted)setState(()=>_status='GPS stream interrupted. Reconnecting…');
    _resubscribe();
   }
@@ -1093,7 +1093,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
  Future<void> _saveActivity(Activity a)async{final p=await SharedPreferences.getInstance();if(await ActivityStore.contains(a.id))return;await ActivityStore.add(a);unawaited(CloudSync.pushActivity(a));try{await Phase2Runtime.recordActivity(a);}catch(_){/* Phase 2 must not make activity saving fail. */}if(!gameConceptEnabled)return;final old=p.getInt(_coinsKey)??0;final earned=(a.distanceKm*100).floor();await p.setInt(_coinsKey,old+earned);final newXp=(p.getInt(_xpKey)??0)+earned+a.movingSeconds~/60+a.newCells*10;await p.setInt(_xpKey,newXp);if(mounted)setState((){_xp=newXp;});}
  void _move(LatLng p,double? z){if(!_mapReady)return;try{_map.move(p,z??_map.camera.zoom);}catch(_){}}
  List<Polygon> _buildPolys()=>_claimed.map((k){final pts=HexGrid.boundary(k);return pts==null?null:Polygon(points:pts,color:const Color(0x552B8FB8),borderColor:const Color(0xFF2B8FB8),borderStrokeWidth:1);}).whereType<Polygon>().toList();
- @override void dispose(){WidgetsBinding.instance.removeObserver(this);_gps?.cancel();_ticker?.cancel();super.dispose();}
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);_gpsGeneration++;_gps?.cancel();_ticker?.cancel();super.dispose();}
  @override Widget build(BuildContext c){
  return Scaffold(backgroundColor:Soft.bg,body:SafeArea(child:Stack(children:[
   FlutterMap(mapController:_map,options:MapOptions(initialCenter:_center,initialZoom:15,onMapReady:(){_mapReady=true;_move(_center,16);}),children:[
