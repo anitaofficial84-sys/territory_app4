@@ -742,7 +742,7 @@ class _RootShellState extends State<RootShell>{int _tab=0;final _tracker=GlobalK
 class _Soon extends StatelessWidget{const _Soon(this.title,this.icon);final String title;final IconData icon;@override Widget build(BuildContext c)=>Scaffold(body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:56,color:Colors.grey),const SizedBox(height:12),Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),const Text('Coming soon',style:TextStyle(color:Colors.grey))])));}
 
 class TrackerScreen extends StatefulWidget{const TrackerScreen({super.key});@override State<TrackerScreen> createState()=>TrackerScreenState();}
-class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{int _tileErrors=0;String _tileError='';final MapController _map=MapController();StreamSubscription<Position>? _gps;DateTime? _lastFixAt;DateTime? _lastDraftAt;Timer? _ticker;DateTime? _lastResubAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:25,minimumMovementM:1.5,maxBridgeGap:Duration(minutes:5)));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
+class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserver{int _tileErrors=0;String _tileError='';final MapController _map=MapController();StreamSubscription<Position>? _gps;int _gpsGeneration=0;DateTime? _lastFixAt;DateTime? _lastDraftAt;Timer? _ticker;DateTime? _lastResubAt;final _route=<ActivityPoint>[];final _claimed=<String>{};final _smoother=GpsSmoother();final _gpsEngine=GpsEngine(config:const GpsEngineConfig(maxAccuracyM:25,minimumMovementM:1.5,maxBridgeGap:Duration(minutes:5)));late final TerritoryEngine _territoryEngine;List<Polygon> _polys=[];LatLng _center=const LatLng(28.4595,77.0266);bool _recording=false,_paused=false,_autoPaused=false,_mapReady=false,_loading=true,_starting=false,_finishing=false;Activity? _pendingActivity;LatLng? _lastRawFix;DateTime? _lastRawTimestamp;bool _resumeGap=false;String _status='Getting location…';double _distanceKm=0,_lastAccuracy=0,_carryM=0,_elevationGain=0,_lastAltitude=0,_maxSpeed=0;int _xp=0;DateTime? _started,_lastTimestamp,_lastMoveAt;int _movingSeconds=0,_rejected=0,_newCells=0;String? _candidate;int _candidateHits=0;
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_territoryEngine=TerritoryEngine();_load();_locate();}
  Future<void> _load()async{final p=await SharedPreferences.getInstance();if(!mounted)return;setState((){_claimed.addAll(p.getStringList(_cellsKey)??[]);_territoryEngine.ownedCells.addAll(_claimed);_carryM=p.getDouble(_carryKey)??0;_xp=p.getInt(_xpKey)??0;_polys=_buildPolys();_loading=false;});unawaited(_offerDraftRecovery());}
  Future<void> _locate()async{if(!await Geolocator.isLocationServiceEnabled()){_set('Location is off');return;}var q=await Geolocator.checkPermission();if(q==LocationPermission.denied)q=await Geolocator.requestPermission();if(q==LocationPermission.deniedForever){_set('Location blocked');await Geolocator.openAppSettings();return;}if(q==LocationPermission.denied){_set('Location permission required');return;}try{final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high));if(!mounted)return;setState((){_center=LatLng(p.latitude,p.longitude);_lastAccuracy=p.accuracy;_status='Ready';});_move(_center,16);if(p.accuracy>500)_set('Approximate location only. Turn on "Use precise location" for Territory in app settings.');}catch(_){_set('Could not get GPS fix');}}
@@ -811,7 +811,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       _maybePersistDraft(force: true);
       return;
     }
-    if (!_recording || _paused || _finishing) return;
+    if (!_recording || (_paused && !_autoPaused) || _finishing) return;
     final last = _lastFixAt;
     final stale = _gps == null ||
         last == null ||
@@ -819,6 +819,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     if (!stale) return;
     final old = _gps;
     _gps = null;
+     _gpsGeneration++; // Ignore callbacks from the subscription being replaced.
     if (old != null) unawaited(old.cancel());
     _smoother.reset();
     _lastRawFix = null;
@@ -827,7 +828,26 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     _subscribe();
     setState(() => _status = 'GPS reconnected');
   }
-  void _subscribe(){final LocationSettings s=defaultTargetPlatform==TargetPlatform.android?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true)):const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);_gps=Geolocator.getPositionStream(locationSettings:s).listen(_onPosition,onError:(_){_set('GPS stream interrupted. Reconnecting\u2026');_resubscribe();});}
+  void _subscribe(){
+   if(!_recording||_finishing||(_paused&&!_autoPaused))return;
+   final generation=++_gpsGeneration;
+   final LocationSettings s=defaultTargetPlatform==TargetPlatform.android
+     ?AndroidSettings(accuracy:LocationAccuracy.best,distanceFilter:1,intervalDuration:const Duration(seconds:1),foregroundNotificationConfig:const ForegroundNotificationConfig(notificationTitle:'TERRITORY',notificationText:'Recording your activity',notificationChannelName:'Activity recording',enableWakeLock:true,setOngoing:true))
+     :const LocationSettings(accuracy:LocationAccuracy.best,distanceFilter:1);
+   _gps=Geolocator.getPositionStream(locationSettings:s).listen(
+     (position){
+       if(generation==_gpsGeneration)_onPosition(position);
+     },
+     onError:(_)=>_handleGpsStreamEnd(generation),
+     onDone:()=>_handleGpsStreamEnd(generation),
+     cancelOnError:true,
+   );
+  }
+  void _handleGpsStreamEnd(int generation){
+   if(generation!=_gpsGeneration||!_recording||_finishing||(_paused&&!_autoPaused))return;
+   if(mounted)setState(()=>_status='GPS stream interrupted. Reconnecting…');
+   _resubscribe();
+  }
  void _startTicker(){
   _ticker?.cancel();
   _ticker=Timer.periodic(const Duration(seconds:1),(_){
@@ -839,19 +859,19 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
  void _stopTicker(){_ticker?.cancel();_ticker=null;}
  /// No fix at all for 20 s while recording: the location stream has stalled, so start it again.
  void _watchdog(){
-  if(_paused||_finishing||_autoPaused)return;
+  if((_paused&&!_autoPaused)||_finishing)return;
   final last=_lastFixAt;
   if(last==null)return;
   if(DateTime.now().difference(last)<const Duration(seconds:20))return;
   _resubscribe();
  }
  void _resubscribe(){
-  if(!_recording||_paused||_finishing)return;
+  if(!_recording||(_paused&&!_autoPaused)||_finishing)return;
   final now=DateTime.now();
   final lastTry=_lastResubAt;
   if(lastTry!=null&&now.difference(lastTry)<const Duration(seconds:5))return;
   _lastResubAt=now;
-  final old=_gps;_gps=null;
+  final old=_gps;_gps=null;_gpsGeneration++;
   if(old!=null)unawaited(old.cancel());
   _smoother.reset();_lastRawFix=null;_lastRawTimestamp=null;_lastFixAt=now;
   _subscribe();
@@ -881,14 +901,16 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
  }
  String _recStatus()=>'Recording \u2022 ${_route.length} GPS points \u2022 ${_gpsEngine.diagnostics.label}';
  void _set(String s){if(!mounted)return;setState(()=>_status=s);final messenger=ScaffoldMessenger.maybeOf(context);messenger?.hideCurrentSnackBar();messenger?.showSnackBar(SnackBar(content:Text(_status)));}
- Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
- void resumeRecording(){if(!_recording||!_paused)return;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});_subscribe();}
+ Future<void> pauseRecording({bool automatic=false})async{if(!_recording||_paused)return;if(automatic){if(mounted)setState((){_paused=true;_autoPaused=true;_status='Auto-paused • standing still';});return;}_gpsGeneration++;await _gps?.cancel();_gps=null;if(mounted)setState((){_paused=true;_autoPaused=false;_status='Paused';});}
+ void resumeRecording(){if(!_recording||!_paused)return;final needsSubscription=_gps==null;_gpsEngine.breakSegment();setState((){_paused=false;_autoPaused=false;_resumeGap=true;_lastTimestamp=DateTime.now();_lastMoveAt=DateTime.now();_lastRawFix=null;_lastRawTimestamp=null;_smoother.reset();_status='Recording activity';});if(needsSubscription)_subscribe();}
  Future<void> finishRecording() async {
     if (!_recording || _finishing) return;
     setState(() => _finishing = true);
     try {
+      _gpsGeneration++;
       await _gps?.cancel();
       _gps = null;
+      _syncEngineTotals();
       final activity = _pendingActivity ??= _buildActivity();
       var save = true;
       if (activity != null && !activity.isMeaningful) save = await _confirmShortActivity(activity.distanceKm);
@@ -970,6 +992,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     }
     await RecordingDraft.clear();
   }
+  void _syncEngineTotals(){_distanceKm=_gpsEngine.distanceM/1000;_movingSeconds=_gpsEngine.movingSeconds;_maxSpeed=math.max(_maxSpeed,_gpsEngine.maxSpeedMps*3.6);}
   Activity? _buildActivity(){if(_route.length<2)return null;return Activity(id:DateTime.now().microsecondsSinceEpoch.toString(),sport:'Run',started:_started??DateTime.now(),ended:DateTime.now(),distanceKm:_distanceKm,elapsedSeconds:DateTime.now().difference(_started??DateTime.now()).inSeconds,movingSeconds:_movingSeconds,elevationGainM:_elevationGain,maxSpeedKmh:_maxSpeed,newCells:_newCells,points:List.unmodifiable(_route));}
  void _onPosition(Position p) {
     if (!mounted || !_recording) return;
@@ -988,6 +1011,7 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       accuracyM: p.accuracy,
       speedMps: p.speed,
     ));
+     _syncEngineTotals();
     if (result.decision == GpsSampleDecision.rejectedInvalid ||
         result.decision == GpsSampleDecision.rejectedSpeed) {
       if (result.decision == GpsSampleDecision.rejectedSpeed) _smoother.reset();
@@ -1013,6 +1037,12 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
     }
     if (_route.isEmpty || _resumeGap) {
       _resumeGap = false;
+       if (result.distanceM > 0) {
+         _carryM += result.distanceM;
+         final earned = _carryM ~/ 100;
+         _carryM -= earned * 100;
+         if (earned > 0) unawaited(_saveProgress());
+       }
       _lastAltitude = p.altitude.isFinite ? p.altitude : 0;
       _route.add(ActivityPoint(lat: point.latitude, lng: point.longitude,
         time: timestamp, accuracy: p.accuracy, altitude: p.altitude));
@@ -1024,9 +1054,6 @@ class TrackerScreenState extends State<TrackerScreen> with WidgetsBindingObserve
       return;
     }
     final meters = result.distanceM;
-    _movingSeconds = result.movingSeconds;
-    _distanceKm = _gpsEngine.distanceM / 1000;
-    _maxSpeed = math.max(_maxSpeed, _gpsEngine.maxSpeedMps * 3.6);
     if (meters <= 0) {
       setState(() {
         _lastAccuracy = p.accuracy;

@@ -43,5 +43,11 @@ void main() {
     }
     expect(e.isAutoPaused, isFalse);
     expect(e.distanceM, greaterThan(22));
+    // The pause interval is excluded, while confirmed post-resume movement is counted.
+    expect(e.movingSeconds, 13);
+    final distanceBeforeBreak = e.distanceM;
+    e.breakSegment();
+    expect(e.distanceM, distanceBeforeBreak);
+    expect(e.movingSeconds, 13);
   });
 }
