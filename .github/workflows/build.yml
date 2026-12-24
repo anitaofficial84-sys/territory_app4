@@ -50,7 +50,25 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: false
+          cache: true
+
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.yaml') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
+      - name: Cache Gradle packages and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml', '.github/workflows/build.yml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Prepare Android project (keeps manifest and configures Firebase)
         run: |
@@ -210,8 +228,6 @@ jobs:
       - name: Build APK
         run: |
           set -o pipefail
-          flutter clean
-          flutter pub get
           flutter build apk --release --no-shrink --no-tree-shake-icons 2>&1 | tee build.log
 
       - name: Print APK signing certificate fingerprints
