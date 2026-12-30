@@ -2,20 +2,25 @@ import 'workout_store.dart';
 import 'activity_store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud_sync.dart';
+import 'recording_draft.dart';
+import 'sync_status.dart';
 
 enum DeleteAccountResult { deleted, cancelled, failed }
 
-/// Asks for confirmation, deletes the Firebase account (re-authenticating if
-/// Firebase requires a recent login), then clears all data stored on this
-/// device. Local data is only cleared after the account is really deleted.
+/// Asks for confirmation, ensures recent authentication if needed, deletes
+/// cloud data and the Firebase account, then clears all local data.
 Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
-  final messenger = ScaffoldMessenger.of(context);
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
-    messenger.showSnackBar(const SnackBar(content: Text('You are not signed in.')));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You are not signed in.')),
+      );
+    }
     return DeleteAccountResult.failed;
   }
   final confirmed = await showDialog<bool>(
@@ -41,9 +46,35 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   );
   if (confirmed != true) return DeleteAccountResult.cancelled;
   if (!context.mounted) return DeleteAccountResult.cancelled;
+
+  // Re-authenticate proactively if the last sign-in is older than 4 minutes
+  // so we don't wipe Firestore data before discovering `requires-recent-login`.
+  final lastSignIn = user.metadata.lastSignInTime;
+  final needsFreshLogin = lastSignIn == null ||
+      DateTime.now().difference(lastSignIn) > const Duration(minutes: 4);
+  if (needsFreshLogin) {
+    try {
+      final ok = await _reauthenticate(context, user);
+      if (!ok) return DeleteAccountResult.cancelled;
+    } on FirebaseAuthException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+      }
+      return DeleteAccountResult.failed;
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not re-authenticate. Nothing was deleted.')),
+        );
+      }
+      return DeleteAccountResult.failed;
+    }
+  }
+
   try {
     await CloudSync.deleteAll().timeout(const Duration(seconds: 10), onTimeout: () {});
   } catch (_) {}
+
   try {
     try {
       await user.delete();
@@ -55,19 +86,31 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
       await user.delete();
     }
   } on FirebaseAuthException catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(_message(e))));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+    }
     return DeleteAccountResult.failed;
   } catch (_) {
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Could not delete the account. Nothing was deleted.')),
-    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete the account. Nothing was deleted.')),
+      );
+    }
     return DeleteAccountResult.failed;
   }
+
+  try {
+    await GoogleSignIn.instance.signOut();
+  } catch (_) {}
   final prefs = await SharedPreferences.getInstance();
   await prefs.clear();
   await ActivityStore.clear();
   await WorkoutStore.clear();
-  messenger.showSnackBar(const SnackBar(content: Text('Account deleted.')));
+  await RecordingDraft.clear();
+  SyncTracker.reset();
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account deleted.')));
+  }
   return DeleteAccountResult.deleted;
 }
 
