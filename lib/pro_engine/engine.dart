@@ -20,8 +20,9 @@ class TrainingLoadEngine {
   TrainingLoadEngine(this.workouts);
 
   double _avgDaily(DateTime today, int days) {
-    final end = dayOnly(today).add(const Duration(days: 1));
-    final start = end.subtract(Duration(days: days));
+    final t = dayOnly(today);
+    final end = DateTime(t.year, t.month, t.day + 1);
+    final start = DateTime(end.year, end.month, end.day - days);
     var sum = 0.0;
     for (final w in workouts) {
       if (!w.date.isBefore(start) && w.date.isBefore(end)) sum += w.load;
@@ -138,18 +139,19 @@ class DataQuality {
   bool get longBreak => daysSinceLast != null && daysSinceLast! >= 10;
 
   static DataQuality assess(List<WorkoutRecord> workouts, DateTime today) {
-    final end = dayOnly(today).add(const Duration(days: 1));
-    final start = end.subtract(const Duration(days: 28));
-    var count = 0;
+    final t = dayOnly(today);
+    final end = DateTime(t.year, t.month, t.day + 1);
+    final start = DateTime(end.year, end.month, end.day - 28);
+    final activeDays = <DateTime>{};
     DateTime? last;
     for (final w in workouts) {
       final d = dayOnly(w.date);
       if (!d.isBefore(end)) continue; // ignore future-dated records
-      if (!d.isBefore(start)) count++;
+      if (!d.isBefore(start)) activeDays.add(d);
       if (last == null || d.isAfter(last)) last = d;
     }
     return DataQuality(
-        count, last == null ? null : dayOnly(today).difference(last).inDays);
+        activeDays.length, last == null ? null : t.difference(last).inDays);
   }
 }
 
@@ -268,11 +270,12 @@ class PerformanceScore {
 class PerformanceScoreEngine {
   static PerformanceScore compute(
       List<WorkoutRecord> w, DailyDecision d, DateTime today) {
-    final end = dayOnly(today).add(const Duration(days: 1));
+    final t = dayOnly(today);
+    final end = DateTime(t.year, t.month, t.day + 1);
     List<WorkoutRecord> span(int from, int to) => w
         .where((x) =>
-            !x.date.isBefore(end.subtract(Duration(days: from))) &&
-            x.date.isBefore(end.subtract(Duration(days: to))))
+            !x.date.isBefore(DateTime(end.year, end.month, end.day - from)) &&
+            x.date.isBefore(DateTime(end.year, end.month, end.day - to)))
         .toList();
 
     final last28 = span(28, 0);

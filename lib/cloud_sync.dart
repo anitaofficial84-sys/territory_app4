@@ -67,6 +67,29 @@ class CloudSync {
     }
   }
 
+  /// Records that an activity was deleted locally so sync never revives it.
+  static Future<void> pushDelete(String id) async {
+    try {
+      await ActivityStore.addPendingDelete(id);
+      final col = _col();
+      if (col == null) return;
+      await SyncTracker.markPending(id);
+      col.doc(_docId(id)).set({
+        'id': id,
+        'deleted': true,
+        'deleted_at': FieldValue.serverTimestamp(),
+      }).then(
+        (_) async {
+          await ActivityStore.clearPendingDelete(id);
+          await SyncTracker.markSynced(id);
+        },
+        onError: (Object e) => SyncTracker.markFailed(id, e),
+      );
+    } catch (e) {
+      unawaited(SyncTracker.markFailed(id, e));
+    }
+  }
+
   static Future<void>? _syncFuture;
 
   /// Merges cloud and local history for the signed-in user and uploads
@@ -83,26 +106,44 @@ class CloudSync {
       if (user == null || col == null) return;
       final snap = await col.get(const GetOptions(source: Source.server));
       final cloud = <String, Activity>{};
+      final cloudDeleted = <String>{};
       for (final d in snap.docs) {
+        final data = d.data();
         try {
-          final a = Activity.fromJson(Map<String, dynamic>.from(d.data()));
-          cloud[a.id] = a;
+          if (data['deleted'] == true) {
+            cloudDeleted.add((data['id'] as String?) ?? Uri.decodeComponent(d.id));
+          } else {
+            final a = Activity.fromJson(Map<String, dynamic>.from(data));
+            cloud[a.id] = a;
+          }
         } catch (_) {}
       }
       final prefs = await SharedPreferences.getInstance();
       final owner = prefs.getString(_ownerKey);
-      final local = (owner != null && owner != user.uid)
-          ? <Activity>[]
-          : await ActivityStore.loadAll();
-      final merged = <String, Activity>{...cloud};
-      unawaited(SyncTracker.markManySynced(cloud.keys));
+      final switched = owner != null && owner != user.uid;
+      final pending = switched ? <String>{} : await ActivityStore.pendingDeletes();
+      final deletedIds = <String>{...cloudDeleted, ...pending};
+      final local = switched ? <Activity>[] : await ActivityStore.loadAll();
+      final merged = <String, Activity>{
+        for (final entry in cloud.entries)
+          if (!deletedIds.contains(entry.key)) entry.key: entry.value,
+      };
+      unawaited(SyncTracker.markManySynced(merged.keys));
       for (final a in local) {
+        if (deletedIds.contains(a.id)) continue;
         merged[a.id] = a;
         if (!cloud.containsKey(a.id)) unawaited(pushActivity(a));
       }
+      for (final id in pending) {
+        if (cloudDeleted.contains(id)) {
+          await ActivityStore.clearPendingDelete(id);
+        } else {
+          unawaited(pushDelete(id));
+        }
+      }
       final list = merged.values.toList()
         ..sort((x, y) => x.started.compareTo(y.started));
-      await _syncProgress(prefs, switched: owner != null && owner != user.uid);
+      await _syncProgress(prefs, switched: switched);
       await ActivityStore.replaceAll(list);
       unawaited(WorkoutSync.sync());
       await prefs.setString(_ownerKey, user.uid);

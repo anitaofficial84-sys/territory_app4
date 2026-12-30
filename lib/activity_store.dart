@@ -159,6 +159,47 @@ class ActivityStore {
     } catch (_) {}
   }
 
+  static const _pendingDeletesKey = 'territory_activity_pending_deletes_v1';
+
+  /// Deletes one activity from local storage if present.
+  static Future<void> delete(String id) async {
+    await _ensureMigrated();
+    try {
+      final dir = await _dir();
+      final f = File('${dir.path}/${_fileName(id)}');
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
+  static Future<Set<String>> pendingDeletes() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getStringList(_pendingDeletesKey) ?? const <String>[]).toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  static Future<void> addPendingDelete(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final next = (prefs.getStringList(_pendingDeletesKey) ?? const <String>[]).toSet()..add(id);
+      await prefs.setStringList(_pendingDeletesKey, next.toList());
+    } catch (_) {}
+  }
+
+  static Future<void> clearPendingDelete(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final next = (prefs.getStringList(_pendingDeletesKey) ?? const <String>[]).toSet()..remove(id);
+      if (next.isEmpty) {
+        await prefs.remove(_pendingDeletesKey);
+      } else {
+        await prefs.setStringList(_pendingDeletesKey, next.toList());
+      }
+    } catch (_) {}
+  }
+
   /// Removes all saved activities, including the migration backup.
   static Future<void> clear() async {
     try {
@@ -166,7 +207,9 @@ class ActivityStore {
       if (await dir.exists()) await dir.delete(recursive: true);
     } catch (_) {}
     try {
-      await (await SharedPreferences.getInstance()).remove(_legacyKey);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_legacyKey);
+      await prefs.remove(_pendingDeletesKey);
     } catch (_) {}
     _migration = null;
   }

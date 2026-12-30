@@ -36,11 +36,12 @@ class BaselineEngine {
 
   List<double> _window(double? Function(DailyRecovery) pick, DateTime today,
       {int days = 28}) {
-    final from = dayOnly(today).subtract(Duration(days: days));
+    final t = dayOnly(today);
+    final from = DateTime(t.year, t.month, t.day - days);
     final out = <double>[];
     for (final r in history) {
       final d = dayOnly(r.date);
-      if (d.isBefore(from) || !d.isBefore(dayOnly(today))) continue;
+      if (d.isBefore(from) || !d.isBefore(t)) continue;
       final v = pick(r);
       if (v != null) out.add(v);
     }
