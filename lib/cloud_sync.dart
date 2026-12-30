@@ -67,15 +67,21 @@ class CloudSync {
     }
   }
 
+  static Future<void>? _syncFuture;
+
   /// Merges cloud and local history for the signed-in user and uploads
   /// anything the cloud does not have yet. If another account was last used
   /// on this phone, its local history is not mixed into this account.
-  static Future<void> sync() async {
+  static Future<void> sync() => _syncFuture ??= _syncImpl().whenComplete(() {
+        _syncFuture = null;
+      });
+
+  static Future<void> _syncImpl() async {
     try {
       final user = FirebaseAuth.instance.currentUser;
       final col = _col();
       if (user == null || col == null) return;
-      final snap = await col.get();
+      final snap = await col.get(const GetOptions(source: Source.server));
       final cloud = <String, Activity>{};
       for (final d in snap.docs) {
         try {

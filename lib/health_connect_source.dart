@@ -50,18 +50,21 @@ class HealthConnectSource implements HealthDataSource, RestingHeartRateSource {
 
   @override
   Future<bool> requestPermission() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
     await _ensureConfigured();
     return _health.requestAuthorization(_types, permissions: _access);
   }
 
   @override
   Future<void> openInstall() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     await _ensureConfigured();
     await _health.installHealthConnect();
   }
 
   @override
   Future<bool> hasRestingHrPermission() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
     await _ensureConfigured();
     final granted = await _health.hasPermissions(_hrTypes, permissions: _hrAccess);
     return granted == true;
@@ -69,12 +72,14 @@ class HealthConnectSource implements HealthDataSource, RestingHeartRateSource {
 
   @override
   Future<bool> requestRestingHrPermission() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
     await _ensureConfigured();
     return _health.requestAuthorization(_hrTypes, permissions: _hrAccess);
   }
 
   @override
   Future<List<RestingHrSample>> fetchRestingHr(DateTime start, DateTime end) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return const [];
     await _ensureConfigured();
     final points = await _health.getHealthDataFromTypes(
       types: _hrTypes,
@@ -96,24 +101,27 @@ class HealthConnectSource implements HealthDataSource, RestingHeartRateSource {
 
   @override
   Future<List<HealthDaySummary>> fetchDays(DateTime start, DateTime end) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return const [];
     await _ensureConfigured();
     final out = <HealthDaySummary>[];
     var day = DateTime(start.year, start.month, start.day);
     final last = DateTime(end.year, end.month, end.day);
     while (!day.isAfter(last)) {
       final next = DateTime(day.year, day.month, day.day + 1);
-      final steps = await _health.getTotalStepsInInterval(day, next) ?? 0;
-      final points = await _health.getHealthDataFromTypes(
-        types: const <HealthDataType>[HealthDataType.ACTIVE_ENERGY_BURNED],
-        startTime: day,
-        endTime: next,
-      );
-      var calories = 0.0;
-      for (final p in points) {
-        final v = p.value;
-        if (v is NumericHealthValue) calories += v.numericValue.toDouble();
-      }
-      out.add(HealthDaySummary(date: day, steps: steps, activeCalories: calories));
+      try {
+        final steps = await _health.getTotalStepsInInterval(day, next) ?? 0;
+        final points = await _health.getHealthDataFromTypes(
+          types: const <HealthDataType>[HealthDataType.ACTIVE_ENERGY_BURNED],
+          startTime: day,
+          endTime: next,
+        );
+        var calories = 0.0;
+        for (final p in points) {
+          final v = p.value;
+          if (v is NumericHealthValue) calories += v.numericValue.toDouble();
+        }
+        out.add(HealthDaySummary(date: day, steps: steps, activeCalories: calories));
+      } catch (_) {}
       day = next;
     }
     return out;
