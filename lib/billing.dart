@@ -102,6 +102,12 @@ class PlayBillingGateway implements BillingGateway {
       if (product == null) {
         return const BillingResult(success: false, message: _notSetUp);
       }
+      if (_pending != null) {
+        return const BillingResult(
+          success: false,
+          message: 'A purchase request is already in progress.',
+        );
+      }
       _listen();
       _pending = Completer<BillingResult>();
       final future = _pending!.future;
@@ -115,14 +121,18 @@ class PlayBillingGateway implements BillingGateway {
           message: 'Could not start the purchase.',
         );
       }
-      return future.timeout(
+      return await future.timeout(
         const Duration(minutes: 3),
-        onTimeout: () => const BillingResult(
-          success: false,
-          message: 'Purchase timed out. If you were charged, tap Restore purchase.',
-        ),
+        onTimeout: () {
+          _pending = null;
+          return const BillingResult(
+            success: false,
+            message: 'Purchase timed out. If you were charged, tap Restore purchase.',
+          );
+        },
       );
     } catch (_) {
+      _pending = null;
       return const BillingResult(
         success: false,
         message: 'Billing is unavailable right now. Please try again.',
@@ -139,18 +149,28 @@ class PlayBillingGateway implements BillingGateway {
           message: 'Google Play Billing is not available on this device.',
         );
       }
+      if (_pending != null) {
+        return const BillingResult(
+          success: false,
+          message: 'A billing check is already in progress.',
+        );
+      }
       _listen();
       _pending = Completer<BillingResult>();
       final future = _pending!.future;
       await _iap.restorePurchases();
-      return future.timeout(
+      return await future.timeout(
         const Duration(seconds: 8),
-        onTimeout: () => const BillingResult(
-          success: false,
-          message: 'No active subscription found.',
-        ),
+        onTimeout: () {
+          _pending = null;
+          return const BillingResult(
+            success: false,
+            message: 'No active subscription found.',
+          );
+        },
       );
     } catch (_) {
+      _pending = null;
       return const BillingResult(
         success: false,
         message: 'Could not check purchases right now.',

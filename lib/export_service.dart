@@ -11,10 +11,20 @@ class ExportBuilder {
   ExportBuilder._();
 
   static String _csv(String v) {
+    var safe = v;
+    if (safe.isNotEmpty &&
+        (safe.startsWith('=') ||
+            safe.startsWith('+') ||
+            safe.startsWith('-') ||
+            safe.startsWith('@') ||
+            safe.startsWith('\t') ||
+            safe.startsWith('\r'))) {
+      safe = "'$safe";
+    }
     final needsQuotes =
-        v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r');
-    if (!needsQuotes) return v;
-    final escaped = v.replaceAll('"', '""');
+        safe.contains(',') || safe.contains('"') || safe.contains('\n') || safe.contains('\r');
+    if (!needsQuotes) return safe;
+    final escaped = safe.replaceAll('"', '""');
     return '"$escaped"';
   }
 
@@ -75,6 +85,7 @@ class ExportBuilder {
       if (a.points.isEmpty) continue;
       b.writeln('<trk><name>${_xml('${a.sport} ${_date(a.started)} ${a.id}')}</name><trkseg>');
       for (final p in a.points) {
+        if (!p.lat.isFinite || !p.lng.isFinite || !p.altitude.isFinite) continue;
         b.writeln(
             '<trkpt lat="${p.lat.toStringAsFixed(6)}" lon="${p.lng.toStringAsFixed(6)}"><ele>${p.altitude.toStringAsFixed(1)}</ele><time>${p.time.toUtc().toIso8601String()}</time></trkpt>');
       }

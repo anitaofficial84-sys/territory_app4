@@ -15,13 +15,13 @@ class PersonalBaseline {
   double z(double value) => spread == 0 ? 0 : (value - median) / spread;
 
   static PersonalBaseline? from(List<double> values) {
-    if (values.isEmpty) return null;
-    final s = [...values]..sort();
+    final s = values.where((v) => v.isFinite).toList()..sort();
+    if (s.isEmpty) return null;
     final med = _median(s);
     final dev = s.map((v) => (v - med).abs()).toList()..sort();
     final mad = _median(dev) * 1.4826;
     final floor = max(med.abs() * 0.03, 0.1);
-    return PersonalBaseline(med, max(mad, floor), values.length);
+    return PersonalBaseline(med, max(mad, floor), s.length);
   }
 
   static double _median(List<double> sorted) {
