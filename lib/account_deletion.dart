@@ -122,7 +122,7 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
     await GoogleSignIn.instance.signOut();
   } catch (_) {}
   final prefs = await SharedPreferences.getInstance();
-  await prefs.clear();
+  await _clearDeletedAccountPreferences(prefs, user.uid);
   await ActivityStore.clear(ownerId: user.uid);
   await WorkoutStore.clear(ownerId: user.uid);
   await RecordingDraft.clear();
@@ -201,4 +201,43 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           ),
         ],
       );
+}
+
+Future<void> _clearDeletedAccountPreferences(
+  SharedPreferences prefs,
+  String deletedUid,
+) async {
+  final progressPrefix =
+      'territory_progress_snapshot_v1_${Uri.encodeComponent(deletedUid)}_';
+  final deletedWorkoutPendingKey =
+      'workout_pending_deletes_v1_${Uri.encodeComponent(deletedUid)}';
+  final preserved = <String, Object>{};
+
+  for (final key in prefs.getKeys()) {
+    final keepProgress = key.startsWith('territory_progress_snapshot_v1_') &&
+        !key.startsWith(progressPrefix);
+    final keepWorkoutDeletes =
+        key.startsWith('workout_pending_deletes_v1_') &&
+            key != deletedWorkoutPendingKey;
+    if (keepProgress || keepWorkoutDeletes) {
+      final value = prefs.get(key);
+      if (value != null) preserved[key] = value;
+    }
+  }
+
+  await prefs.clear();
+  for (final entry in preserved.entries) {
+    final value = entry.value;
+    if (value is String) {
+      await prefs.setString(entry.key, value);
+    } else if (value is int) {
+      await prefs.setInt(entry.key, value);
+    } else if (value is double) {
+      await prefs.setDouble(entry.key, value);
+    } else if (value is bool) {
+      await prefs.setBool(entry.key, value);
+    } else if (value is List<String>) {
+      await prefs.setStringList(entry.key, value);
+    }
+  }
 }
