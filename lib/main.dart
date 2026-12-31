@@ -38,7 +38,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
   runApp(const TerritoryApp());
 }
-class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Soft.skyDeep),scaffoldBackgroundColor:Soft.bg,appBarTheme:const AppBarTheme(backgroundColor:Soft.bg,foregroundColor:Soft.ink,elevation:0,scrolledUnderElevation:0)),home:const AuthGate());}
+class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:buildSoftTheme(),home:const AuthGate());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 
 Future<void>? _googleInitFuture;
