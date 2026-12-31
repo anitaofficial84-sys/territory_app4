@@ -83,12 +83,6 @@ class HealthSync {
       final day = DateTime(localDate.year, localDate.month, localDate.day);
       final previous = byDay[day];
       if (previous == null && s.steps == 0 && s.activeCalories == 0) continue;
-      if (previous != null &&
-          s.steps == 0 &&
-          s.activeCalories == 0 &&
-          (previous.steps > 0 || previous.activeCalories > 0)) {
-        continue;
-      }
       final merged = mergeDay(previous, s);
       if (previous != null &&
           previous.steps == merged.steps &&
