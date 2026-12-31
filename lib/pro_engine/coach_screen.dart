@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../custom_goals.dart';
 import '../daily_activity.dart';
+import '../ui_kit.dart';
 import '../wearable_data.dart';
 import 'adapter.dart';
 import 'engine.dart';
@@ -157,7 +158,7 @@ class _CoachScreenState extends State<CoachScreen> {
                               color: Colors.white, fontWeight: FontWeight.w800)),
                       backgroundColor: decision.hasEnoughData
                           ? _modeColor(decision.mode)
-                          : Colors.grey,
+                          : Soft.muted,
                     ),
                     const SizedBox(width: 12),
                     Text('Confidence ${(decision.confidence * 100).round()}%'),
@@ -239,7 +240,7 @@ class _CoachScreenState extends State<CoachScreen> {
                   ]),
                   const SizedBox(height: 4),
                   const Text('1 = fresh, 5 = very sore',
-                      style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: Soft.muted)),
                 ],
               ),
             ),
@@ -274,7 +275,7 @@ class _CoachScreenState extends State<CoachScreen> {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(proDisclaimerText,
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
+                style: TextStyle(fontSize: 12, color: Soft.muted)),
           ),
         ],
       ),
