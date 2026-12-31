@@ -74,6 +74,7 @@ class CloudSync {
 
   static Future<void>? _syncFuture;
   static String? _deletingUid;
+  static Future<void>? _progressFuture;
 
   /// Merges cloud and local history for the signed-in user and uploads
   /// anything the cloud does not have yet. If another account was last used
@@ -175,6 +176,8 @@ class CloudSync {
     try {
       final running = _syncFuture;
       if (running != null) await running;
+      final progressWrite = _progressFuture;
+      if (progressWrite != null) await progressWrite;
       if (FirebaseAuth.instance.currentUser?.uid != uid) {
         throw StateError('The signed-in account changed during cloud deletion.');
       }
@@ -331,12 +334,20 @@ class CloudSync {
 
   /// Uploads progress after an activity is finished. Safe to call without
   /// awaiting.
-  static Future<void> pushProgress() async {
+  static Future<void> pushProgress() {
+    if (_deletingUid != null) return Future<void>.value();
+    return _progressFuture ??= _pushProgressImpl().whenComplete(() {
+      _progressFuture = null;
+    });
+  }
+
+  static Future<void> _pushProgressImpl() async {
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null || _deletingUid == uid) return;
       final prefs = await SharedPreferences.getInstance();
-      if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+      if (FirebaseAuth.instance.currentUser?.uid != uid ||
+          _deletingUid == uid) return;
       final progressOwner =
           prefs.getString(_progressOwnerKey) ?? prefs.getString(_ownerKey);
       if (progressOwner != null && progressOwner != uid) {
@@ -359,8 +370,7 @@ class CloudSync {
         localProgress: local,
       );
     } catch (_) {}
-  }
-}
+  }}
 
 class _LocalProgress {
   const _LocalProgress({
