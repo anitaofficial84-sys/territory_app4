@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud_sync.dart';
 import 'recording_draft.dart';
 import 'sync_status.dart';
+import 'account_deletion_safety.dart';
 
 enum DeleteAccountResult { deleted, cancelled, failed }
 
@@ -72,28 +73,42 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   }
 
   try {
-    await CloudSync.deleteAll().timeout(const Duration(seconds: 10), onTimeout: () {});
-  } catch (_) {}
-
-  try {
-    try {
-      await user.delete();
-    } on FirebaseAuthException catch (e) {
-      if (e.code != 'requires-recent-login') rethrow;
-      if (!context.mounted) return DeleteAccountResult.cancelled;
-      final ok = await _reauthenticate(context, user);
-      if (!ok) return DeleteAccountResult.cancelled;
-      await user.delete();
+    await deleteAccountAfterCloudCleanup(
+      deleteCloudData: () => CloudSync.deleteAll(expectedUid: user.uid),
+      deleteAuthAccount: () async {
+        try {
+          await user.delete();
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'requires-recent-login') rethrow;
+          if (!context.mounted) throw const AccountDeletionCancelled();
+          final ok = await _reauthenticate(context, user);
+          if (!ok) throw const AccountDeletionCancelled();
+          await user.delete();
+        }
+      },
+    );
+  } on CloudCleanupException {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not delete cloud data. Your account and device data were kept. Try again.'),
+        ),
+      );
     }
+    return DeleteAccountResult.failed;
+  } on AccountDeletionCancelled {
+    return DeleteAccountResult.cancelled;
   } on FirebaseAuthException catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cloud data was deleted, but account deletion failed (${e.code}). Sign in again and retry.')),
+      );
     }
     return DeleteAccountResult.failed;
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not delete the account. Nothing was deleted.')),
+        const SnackBar(content: Text('Cloud data was deleted, but account deletion did not finish. Sign in again and retry.')),
       );
     }
     return DeleteAccountResult.failed;

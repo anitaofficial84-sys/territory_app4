@@ -7,10 +7,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
 import 'sync_status.dart';
+import 'progress_merge.dart';
 
 /// Backs activities up to Firestore under users/{uid}/activities so history
 /// survives uninstall, reinstall and a new phone. Local storage stays the
-/// source the UI reads; everything here is best effort and never throws.
+/// source the UI reads. Sync is best effort; account deletion is strict.
 class CloudSync {
   static const _activitiesKey = 'territory_activities_v2';
   static const _ownerKey = 'territory_sync_uid';
@@ -24,12 +25,15 @@ class CloudSync {
 
   static CollectionReference<Map<String, dynamic>>? _col() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('activities');
+    return uid == null ? null : _activitiesCollection(uid);
   }
+
+  static CollectionReference<Map<String, dynamic>> _activitiesCollection(
+    String uid,
+  ) => FirebaseFirestore.instance
+      .collection('users')
+      .doc(uid)
+      .collection('activities');
 
   static String _docId(String id) => id.replaceAll('/', '_');
 
@@ -79,9 +83,12 @@ class CloudSync {
   static Future<void> _syncImpl() async {
     try {
       final user = FirebaseAuth.instance.currentUser;
-      final col = _col();
-      if (user == null || col == null) return;
+      if (user == null) return;
+      final col = _activitiesCollection(user.uid);
       final snap = await col.get(const GetOptions(source: Source.server));
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        throw StateError('Signed-in account changed during sync.');
+      }
       final cloud = <String, Activity>{};
       for (final d in snap.docs) {
         try {
@@ -91,21 +98,31 @@ class CloudSync {
       }
       final prefs = await SharedPreferences.getInstance();
       final owner = prefs.getString(_ownerKey);
-      final local = (owner != null && owner != user.uid)
-          ? <Activity>[]
-          : await ActivityStore.loadAll();
+      final switched = owner != null && owner != user.uid;
+      final local = switched ? <Activity>[] : await ActivityStore.loadAll();
       final merged = <String, Activity>{...cloud};
       unawaited(SyncTracker.markManySynced(cloud.keys));
       for (final a in local) {
         merged[a.id] = a;
-        if (!cloud.containsKey(a.id)) unawaited(pushActivity(a));
       }
       final list = merged.values.toList()
         ..sort((x, y) => x.started.compareTo(y.started));
-      await _syncProgress(prefs, switched: owner != null && owner != user.uid);
+
+      // Do not replace local history or claim a new owner until the new
+      // account's progress has been read and merged successfully.
+      await _syncProgress(prefs, switched: switched, uid: user.uid);
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        throw StateError('Signed-in account changed during sync.');
+      }
       await ActivityStore.replaceAll(list);
+      for (final a in local) {
+        if (!cloud.containsKey(a.id)) unawaited(pushActivity(a));
+      }
       unawaited(WorkoutSync.sync());
-      await prefs.setString(_ownerKey, user.uid);
+      final ownerSaved = await prefs.setString(_ownerKey, user.uid);
+      if (!ownerSaved) {
+        throw StateError('Could not persist the signed-in sync owner.');
+      }
       SyncTracker.clearError();
     } catch (e) {
       SyncTracker.recordError(e);
@@ -114,28 +131,28 @@ class CloudSync {
 
   /// Removes the signed-in user's cloud activities. Must run before the
   /// Firebase account itself is deleted.
-  static Future<void> deleteAll() async {
-    try {
-      await WorkoutSync.deleteAll();
-      final col = _col();
-      if (col == null) return;
-      await _progressDoc()?.delete();
-      final snap = await col.get();
-      for (final d in snap.docs) {
-        await d.reference.delete();
-      }
-    } catch (_) {}
+  static Future<void> deleteAll({String? expectedUid}) async {
+    final uid = expectedUid ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('No signed-in account to delete.');
+
+    // Fail closed: the account must not be deleted unless every cloud
+    // collection has been removed successfully. Retrying is safe after a
+    // partial deletion because already-deleted documents are simply absent.
+    await WorkoutSync.deleteAll(expectedUid: uid);
+    await _progressDoc(uid).delete();
+    final snap = await _activitiesCollection(uid)
+        .get(const GetOptions(source: Source.server));
+    for (final d in snap.docs) {
+      await d.reference.delete();
+    }
   }
 
-  static DocumentReference<Map<String, dynamic>>? _progressDoc() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('state')
-        .doc('progress');
-  }
+  static DocumentReference<Map<String, dynamic>> _progressDoc(String uid) =>
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('state')
+          .doc('progress');
 
   /// Merges territory progress (claimed cells, coins, XP, coin carry
   /// distance) with the cloud copy. Cells are a union; the counters only ever
@@ -145,66 +162,72 @@ class CloudSync {
   static Future<void> _syncProgress(
     SharedPreferences prefs, {
     required bool switched,
+    required String uid,
   }) async {
-    try {
-      final doc = _progressDoc();
-      if (doc == null) return;
-      final snap = await doc.get(const GetOptions(source: Source.server));
-      final data = snap.data() ?? <String, dynamic>{};
-      final cloudCells =
-          (data['cells'] as List?)?.map((e) => e.toString()).toSet() ??
-              <String>{};
-      final cloudCoins = (data['coins'] as num?)?.toInt() ?? 0;
-      final cloudXp = (data['xp'] as num?)?.toInt() ?? 0;
-      final cloudCarry = (data['carry_m'] as num?)?.toDouble() ?? 0.0;
-      final localCells = switched
-          ? <String>{}
-          : (prefs.getStringList(_cellsKey) ?? <String>[]).toSet();
-      final localCoins = switched ? 0 : (prefs.getInt(_coinsKey) ?? 0);
-      final localXp = switched ? 0 : (prefs.getInt(_xpKey) ?? 0);
-      final localCarry = switched ? 0.0 : (prefs.getDouble(_carryKey) ?? 0.0);
-      final cells = <String>{...cloudCells, ...localCells};
-      final coins = math.max(cloudCoins, localCoins);
-      final xp = math.max(cloudXp, localXp);
-      final carry = math.max(cloudCarry, localCarry);
-      await prefs.setStringList(_cellsKey, cells.toList());
-      await prefs.setInt(_coinsKey, coins);
-      await prefs.setInt(_xpKey, xp);
-      await prefs.setDouble(_carryKey, carry);
-      final changed = cells.length != cloudCells.length ||
-          coins != cloudCoins ||
-          xp != cloudXp ||
-          carry != cloudCarry;
-      if (changed) {
-        unawaited(_writeProgress(doc, cells, coins, xp, carry));
-      }
-    } catch (_) {}
-  }
+    final doc = _progressDoc(uid);
+    final merged = await FirebaseFirestore.instance.runTransaction(
+      (transaction) async {
+        final snap = await transaction.get(doc);
+        final data = snap.data() ?? <String, dynamic>{};
+        final result = mergeProgress(
+          cloudCells: (data['cells'] as List?)?.map((e) => e.toString()) ??
+              const <String>[],
+          cloudCoins: (data['coins'] as num?)?.toInt() ?? 0,
+          cloudXp: (data['xp'] as num?)?.toInt() ?? 0,
+          cloudCarry: (data['carry_m'] as num?)?.toDouble() ?? 0.0,
+          localCells: switched
+              ? const <String>[]
+              : (prefs.getStringList(_cellsKey) ?? const <String>[]),
+          localCoins: switched ? 0 : (prefs.getInt(_coinsKey) ?? 0),
+          localXp: switched ? 0 : (prefs.getInt(_xpKey) ?? 0),
+          localCarry: switched ? 0.0 : (prefs.getDouble(_carryKey) ?? 0.0),
+          switched: switched,
+        );
+        final cloudCells =
+            (data['cells'] as List?)?.map((e) => e.toString()).toSet() ??
+                <String>{};
+        final changed = result.cells.length != cloudCells.length ||
+            result.coins != ((data['coins'] as num?)?.toInt() ?? 0) ||
+            result.xp != ((data['xp'] as num?)?.toInt() ?? 0) ||
+            result.carry != ((data['carry_m'] as num?)?.toDouble() ?? 0.0);
+        if (changed) {
+          transaction.set(doc, {
+            'cells': result.cells.toList(),
+            'coins': result.coins,
+            'xp': result.xp,
+            'carry_m': result.carry,
+            'updated_at': FieldValue.serverTimestamp(),
+          });
+        }
+        return result;
+      },
+    );
 
-  static Future<void> _writeProgress(
-    DocumentReference<Map<String, dynamic>> doc,
-    Set<String> cells,
-    int coins,
-    int xp,
-    double carry,
-  ) async {
-    try {
-      await doc.set({
-        'cells': cells.toList(),
-        'coins': coins,
-        'xp': xp,
-        'carry_m': carry,
-        'updated_at': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {}
+    // A failed server read/transaction leaves both the local values and owner
+    // marker untouched. A switched account never imports the previous
+    // account's global local progress keys.
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      throw StateError('Signed-in account changed during progress sync.');
+    }
+    final cellsSaved = await prefs.setStringList(_cellsKey, merged.cells.toList());
+    final coinsSaved = await prefs.setInt(_coinsKey, merged.coins);
+    final xpSaved = await prefs.setInt(_xpKey, merged.xp);
+    final carrySaved = await prefs.setDouble(_carryKey, merged.carry);
+    if (!cellsSaved || !coinsSaved || !xpSaved || !carrySaved) {
+      throw StateError('Could not persist the merged local progress snapshot.');
+    }
   }
 
   /// Uploads progress after an activity is finished. Safe to call without
   /// awaiting.
   static Future<void> pushProgress() async {
     try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
       final prefs = await SharedPreferences.getInstance();
-      await _syncProgress(prefs, switched: false);
+      final owner = prefs.getString(_ownerKey);
+      final switched = owner != null && owner != uid;
+      await _syncProgress(prefs, switched: switched, uid: uid);
     } catch (_) {}
   }
 }

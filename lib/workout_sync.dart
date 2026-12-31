@@ -19,12 +19,15 @@ class WorkoutSync {
 
   static CollectionReference<Map<String, dynamic>>? _col() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('workouts');
+    return uid == null ? null : _collectionForUid(uid);
   }
+
+  static CollectionReference<Map<String, dynamic>> _collectionForUid(
+    String uid,
+  ) => FirebaseFirestore.instance
+      .collection('users')
+      .doc(uid)
+      .collection('workouts');
 
   static String _docId(String id) => Uri.encodeComponent(id);
 
@@ -133,14 +136,13 @@ class WorkoutSync {
 
   /// Removes this account's cloud workouts. Must run before the Firebase
   /// account itself is deleted.
-  static Future<void> deleteAll() async {
-    try {
-      final col = _col();
-      if (col == null) return;
-      final snap = await col.get(const GetOptions(source: Source.server));
-      for (final d in snap.docs) {
-        await d.reference.delete();
-      }
-    } catch (_) {}
+  static Future<void> deleteAll({String? expectedUid}) async {
+    final uid = expectedUid ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('No signed-in account to delete.');
+    final snap = await _collectionForUid(uid)
+        .get(const GetOptions(source: Source.server));
+    for (final d in snap.docs) {
+      await d.reference.delete();
+    }
   }
 }

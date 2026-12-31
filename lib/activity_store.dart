@@ -149,14 +149,13 @@ class ActivityStore {
       if (e is! File) continue;
       final name = e.uri.pathSegments.last;
       if (name == _backupName || (name.endsWith('.json') && !keep.contains(name))) {
-        try {
-          await e.delete();
-        } catch (_) {}
+        await e.delete();
       }
     }
-    try {
-      await (await SharedPreferences.getInstance()).remove(_legacyKey);
-    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.containsKey(_legacyKey) && !await prefs.remove(_legacyKey)) {
+      throw StateError('Could not clear the previous local activity history.');
+    }
   }
 
   /// Removes all saved activities, including the migration backup.
