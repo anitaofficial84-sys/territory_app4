@@ -30,6 +30,7 @@ import 'activity_replay.dart';
 import 'cloud_sync.dart';
 import 'background_guard.dart';
 import 'recording_draft.dart';
+import 'legacy_game_preferences.dart';
 
 const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
 Future<void> main() async {
@@ -40,9 +41,17 @@ Future<void> main() async {
 class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:buildSoftTheme(),home:const AuthGate());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 
-final Future<void> _googleInit = GoogleSignIn.instance.initialize(
-  serverClientId: '309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com',
-);
+Future<void>? _googleInitFuture;
+Future<void> _ensureGoogleInit() {
+  return _googleInitFuture ??= GoogleSignIn.instance
+      .initialize(
+        serverClientId: '309474298503-j2hhjei25m2e2774chl8u1277bkjmi7v.apps.googleusercontent.com',
+      )
+      .catchError((Object error) {
+    _googleInitFuture = null;
+    throw error;
+  });
+}
 
 Future<void> _syncAfterLogin() async {
   try {
@@ -55,10 +64,14 @@ Future<void> _signOutEverywhere() async {
     await CloudSync.sync().timeout(const Duration(seconds: 4), onTimeout: () {});
   } catch (_) {}
   try {
-    await _googleInit;
+    await _ensureGoogleInit();
     await GoogleSignIn.instance.signOut();
   } catch (_) {}
   await FirebaseAuth.instance.signOut();
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await clearLegacyGameWorldPreferences(prefs);
+  } catch (_) {}
 }
 
 class AuthGate extends StatefulWidget {
@@ -145,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  static Future<void> get _googleSignInInitialization => _googleInit;
+  static Future<void> get _googleSignInInitialization => _ensureGoogleInit();
 
   Future<void> _googleLogin() async {
     if (_busy) return;
