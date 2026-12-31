@@ -8,15 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'strength_models.dart';
 
-/// Saves each workout as its own JSON file, in a folder per signed-in
-/// account, so one account never sees another account's workouts on a shared
-/// phone. Workouts stay on this phone for now (no cloud backup yet).
+/// Stores workouts in a folder per signed-in account.
 class WorkoutStore {
   WorkoutStore._();
 
   static Directory? _testDir;
 
-  /// Who owns the workouts being read and written. Replaced in tests.
+  @visibleForTesting
   static String Function() ownerProvider = _defaultOwner;
 
   static String _defaultOwner() {
@@ -40,21 +38,27 @@ class WorkoutStore {
       _testDir ??
       Directory('${(await getApplicationSupportDirectory()).path}/workouts');
 
-  static Future<Directory> _dir() async {
+  static String _owner(String? ownerId) {
+    final owner = ownerId ?? ownerProvider();
+    return owner.isEmpty ? 'local' : owner;
+  }
+
+  static Future<Directory> _dir({String? ownerId}) async {
     final root = await _root();
-    final dir = Directory('${root.path}/${Uri.encodeComponent(ownerProvider())}');
+    final dir = _testDir != null && ownerId == null
+        ? root
+        : Directory('${root.path}/${Uri.encodeComponent(_owner(ownerId))}');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
 
   static String _fileName(String id) => '${Uri.encodeComponent(id)}.json';
 
-  /// All workouts for the current account, oldest first. A damaged file loses
-  /// only that one workout.
-  static Future<List<Workout>> loadAll() async {
+  static Future<List<Workout>> loadAll({String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     final out = <Workout>[];
     try {
-      final dir = await _dir();
+      final dir = await _dir(ownerId: capturedOwner);
       await for (final e in dir.list()) {
         if (e is! File || !e.path.endsWith('.json')) continue;
         try {
@@ -67,58 +71,71 @@ class WorkoutStore {
     return out;
   }
 
-  /// Adds the workout, or replaces the one with the same id.
-  static Future<void> save(Workout w) async {
-    final dir = await _dir();
+  static Future<void> save(Workout w, {String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
+    final dir = await _dir(ownerId: capturedOwner);
     final target = File('${dir.path}/${_fileName(w.id)}');
     final tmp = File('${target.path}.tmp');
     await tmp.writeAsString(jsonEncode(w.toJson()), flush: true);
     await tmp.rename(target.path);
   }
 
-  static Future<void> delete(String id) async {
+  static Future<void> delete(String id, {String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     try {
-      final f = File('${(await _dir()).path}/${_fileName(id)}');
+      final f = File('${(await _dir(ownerId: capturedOwner)).path}/${_fileName(id)}');
       if (await f.exists()) await f.delete();
     } catch (_) {}
   }
 
-  static String get _pendingKey =>
-      'workout_pending_deletes_v1_${Uri.encodeComponent(ownerProvider())}';
+  static String _pendingKeyFor(String owner) =>
+      'workout_pending_deletes_v1_${Uri.encodeComponent(owner)}';
 
-  /// Ids deleted on this phone whose deletion the cloud has not confirmed
-  /// yet. Kept so a sync never brings a deleted workout back.
-  static Future<Set<String>> pendingDeletes() async {
+  static Future<Set<String>> pendingDeletes({String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     try {
       final prefs = await SharedPreferences.getInstance();
-      return (prefs.getStringList(_pendingKey) ?? <String>[]).toSet();
+      return (prefs.getStringList(_pendingKeyFor(capturedOwner)) ?? <String>[]).toSet();
     } catch (_) {
       return <String>{};
     }
   }
 
-  static Future<void> addPendingDelete(String id) async {
-    final ids = (await pendingDeletes())..add(id);
-    await _writePending(ids);
+  static Future<void> addPendingDelete(String id, {String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
+    final ids = (await pendingDeletes(ownerId: capturedOwner))..add(id);
+    await _writePending(ids, ownerId: capturedOwner);
   }
 
-  static Future<void> clearPendingDelete(String id) async {
-    final ids = (await pendingDeletes())..remove(id);
-    await _writePending(ids);
+  static Future<void> clearPendingDelete(String id, {String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
+    final ids = (await pendingDeletes(ownerId: capturedOwner))..remove(id);
+    await _writePending(ids, ownerId: capturedOwner);
   }
 
-  static Future<void> _writePending(Set<String> ids) async {
+  static Future<void> _writePending(Set<String> ids, {String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_pendingKey, ids.toList());
+      await prefs.setStringList(_pendingKeyFor(capturedOwner), ids.toList());
     } catch (_) {}
   }
 
-  /// Removes every account's workouts from this phone (account deletion).
-  static Future<void> clear() async {
+  /// Clears one account's workouts and pending-delete markers. Without an
+  /// owner, retains the legacy behavior of clearing every local account.
+  static Future<void> clear({String? ownerId}) async {
     try {
       final root = await _root();
-      if (await root.exists()) await root.delete(recursive: true);
+      final target = ownerId == null
+          ? root
+          : Directory('${root.path}/${Uri.encodeComponent(_owner(ownerId))}');
+      if (await target.exists()) await target.delete(recursive: true);
     } catch (_) {}
+    if (ownerId != null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_pendingKeyFor(_owner(ownerId)));
+      } catch (_) {}
+    }
   }
 }

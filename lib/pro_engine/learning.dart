@@ -41,10 +41,14 @@ class LearningState {
         'totalFeedback': totalFeedback,
       };
 
-  factory LearningState.fromJson(Map<String, dynamic> j) => LearningState(
-        loadTolerance: (j['loadTolerance'] as num?)?.toDouble() ?? 1.0,
-        tooHardCount: (j['tooHardCount'] as num?)?.toInt() ?? 0,
-        tooEasyCount: (j['tooEasyCount'] as num?)?.toInt() ?? 0,
-        totalFeedback: (j['totalFeedback'] as num?)?.toInt() ?? 0,
-      );
+  factory LearningState.fromJson(Map<String, dynamic> j) {
+    final rawTol = (j['loadTolerance'] as num?)?.toDouble() ?? 1.0;
+    final tol = rawTol.isFinite ? min(1.15, max(0.85, rawTol)) : 1.0;
+    return LearningState(
+      loadTolerance: tol,
+      tooHardCount: max(0, (j['tooHardCount'] as num?)?.toInt() ?? 0),
+      tooEasyCount: max(0, (j['tooEasyCount'] as num?)?.toInt() ?? 0),
+      totalFeedback: max(0, (j['totalFeedback'] as num?)?.toInt() ?? 0),
+    );
+  }
 }

@@ -52,9 +52,13 @@ class _V3FlagshipCardState extends State<V3FlagshipCard> {
 
   String _pace() {
     final p = widget.latest?.avgPaceMinPerKm ?? 0;
-    if (p <= 0) return '--:--';
-    final m = p.floor();
-    final s = ((p - m) * 60).round();
+    if (!p.isFinite || p <= 0) return '--:--';
+    var m = p.floor();
+    var s = ((p - m) * 60).round();
+    if (s >= 60) {
+      m += 1;
+      s = 0;
+    }
     return '$m:${s.toString().padLeft(2, '0')}';
   }
 

@@ -70,4 +70,35 @@ void main() {
     expect(await sync.sync(now: now), 0);
     expect(await store.load(), isEmpty);
   });
+
+
+  test('replaces stale positive health values with a confirmed zero', () async {
+    final store = DailyActivityStore();
+    await store.upsert(DailyActivity(
+      date: DateTime(2026, 11, 23),
+      steps: 9100,
+      distanceKm: 3.5,
+      activeSeconds: 1200,
+      activeCalories: 420,
+      sessions: 1,
+    ));
+    final sync = HealthSync(
+      source: _Fake([
+        HealthDaySummary(
+          date: DateTime(2026, 11, 23),
+          steps: 0,
+          activeCalories: 0,
+        ),
+      ]),
+      store: store,
+    );
+
+    expect(await sync.sync(now: now), 1);
+    final day = await store.forDate(DateTime(2026, 11, 23));
+    expect(day!.steps, 0);
+    expect(day.activeCalories, 0);
+    expect(day.distanceKm, 3.5);
+    expect(day.activeSeconds, 1200);
+    expect(day.sessions, 1);
+  });
 }

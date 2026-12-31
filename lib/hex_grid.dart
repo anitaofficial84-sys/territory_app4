@@ -32,6 +32,9 @@ class HexGrid {
 
   /// Cell id for a position, formatted "q:r".
   static String keyFor(LatLng p) {
+    if (!p.latitude.isFinite || !p.longitude.isFinite) {
+      return '0:0';
+    }
     final x = _toX(p.longitude);
     final y = _toY(p.latitude);
     final q = (_sqrt3 / 3 * x - y / 3) / edge;
