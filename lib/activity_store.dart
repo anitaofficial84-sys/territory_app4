@@ -114,7 +114,7 @@ class ActivityStore {
 
   static Future<Directory> _dir({String? ownerId}) async {
     if (_testDir != null) {
-      if (ownerId == null) return _testDir!;
+      if (ownerId == null || ownerId == ownerProvider()) return _testDir!;
       final scoped = Directory(
         '${_testDir!.path}/${Uri.encodeComponent(_owner(ownerId))}',
       );
