@@ -62,7 +62,8 @@ class GpsEngine {
     }
     final meters=_distance.as(LengthUnit.Meter,previous.position,sample.position);
     final fromAnchor=_distance.as(LengthUnit.Meter,_anchor??previous.position,sample.position);
-    final derivedSpeed=meters/elapsed.inMilliseconds*1000;
+    final elapsedSec=elapsed.inMicroseconds/1000000.0;
+    final derivedSpeed=elapsedSec>0?meters/elapsedSec:0.0;
     final reported=sample.speedMps;
     final hasReported=reported!=null&&reported.isFinite&&reported>=0;
     final effective=hasReported?math.max(derivedSpeed,reported):derivedSpeed;
@@ -121,7 +122,8 @@ class GpsEngine {
   GpsEngineResult? _tryBridgeGap(GpsSample sample,Duration elapsed){
     if(_autoPaused||!_movedRecently()||_anchor==null||_recentSpeedMps<=0||elapsed>_config.maxBridgeGap)return null;
     final meters=_distance.as(LengthUnit.Meter,_anchor!,sample.position);
-    final speed=meters/elapsed.inMilliseconds*1000;
+    final elapsedSec=elapsed.inMicroseconds/1000000.0;
+    final speed=elapsedSec>0?meters/elapsedSec:0.0;
     if(speed<=_config.stationarySpeedMps||speed>_config.maxSpeedMps)return null;
     if(speed<_recentSpeedMps*0.4||speed>_recentSpeedMps*1.5)return null;
     _distanceM+=meters;_movingMs+=elapsed.inMilliseconds;_maxSpeedMps=math.max(_maxSpeedMps,speed);_gapsBridged++;_bridgedM+=meters;

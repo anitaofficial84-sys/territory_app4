@@ -68,7 +68,22 @@ class WorkoutSessionController extends ChangeNotifier {
   Future<void>? _cleanupFuture;
   bool _summaryTransitioned = false;
   bool _readyForSummary = false;
+  bool _disposed = false;
   PlayerState _priorStatus = PlayerState.idle;
+
+  bool get isDisposed => _disposed;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   WorkoutSession get session {
     final s = _session;

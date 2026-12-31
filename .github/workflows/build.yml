@@ -219,6 +219,17 @@ jobs:
           print(f"Permanent release signing configured in {p}.")
           PY
 
+      - name: Set up Node.js for Firebase Emulator tests
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+
+      - name: Install Firebase Emulator test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Firebase Firestore Emulator contract tests
+        run: npm run test:emulator
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
@@ -237,6 +248,15 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --print-certs "$APK"
+
+      - name: Upload successful APK artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: territory-release-apk-${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publish APK to GitHub Release
         if: success() && github.actor != 'dependabot[bot]' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.skip_release != true)
