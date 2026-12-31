@@ -110,9 +110,12 @@ class CloudSync {
         );
         if (!savedPrevious) return;
       }
-      final localProgress = progressOwner == null || progressOwner == user.uid
+      final localProgress = progressOwner == user.uid
           ? _LocalProgress.fromPrefs(prefs)
-          : _loadProgressSnapshot(prefs, user.uid);
+          : progressOwner == null
+              ? (_loadProgressSnapshot(prefs, user.uid) ??
+                  _LocalProgress.fromPrefs(prefs))
+              : _loadProgressSnapshot(prefs, user.uid);
 
       // Do not overwrite the active local progress until the target account's
       // server read/transaction has succeeded.
@@ -344,9 +347,12 @@ class CloudSync {
         );
         if (!archived) return;
       }
-      final local = progressOwner == null || progressOwner == uid
+      final local = progressOwner == uid
           ? _LocalProgress.fromPrefs(prefs)
-          : _loadProgressSnapshot(prefs, uid);
+          : progressOwner == null
+              ? (_loadProgressSnapshot(prefs, uid) ??
+                  _LocalProgress.fromPrefs(prefs))
+              : _loadProgressSnapshot(prefs, uid);
       await _syncProgress(
         prefs,
         expectedUid: uid,
