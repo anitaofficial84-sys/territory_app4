@@ -74,9 +74,13 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
     }
   }
 
+  var cloudCleanupCompleted = false;
   try {
     await deleteCloudThenAuth(
-      deleteCloudData: () => CloudSync.deleteAll(keepSyncPaused: true),
+      deleteCloudData: () async {
+        await CloudSync.deleteAll(keepSyncPaused: true);
+        cloudCleanupCompleted = true;
+      },
       deleteAuthAccount: () async {
         try {
           await user.delete();
@@ -101,16 +105,33 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
     }
     return DeleteAccountResult.failed;
   } on _DeletionCancelled {
+    if (cloudCleanupCompleted && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Account deletion was cancelled after cloud cleanup. Your local data remains on this device.',
+          ),
+        ),
+      );
+    }
     return DeleteAccountResult.cancelled;
   } on FirebaseAuthException catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_message(e, cloudCleanupCompleted: cloudCleanupCompleted))),
+      );
     }
     return DeleteAccountResult.failed;
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not delete the account. Nothing was deleted.')),
+        SnackBar(
+          content: Text(
+            cloudCleanupCompleted
+                ? 'Cloud cleanup completed, but account deletion failed. Your local data remains on this device.'
+                : 'Could not delete the account. Nothing was deleted.',
+          ),
+        ),
       );
     }
     return DeleteAccountResult.failed;
@@ -152,17 +173,23 @@ Future<bool> _reauthenticate(BuildContext context, User user) async {
   return true;
 }
 
-String _message(FirebaseAuthException e) {
+String _message(FirebaseAuthException e, {bool cloudCleanupCompleted = false}) {
   switch (e.code) {
     case 'wrong-password':
     case 'invalid-credential':
-      return 'Wrong password. Nothing was deleted.';
+      return cloudCleanupCompleted
+          ? 'Account deletion failed after cloud cleanup. Your local data remains on this device.'
+          : 'Wrong password. Nothing was deleted.';
     case 'network-request-failed':
-      return 'No internet connection. Try again.';
+      return cloudCleanupCompleted
+          ? 'Account deletion failed after cloud cleanup. Your local data remains on this device.'
+          : 'No internet connection. Try again.';
     case 'user-mismatch':
       return 'Please sign in with the same account to delete it.';
     default:
-      return 'Could not delete the account (${e.code}). Nothing was deleted.';
+      return cloudCleanupCompleted
+          ? 'Could not delete the account (${e.code}). Cloud cleanup completed; local data remains.'
+          : 'Could not delete the account (${e.code}). Nothing was deleted.';
   }
 }
 
