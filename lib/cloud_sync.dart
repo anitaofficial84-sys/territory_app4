@@ -58,7 +58,9 @@ class CloudSync {
   /// so the state stays "waiting" until the server confirms it.
   static Future<void> pushActivity(Activity a, {String? ownerId}) async {
     final uid = ownerId ?? FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    if (uid == null ||
+        _deletingUid == uid ||
+        FirebaseAuth.instance.currentUser?.uid != uid) return;
     try {
       final col = _colFor(uid);
       await SyncTracker.markPending(a.id);
@@ -75,13 +77,17 @@ class CloudSync {
   }
 
   static Future<void>? _syncFuture;
+  static String? _deletingUid;
 
   /// Merges cloud and local history for the signed-in user and uploads
   /// anything the cloud does not have yet. If another account was last used
   /// on this phone, its local history is not mixed into this account.
-  static Future<void> sync() => _syncFuture ??= _syncImpl().whenComplete(() {
-        _syncFuture = null;
-      });
+  static Future<void> sync() {
+    if (_deletingUid != null) return Future<void>.value();
+    return _syncFuture ??= _syncImpl().whenComplete(() {
+      _syncFuture = null;
+    });
+  }
 
   static Future<void> _syncImpl() async {
     try {
@@ -108,19 +114,22 @@ class CloudSync {
         switched: switched,
         expectedUid: user.uid,
       )) return;
-      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
+          _deletingUid == user.uid) return;
 
       final local = switched
           ? <Activity>[]
           : await ActivityStore.loadAll(ownerId: user.uid);
-      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
+          _deletingUid == user.uid) return;
       final merged = <String, Activity>{...cloud};
       for (final a in local) {
         merged[a.id] = a;
       }
       final list = merged.values.toList()
         ..sort((x, y) => x.started.compareTo(y.started));
-      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
+          _deletingUid == user.uid) return;
       await ActivityStore.replaceAll(list, ownerId: user.uid);
       if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
       await prefs.setString(_ownerKey, user.uid);
@@ -131,7 +140,10 @@ class CloudSync {
           if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
         }
       }
-      unawaited(WorkoutSync.sync());
+      if (_deletingUid != user.uid &&
+          FirebaseAuth.instance.currentUser?.uid == user.uid) {
+        unawaited(WorkoutSync.sync());
+      }
       SyncTracker.clearError();
     } catch (e) {
       SyncTracker.recordError(e);
@@ -140,35 +152,58 @@ class CloudSync {
 
   /// Removes the signed-in user's cloud activities. Must run before the
   /// Firebase account itself is deleted.
-  static Future<void> deleteAll() async {
+  static Future<void> deleteAll({bool keepSyncPaused = false}) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       throw StateError('A signed-in account is required for cloud deletion.');
     }
-    final col = _colFor(uid);
-    final progress = _progressDocFor(uid);
-
-    await WorkoutSync.deleteAll(ownerId: uid);
-    if (FirebaseAuth.instance.currentUser?.uid != uid) {
-      throw StateError('The signed-in account changed during cloud deletion.');
+    if (_deletingUid != null && _deletingUid != uid) {
+      throw StateError('Another account deletion is already in progress.');
     }
-    await progress.delete();
-    if (FirebaseAuth.instance.currentUser?.uid != uid) {
-      throw StateError('The signed-in account changed during cloud deletion.');
-    }
-    final snap = await col.get(const GetOptions(source: Source.server));
-    for (var offset = 0; offset < snap.docs.length; offset += 450) {
+    _deletingUid = uid;
+    var completed = false;
+    try {
+      final running = _syncFuture;
+      if (running != null) await running;
       if (FirebaseAuth.instance.currentUser?.uid != uid) {
         throw StateError('The signed-in account changed during cloud deletion.');
       }
-      final batch = FirebaseFirestore.instance.batch();
-      final end = offset + 450 < snap.docs.length
-          ? offset + 450
-          : snap.docs.length;
-      for (final doc in snap.docs.sublist(offset, end)) {
-        batch.delete(doc.reference);
+      final col = _colFor(uid);
+      final progress = _progressDocFor(uid);
+      await WorkoutSync.deleteAll(ownerId: uid, keepSyncPaused: true);
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('The signed-in account changed during cloud deletion.');
       }
-      await batch.commit();
+      await progress.delete();
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('The signed-in account changed during cloud deletion.');
+      }
+      final snap = await col.get(const GetOptions(source: Source.server));
+      for (var offset = 0; offset < snap.docs.length; offset += 450) {
+        if (FirebaseAuth.instance.currentUser?.uid != uid) {
+          throw StateError('The signed-in account changed during cloud deletion.');
+        }
+        final batch = FirebaseFirestore.instance.batch();
+        final end = offset + 450 < snap.docs.length
+            ? offset + 450
+            : snap.docs.length;
+        for (final doc in snap.docs.sublist(offset, end)) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+      }
+      completed = true;
+    } finally {
+      if (!completed || !keepSyncPaused) releaseDeletionLock(uid);
+    }
+  }
+
+  /// Releases the sync pause after Firebase account deletion succeeds or
+  /// the caller aborts the account-deletion flow.
+  static void releaseDeletionLock(String ownerId) {
+    if (_deletingUid == ownerId) {
+      _deletingUid = null;
+      WorkoutSync.releaseDeletionLock(ownerId);
     }
   }
 
@@ -264,7 +299,7 @@ class CloudSync {
   static Future<void> pushProgress() async {
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
+      if (uid == null || _deletingUid == uid) return;
       final prefs = await SharedPreferences.getInstance();
       if (FirebaseAuth.instance.currentUser?.uid != uid) return;
       await _syncProgress(prefs, switched: false, expectedUid: uid);
