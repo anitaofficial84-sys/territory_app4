@@ -152,7 +152,7 @@ String _message(FirebaseAuthException e) {
     case 'user-mismatch':
       return 'Please sign in with the same account to delete it.';
     default:
-      return 'Could not delete the account (\${e.code}). Nothing was deleted.';
+      return 'Could not delete the account (${e.code}). Nothing was deleted.';
   }
 }
 

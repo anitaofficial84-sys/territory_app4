@@ -70,14 +70,14 @@ void main() {
     expect(list.map((x) => x.id), ['old1', 'old2']);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('territory_activities_v2'), isNull);
-    expect(File('\${dir.path}/_legacy_backup.txt').existsSync(), isTrue);
+    expect(File('${dir.path}/_legacy_backup.txt').existsSync(), isTrue);
     await ActivityStore.add(_a('new', t0.add(const Duration(days: 2))));
     expect((await ActivityStore.loadAll()).length, 3);
   });
 
   test('a damaged file is skipped and the rest still load', () async {
     await ActivityStore.add(_a('a', t0));
-    File('\${dir.path}/broken.json').writeAsStringSync('{not json');
+    File('${dir.path}/broken.json').writeAsStringSync('{not json');
     final list = await ActivityStore.loadAll();
     expect(list.map((x) => x.id), ['a']);
   });
@@ -96,7 +96,7 @@ void main() {
     await ActivityStore.loadAll();
     await ActivityStore.replaceAll([_a('cloud', t0.add(const Duration(days: 1)))]);
     expect((await ActivityStore.loadAll()).map((x) => x.id), ['cloud']);
-    expect(File('\${dir.path}/_legacy_backup.txt').existsSync(), isFalse);
+    expect(File('${dir.path}/_legacy_backup.txt').existsSync(), isFalse);
   });
 
   test('each account reads and replaces only its own activity folder', () async {

@@ -55,7 +55,7 @@ class ActivityStore {
 
   static Future<Directory> _root() async {
     final dir = _testDir ??
-        Directory('\${(await getApplicationSupportDirectory()).path}/activities');
+        Directory('${(await getApplicationSupportDirectory()).path}/activities');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
@@ -87,22 +87,22 @@ class ActivityStore {
     final owner = previousOwner == null || previousOwner.isEmpty
         ? fallbackOwner
         : previousOwner;
-    final target = Directory('\${root.path}/\${Uri.encodeComponent(owner)}');
+    final target = Directory('${root.path}/${Uri.encodeComponent(owner)}');
     await target.create(recursive: true);
-    final conflicts = Directory('\${root.path}/_unscoped_migration_backup');
+    final conflicts = Directory('${root.path}/_unscoped_migration_backup');
 
     await for (final entry in root.list()) {
       if (entry is! File) continue;
       final name = entry.uri.pathSegments.last;
-      final destination = File('\${target.path}/$name');
+      final destination = File('${target.path}/$name');
       if (!await destination.exists()) {
         await entry.rename(destination.path);
       } else {
         await conflicts.create(recursive: true);
-        var backup = File('\${conflicts.path}/$name');
+        var backup = File('${conflicts.path}/$name');
         var suffix = 1;
         while (await backup.exists()) {
-          backup = File('\${conflicts.path}/$name.$suffix');
+          backup = File('${conflicts.path}/$name.$suffix');
           suffix++;
         }
         await entry.rename(backup.path);
@@ -116,7 +116,7 @@ class ActivityStore {
     if (_testDir != null) {
       if (ownerId == null) return _testDir!;
       final scoped = Directory(
-        '\${_testDir!.path}/\${Uri.encodeComponent(_owner(ownerId))}',
+        '${_testDir!.path}/${Uri.encodeComponent(_owner(ownerId))}',
       );
       if (!await scoped.exists()) await scoped.create(recursive: true);
       return scoped;
@@ -124,16 +124,16 @@ class ActivityStore {
     final root = await _root();
     final owner = _owner(ownerId);
     await _ensureScopedRoot(root, fallbackOwner: owner);
-    final dir = Directory('\${root.path}/\${Uri.encodeComponent(owner)}');
+    final dir = Directory('${root.path}/${Uri.encodeComponent(owner)}');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
 
-  static String _fileName(String id) => '\${Uri.encodeComponent(id)}.json';
+  static String _fileName(String id) => '${Uri.encodeComponent(id)}.json';
 
   static Future<void> _write(Directory dir, Activity a) async {
-    final target = File('\${dir.path}/\${_fileName(a.id)}');
-    final tmp = File('\${target.path}.tmp');
+    final target = File('${dir.path}/${_fileName(a.id)}');
+    final tmp = File('${target.path}.tmp');
     await tmp.writeAsString(jsonEncode(a.toJson()), flush: true);
     await tmp.rename(target.path);
   }
@@ -165,7 +165,7 @@ class ActivityStore {
         legacy = <Activity>[];
       }
       final dir = await _dir(ownerId: ownerId);
-      await File('\${dir.path}/$_backupName').writeAsString(raw, flush: true);
+      await File('${dir.path}/$_backupName').writeAsString(raw, flush: true);
       for (final a in legacy) {
         await _write(dir, a);
       }
@@ -203,7 +203,7 @@ class ActivityStore {
     await _ensureMigrated(ownerId: ownerId);
     try {
       final dir = await _dir(ownerId: ownerId);
-      if (await File('\${dir.path}/\${_fileName(id)}').exists()) return true;
+      if (await File('${dir.path}/${_fileName(id)}').exists()) return true;
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getString(_legacyKey) == null) return false;
@@ -213,7 +213,7 @@ class ActivityStore {
   static Future<void> add(Activity a, {String? ownerId}) async {
     await _ensureMigrated(ownerId: ownerId);
     final dir = await _dir(ownerId: ownerId);
-    if (await File('\${dir.path}/\${_fileName(a.id)}').exists()) return;
+    if (await File('${dir.path}/${_fileName(a.id)}').exists()) return;
     await _write(dir, a);
   }
 
