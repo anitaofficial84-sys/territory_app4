@@ -150,8 +150,10 @@ class ActivityStore {
     return out;
   }
 
-  static Future<void> _ensureMigrated({String? ownerId}) =>
-      _migration ??= _migrate(ownerId: ownerId);
+  static Future<void> _ensureMigrated({String? ownerId}) {
+    final capturedOwner = _owner(ownerId);
+    return _migration ??= _migrate(ownerId: capturedOwner);
+  }
 
   static Future<void> _migrate({String? ownerId}) async {
     try {
@@ -164,7 +166,7 @@ class ActivityStore {
       } catch (_) {
         legacy = <Activity>[];
       }
-      final dir = await _dir(ownerId: ownerId);
+      final dir = await _dir(ownerId: capturedOwner);
       await File('${dir.path}/$_backupName').writeAsString(raw, flush: true);
       for (final a in legacy) {
         await _write(dir, a);
@@ -181,10 +183,11 @@ class ActivityStore {
   }
 
   static Future<List<Activity>> loadAll({String? ownerId}) async {
-    await _ensureMigrated(ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    await _ensureMigrated(ownerId: capturedOwner);
     final byId = <String, Activity>{};
     try {
-      for (final a in await _readDisk(await _dir(ownerId: ownerId))) {
+      for (final a in await _readDisk(await _dir(ownerId: capturedOwner))) {
         byId[a.id] = a;
       }
     } catch (_) {}
@@ -200,9 +203,10 @@ class ActivityStore {
   }
 
   static Future<bool> contains(String id, {String? ownerId}) async {
-    await _ensureMigrated(ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    await _ensureMigrated(ownerId: capturedOwner);
     try {
-      final dir = await _dir(ownerId: ownerId);
+      final dir = await _dir(ownerId: capturedOwner);
       if (await File('${dir.path}/${_fileName(id)}').exists()) return true;
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
@@ -211,8 +215,9 @@ class ActivityStore {
   }
 
   static Future<void> add(Activity a, {String? ownerId}) async {
-    await _ensureMigrated(ownerId: ownerId);
-    final dir = await _dir(ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    await _ensureMigrated(ownerId: capturedOwner);
+    final dir = await _dir(ownerId: capturedOwner);
     if (await File('${dir.path}/${_fileName(a.id)}').exists()) return;
     await _write(dir, a);
   }
@@ -221,8 +226,9 @@ class ActivityStore {
     Iterable<Activity> items, {
     String? ownerId,
   }) async {
-    await _ensureMigrated(ownerId: ownerId);
-    final dir = await _dir(ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    await _ensureMigrated(ownerId: capturedOwner);
+    final dir = await _dir(ownerId: capturedOwner);
     for (final a in items) {
       await _write(dir, a);
     }
@@ -234,7 +240,7 @@ class ActivityStore {
     String? ownerId,
   }) async {
     await _ensureMigrated(ownerId: ownerId);
-    final dir = await _dir(ownerId: ownerId);
+    final dir = await _dir(ownerId: capturedOwner);
     final keep = items.map((a) => _fileName(a.id)).toSet();
     for (final a in items) {
       await _write(dir, a);
@@ -260,7 +266,7 @@ class ActivityStore {
   static Future<void> clear({String? ownerId}) async {
     try {
       if (ownerId != null) {
-        final dir = await _dir(ownerId: ownerId);
+        final dir = await _dir(ownerId: capturedOwner);
         if (await dir.exists()) await dir.delete(recursive: true);
       } else {
         final root = await _root();

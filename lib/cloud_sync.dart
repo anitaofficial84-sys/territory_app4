@@ -107,7 +107,6 @@ class CloudSync {
       }
       final prefs = await SharedPreferences.getInstance();
       final owner = prefs.getString(_ownerKey);
-      final switched = owner != null && owner != user.uid;
       final progressOwner = prefs.getString(_progressOwnerKey) ?? owner;
       if (progressOwner != null && progressOwner != user.uid) {
         final savedPrevious = await _saveProgressSnapshot(
@@ -346,7 +345,16 @@ class CloudSync {
       if (uid == null || _deletingUid == uid) return;
       final prefs = await SharedPreferences.getInstance();
       if (FirebaseAuth.instance.currentUser?.uid != uid) return;
-      final progressOwner = prefs.getString(_progressOwnerKey);
+      final progressOwner =
+          prefs.getString(_progressOwnerKey) ?? prefs.getString(_ownerKey);
+      if (progressOwner != null && progressOwner != uid) {
+        final archived = await _saveProgressSnapshot(
+          prefs,
+          progressOwner,
+          _LocalProgress.fromPrefs(prefs),
+        );
+        if (!archived) return;
+      }
       final local = progressOwner == null || progressOwner == uid
           ? _LocalProgress.fromPrefs(prefs)
           : _loadProgressSnapshot(prefs, uid);
@@ -399,6 +407,8 @@ Future<bool> _saveProgressSnapshot(
   String uid,
   _LocalProgress progress,
 ) async {
+  final marker = _progressSnapshotKey(uid, 'saved');
+  await prefs.setBool(marker, false);
   final cells = await prefs.setStringList(
     _progressSnapshotKey(uid, 'cells'),
     progress.cells.toList(),
@@ -407,7 +417,7 @@ Future<bool> _saveProgressSnapshot(
   final xp = await prefs.setInt(_progressSnapshotKey(uid, 'xp'), progress.xp);
   final carry = await prefs.setDouble(_progressSnapshotKey(uid, 'carry'), progress.carryMeters);
   if (!cells || !coins || !xp || !carry) return false;
-  return prefs.setBool(_progressSnapshotKey(uid, 'saved'), true);
+  return prefs.setBool(marker, true);
 }
 
 Future<void> _restoreProgressPrefs(

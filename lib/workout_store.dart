@@ -55,9 +55,10 @@ class WorkoutStore {
   static String _fileName(String id) => '${Uri.encodeComponent(id)}.json';
 
   static Future<List<Workout>> loadAll({String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     final out = <Workout>[];
     try {
-      final dir = await _dir(ownerId: ownerId);
+      final dir = await _dir(ownerId: capturedOwner);
       await for (final e in dir.list()) {
         if (e is! File || !e.path.endsWith('.json')) continue;
         try {
@@ -71,7 +72,8 @@ class WorkoutStore {
   }
 
   static Future<void> save(Workout w, {String? ownerId}) async {
-    final dir = await _dir(ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    final dir = await _dir(ownerId: capturedOwner);
     final target = File('${dir.path}/${_fileName(w.id)}');
     final tmp = File('${target.path}.tmp');
     await tmp.writeAsString(jsonEncode(w.toJson()), flush: true);
@@ -79,8 +81,9 @@ class WorkoutStore {
   }
 
   static Future<void> delete(String id, {String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     try {
-      final f = File('${(await _dir(ownerId: ownerId)).path}/${_fileName(id)}');
+      final f = File('${(await _dir(ownerId: capturedOwner)).path}/${_fileName(id)}');
       if (await f.exists()) await f.delete();
     } catch (_) {}
   }
@@ -91,28 +94,32 @@ class WorkoutStore {
   static String get _pendingKey => _pendingKeyFor(_owner(null));
 
   static Future<Set<String>> pendingDeletes({String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     try {
       final prefs = await SharedPreferences.getInstance();
-      return (prefs.getStringList(_pendingKeyFor(_owner(ownerId))) ?? <String>[]).toSet();
+      return (prefs.getStringList(_pendingKeyFor(capturedOwner)) ?? <String>[]).toSet();
     } catch (_) {
       return <String>{};
     }
   }
 
   static Future<void> addPendingDelete(String id, {String? ownerId}) async {
-    final ids = (await pendingDeletes(ownerId: ownerId))..add(id);
-    await _writePending(ids, ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    final ids = (await pendingDeletes(ownerId: capturedOwner))..add(id);
+    await _writePending(ids, ownerId: capturedOwner);
   }
 
   static Future<void> clearPendingDelete(String id, {String? ownerId}) async {
-    final ids = (await pendingDeletes(ownerId: ownerId))..remove(id);
-    await _writePending(ids, ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    final ids = (await pendingDeletes(ownerId: capturedOwner))..remove(id);
+    await _writePending(ids, ownerId: capturedOwner);
   }
 
   static Future<void> _writePending(Set<String> ids, {String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_pendingKeyFor(_owner(ownerId)), ids.toList());
+      await prefs.setStringList(_pendingKeyFor(capturedOwner), ids.toList());
     } catch (_) {}
   }
 
