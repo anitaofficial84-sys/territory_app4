@@ -1,0 +1,13 @@
+{
+  "name": "territory-firebase-emulator-contract-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:emulator": "firebase emulators:exec --only firestore --project territory-emulator-test \"node test/emulator/firestore_contract.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^14.22.0"
+  }
+}
