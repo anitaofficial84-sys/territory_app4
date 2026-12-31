@@ -1,5 +1,6 @@
 import 'ui_kit.dart';
 import 'strength_screen.dart';
+import 'exercise_guide_screen.dart';
 import 'activity_store.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -36,7 +37,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
   runApp(const TerritoryApp());
 }
-class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Soft.skyDeep),scaffoldBackgroundColor:Soft.bg,appBarTheme:const AppBarTheme(backgroundColor:Soft.bg,foregroundColor:Soft.ink,elevation:0,scrolledUnderElevation:0)),home:const AuthGate());}
+class TerritoryApp extends StatelessWidget{const TerritoryApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'TERRITORY',debugShowCheckedModeBanner:false,theme:buildSoftTheme(),home:const AuthGate());}
 ThemeData _dark()=>ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF090D12),colorScheme:const ColorScheme.dark(primary:Color(0xFFB8F36B),secondary:Color(0xFF72D6C5),surface:Color(0xFF121922)),useMaterial3:true);
 
 final Future<void> _googleInit = GoogleSignIn.instance.initialize(
@@ -1395,6 +1396,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Log sets, reps and weight',
                   () => Navigator.of(c).push(MaterialPageRoute(
                       builder: (_) => const StrengthScreen()))),
+              const SizedBox(height: 10),
+              _menu(
+                  Icons.accessibility_new_rounded,
+                  Soft.lime,
+                  'Exercise guides',
+                  'Animated form, muscles and common mistakes',
+                  () => Navigator.of(c).push(MaterialPageRoute(
+                      builder: (_) => const ExerciseGuideListScreen()))),
               const SizedBox(height: 10),
               _menu(Icons.logout_rounded, Soft.pill, 'Log out', '', () async {
                 await _signOutEverywhere();

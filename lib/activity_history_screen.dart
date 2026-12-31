@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'activity_model.dart';
 import 'cloud_sync.dart';
+import 'ui_kit.dart';
 import 'sync_status.dart';
 
 class ActivityHistoryScreen extends StatefulWidget {
@@ -60,7 +61,30 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
         ],
       ),
       body: activities.isEmpty
-          ? const Center(child: Text('No saved activities yet.'))
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 36,
+                      backgroundColor: Soft.sky,
+                      foregroundColor: Soft.skyDeep,
+                      child: Icon(Icons.directions_run, size: 36),
+                    ),
+                    SizedBox(height: 16),
+                    Text('No saved activities yet',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 6),
+                    Text('Record your first run and it will show up here.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Soft.muted)),
+                  ],
+                ),
+              ),
+            )
           : ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: activities.length,
@@ -69,7 +93,10 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                 final a = activities[activities.length - 1 - i];
                 return Card(elevation: 0, child: ListTile(
                   onTap: () => widget.onOpen(a),
-                  leading: const CircleAvatar(child: Icon(Icons.directions_run)),
+                  leading: const CircleAvatar(
+                    backgroundColor: Soft.sky,
+                    foregroundColor: Soft.skyDeep,
+                    child: Icon(Icons.directions_run)),
                   title: Text('${a.distanceKm.toStringAsFixed(2)} km • ${a.sport}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +105,9 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                       SyncStatusChip(activityId: a.id),
                     ],
                   ),
-                  trailing: Text('+${a.newCells} cells'),
+                  trailing: Text('+${a.newCells} cells',
+                      style: const TextStyle(
+                          color: Soft.skyDeep, fontWeight: FontWeight.w700)),
                 ));
               },
             ),
