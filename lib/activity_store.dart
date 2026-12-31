@@ -156,6 +156,7 @@ class ActivityStore {
   }
 
   static Future<void> _migrate({String? ownerId}) async {
+    final capturedOwner = _owner(ownerId);
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_legacyKey);
@@ -166,7 +167,8 @@ class ActivityStore {
       } catch (_) {
         legacy = <Activity>[];
       }
-      final dir = await _dir(ownerId: capturedOwner);
+      final migrationOwner = prefs.getString(_lastOwnerKey) ?? capturedOwner;
+      final dir = await _dir(ownerId: migrationOwner);
       await File('${dir.path}/$_backupName').writeAsString(raw, flush: true);
       for (final a in legacy) {
         await _write(dir, a);
@@ -192,7 +194,8 @@ class ActivityStore {
       }
     } catch (_) {}
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(_legacyKey);
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_legacyKey);
       final legacyOwner = prefs.getString(_lastOwnerKey);
       if (raw != null && (legacyOwner == null || legacyOwner == capturedOwner)) {
         for (final a in decodeActivities(raw)) {
