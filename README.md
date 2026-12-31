@@ -25,7 +25,7 @@ The original idea was a Strava-style game where the places you run become territ
 - Foreground-service tracking is untested on many phones; Xiaomi/Oppo etc. may need battery optimisation turned off.
 - Follow the OpenStreetMap tile usage policy before any public launch.
 - Custom exercises are device-local only and are not backed up to cloud.
-- Workout Player (Phase 2) is under development on a separate branch and is not part of the current release.
+- Workout Player engine is merged to `main`; persistence integration is pending (2A.4), and Strength Tracker launch integration is not yet present. The Player is not yet available as an end-to-end workout flow.
 
 ## Layout
 ```
