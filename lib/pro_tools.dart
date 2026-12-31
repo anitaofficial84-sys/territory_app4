@@ -273,6 +273,8 @@ class _ToolsSectionState extends State<ToolsSection> {
     final goal = _goal;
     final now = DateTime.now();
     return Card(
+      color: Colors.white,
+      elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

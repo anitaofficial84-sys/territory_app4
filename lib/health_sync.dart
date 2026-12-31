@@ -73,13 +73,14 @@ class HealthSync {
     final fetched = await source.fetchDays(start, end);
     final byDay = <DateTime, DailyActivity>{
       for (final d in await store.load())
-        DateTime(d.date.year, d.date.month, d.date.day): d,
+        DateTime(d.date.toLocal().year, d.date.toLocal().month, d.date.toLocal().day): d,
     };
 
     var changed = 0;
     for (final s in fetched) {
       if (!isPlausible(s)) continue;
-      final day = DateTime(s.date.year, s.date.month, s.date.day);
+      final localDate = s.date.toLocal();
+      final day = DateTime(localDate.year, localDate.month, localDate.day);
       final previous = byDay[day];
       if (previous == null && s.steps == 0 && s.activeCalories == 0) continue;
       final merged = mergeDay(previous, s);

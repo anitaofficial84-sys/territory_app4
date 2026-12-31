@@ -1,6 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'custom_exercise_store.dart';
+import 'custom_exercise_form.dart';
+import 'exercise.dart';
+import 'exercise_picker.dart';
+import 'exercise_lookup.dart';
+import 'unclassified_chip.dart';
 
 import 'strength_models.dart';
 import 'strength_stats.dart';
@@ -27,6 +35,7 @@ class _StrengthScreenState extends State<StrengthScreen> {
   List<Workout> _workouts = const [];
   bool _loading = true;
   bool _syncing = false;
+  Set<String> _unclassifiedNames = const {};
 
   @override
   void initState() {
@@ -52,8 +61,12 @@ class _StrengthScreenState extends State<StrengthScreen> {
   Future<void> _reload() async {
     final list = await WorkoutStore.loadAll();
     if (!mounted) return;
+    final unclassified = findUnclassified(
+      list.expand((w) => w.exercises.map((e) => e.name)),
+    );
     setState(() {
       _workouts = list;
+      _unclassifiedNames = unclassified;
       _loading = false;
     });
   }
@@ -192,6 +205,10 @@ class _StrengthScreenState extends State<StrengthScreen> {
                     ),
                     const SizedBox(height: 12),
                     _prCard(unit),
+                    if (_unclassifiedNames.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      UnclassifiedChip(unclassifiedNames: _unclassifiedNames),
+                    ],
                     const SizedBox(height: 8),
                     if (recent.isEmpty)
                       const Padding(
@@ -267,13 +284,21 @@ class _ExerciseDraft {
 }
 
 class WorkoutEditorScreen extends StatefulWidget {
-  const WorkoutEditorScreen({super.key, this.existing, required this.others});
+  const WorkoutEditorScreen({
+    super.key,
+    this.existing,
+    required this.others,
+    this.customExerciseStoreFactory,
+  });
 
   /// The workout being edited, or null for a new one.
   final Workout? existing;
 
   /// Every other saved workout, used for suggestions, prefill and records.
   final List<Workout> others;
+
+  @visibleForTesting
+  final CustomExerciseStore Function(String userId)? customExerciseStoreFactory;
 
   @override
   State<WorkoutEditorScreen> createState() => _WorkoutEditorScreenState();
@@ -283,7 +308,6 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   final List<_ExerciseDraft> _drafts = [];
   final DateTime _opened = DateTime.now();
   late final WeightUnit _unit = UnitPrefs.unit.value;
-  late final List<String> _knownNames = displayNames(widget.others).values.toList();
 
   @override
   void initState() {
@@ -351,31 +375,142 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     });
   }
 
-  void _pickName(_ExerciseDraft d, String name) {
-    setState(() {
-      d.name.text = name;
-      final blank = d.sets.length == 1 &&
-          d.sets.first.weight.text.isEmpty &&
-          d.sets.first.reps.text.isEmpty;
-      if (blank) {
-        d.sets.first.dispose();
-        d.sets
-          ..clear()
-          ..add(_prefilled(_lastSetFor(name)));
-      }
-    });
+  String _currentUserId() {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid ?? 'local';
+    } catch (_) {
+      return 'local';
+    }
   }
 
-  List<String> _suggestions(_ExerciseDraft d) {
-    final typed = normalizeExerciseName(d.name.text);
-    if (typed.isEmpty) return const [];
-    return _knownNames
-        .where((n) {
-          final k = normalizeExerciseName(n);
-          return k != typed && k.contains(typed);
-        })
-        .take(4)
-        .toList();
+  CustomExerciseStore _customStoreFor(String userId) =>
+      widget.customExerciseStoreFactory?.call(userId) ??
+      CustomExerciseStore(userId: userId);
+
+  Future<void> _openExercisePicker(_ExerciseDraft draft) async {
+    final store = _customStoreFor(_currentUserId());
+    var customExercises = await store.load();
+    if (!mounted) return;
+
+    final selected = await showModalBottomSheet<Exercise>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          Future<void> refreshCustomExercises() async {
+            final refreshed = await store.load();
+            if (!sheetContext.mounted) return;
+            setSheetState(() => customExercises = refreshed);
+          }
+
+          Future<void> addCustomExercise() async {
+            final saved = await showModalBottomSheet<bool>(
+              context: sheetContext,
+              isScrollControlled: true,
+              builder: (_) => CustomExerciseForm(
+                validateName: (name) =>
+                    validateCustomExerciseName(name, customExercises),
+                onSave: (name, muscle, equipment) async {
+                  final id = await store.generateId(name);
+                  await store.add(Exercise.custom(
+                    id: id,
+                    name: name,
+                    primaryMuscle: muscle,
+                    equipment: equipment,
+                  ));
+                },
+              ),
+            );
+            if (saved == true) await refreshCustomExercises();
+          }
+
+          Future<void> editCustomExercise(Exercise exercise) async {
+            final saved = await showModalBottomSheet<bool>(
+              context: sheetContext,
+              isScrollControlled: true,
+              builder: (_) => CustomExerciseForm(
+                initialExercise: exercise,
+                validateName: (name) => validateCustomExerciseName(
+                  name,
+                  customExercises,
+                  excludeId: exercise.id,
+                ),
+                onSave: (name, muscle, equipment) async {
+                  await store.update(Exercise.custom(
+                    id: exercise.id,
+                    name: name,
+                    primaryMuscle: muscle,
+                    secondaryMuscles: exercise.secondaryMuscles,
+                    equipment: equipment,
+                    aliases: exercise.aliases,
+                  ));
+                },
+              ),
+            );
+            if (saved == true) await refreshCustomExercises();
+          }
+
+          Future<void> deleteCustomExercise(Exercise exercise) async {
+            final confirmed = await showDialog<bool>(
+              context: sheetContext,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Delete custom exercise?'),
+                content: Text('Delete ${exercise.name} from your exercise list?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    child: const Text('Delete'),
+                  ),
+                ],
+              ),
+            );
+            if (!sheetContext.mounted || confirmed != true) return;
+            try {
+              await store.remove(exercise.id);
+            } catch (_) {
+              if (!sheetContext.mounted) return;
+              ScaffoldMessenger.maybeOf(sheetContext)?.showSnackBar(
+                const SnackBar(content: Text('Could not delete this exercise. Try again.')),
+              );
+              return;
+            }
+            await refreshCustomExercises();
+          }
+
+          return FractionallySizedBox(
+            heightFactor: 0.85,
+            child: ExercisePicker(
+              customExercises: customExercises,
+              onSelected: (exercise) =>
+                  Navigator.of(sheetContext).pop(exercise),
+              onAddCustom: addCustomExercise,
+              onEditCustom: editCustomExercise,
+              onDeleteCustom: deleteCustomExercise,
+            ),
+          );
+        },
+      ),
+    );
+
+    if (selected != null && mounted) {
+      setState(() {
+        draft.name.text = selected.name;
+        final blank = draft.sets.length == 1 &&
+            draft.sets.first.weight.text.isEmpty &&
+            draft.sets.first.reps.text.isEmpty;
+        if (blank) {
+          draft.sets.first.dispose();
+          draft.sets
+            ..clear()
+            ..add(_prefilled(_lastSetFor(selected.name)));
+        }
+      });
+    }
   }
 
   double? _parse(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
@@ -528,7 +663,6 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   }
 
   Widget _exerciseCard(_ExerciseDraft d) {
-    final suggestions = _suggestions(d);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -540,10 +674,12 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 Expanded(
                   child: TextField(
                     controller: d.name,
-                    textCapitalization: TextCapitalization.sentences,
-                    onChanged: (_) => setState(() {}),
+                    readOnly: true,
+                    onTap: () => _openExercisePicker(d),
                     decoration: const InputDecoration(
                       labelText: 'Exercise',
+                      hintText: 'Choose an exercise',
+                      suffixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -558,17 +694,6 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 ),
               ],
             ),
-            if (suggestions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final n in suggestions)
-                      ActionChip(label: Text(n), onPressed: () => _pickName(d, n)),
-                  ],
-                ),
-              ),
             const SizedBox(height: 8),
             const Text('Tick the box for a warm-up set. RPE is optional (1 to 10).'),
             for (var i = 0; i < d.sets.length; i++) _setRow(d, i),

@@ -353,6 +353,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
           ],
           selected: <int>{_days},
           onSelectionChanged: (s) => setState(() => _days = s.first),
+          style: ButtonStyle(
+            side: MaterialStateProperty.resolveWith<BorderSide?>((states) =>
+                BorderSide(
+                    color: states.contains(MaterialState.selected)
+                        ? Soft.skyDeep.withOpacity(.35)
+                        : const Color(0xFFE2EAF0))),
+            backgroundColor: MaterialStateProperty.resolveWith<Color?>((states) =>
+                states.contains(MaterialState.selected) ? Soft.sky : Colors.white),
+            foregroundColor: MaterialStateProperty.all(Soft.ink),
+          ),
         ),
         const SizedBox(height: 14),
         Row(children: [

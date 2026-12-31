@@ -69,7 +69,7 @@ class DailyActivity {
     final day = DateTime(date.year, date.month, date.day);
     final matching = activities.where((a) {
       final d = DateTime(a.started.year, a.started.month, a.started.day);
-      return d == day;
+      return a.isMeaningful && d == day;
     }).toList();
 
     return DailyActivity(

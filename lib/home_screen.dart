@@ -1,3 +1,4 @@
+import 'activity_bridge.dart';
 import 'activity_store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'custom_goals.dart';
@@ -12,9 +13,9 @@ import 'performance_snapshot.dart';
 import 'phase2_runtime.dart';
 import 'territory_v3_flagship.dart';
 
-const _green = Color(0xFF12A150);
-const _greenDark = Color(0xFF087A3D);
-const _softGreen = Color(0xFFEAF8EF);
+const _blue = Color(0xFF2B8FB8);
+const _blueDark = Color(0xFF216E8C);
+const _softBlue = Color(0xFFEAF5FA);
 const _ink = Color(0xFF14191F);
 const _muted = Color(0xFF6B7280);
 const _line = Color(0xFFE5E7EB);
@@ -49,7 +50,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  List<Activity> _activities = <Activity>[];
+  List<Activity> _activities = <Activity>[]; // meaningful recordings only (stats, streak, last activity)
+  List<Activity> _allActivities = <Activity>[]; // everything that was saved (history)
   int _cells = 0;
   int _coins = 0;
   int _xp = 0;
@@ -77,11 +79,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final p = await SharedPreferences.getInstance();
+      final loadedActivities = await ActivityStore.loadAll();
       if (!mounted) return;
       PerformanceSnapshot? performance;
       PathSuggestion? suggestion;
       Challenge? challenge;
       var challengeProgress = 0.0;
+      try {
+        // Rebuild the per-day aggregates so recordings that no longer count (under 50 m) leave the score.
+        await DailyActivityBridge.recordSaved(loadedActivities);
+      } catch (_) {}
       try {
         performance = await Phase2Runtime.snapshot();
         suggestion = await Phase2Runtime.suggestion();
@@ -99,10 +106,10 @@ class _HomeScreenState extends State<HomeScreen> {
       } catch (_) {
         // Keep the default weekly goal.
       }
-      final loadedActivities = await ActivityStore.loadAll();
       if (!mounted) return;
       setState(() {
-        _activities = loadedActivities;
+        _allActivities = loadedActivities;
+        _activities = loadedActivities.where((a) => a.isMeaningful).toList();
         _activityLoadFailed = false;
         _cells = (p.getStringList(_cellsKey) ?? <String>[]).length;
         _coins = p.getInt(_coinsKey) ?? 0;
@@ -227,12 +234,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final latest = _activities.isEmpty ? null : _activities.last;
     return Scaffold(
       backgroundColor: _bg,
-      body: RefreshIndicator(
-        color: _green,
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 30),
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: _blue,
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 48),
           children: [
             _header(),
             const SizedBox(height: 14),
@@ -250,13 +258,13 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             V3FlagshipCard(latest: latest, territoryCells: _cells, coins: _coins, onOpenMap: widget.onOpenMap),
             const SizedBox(height: 18),
-            _section('Last Activity', 'View details',
-                () => widget.onOpenHistory(_activities)),
+            _cardHeader('Last Activity'),
             const SizedBox(height: 8),
             latest == null ? _emptyActivity() : _activityCard(latest),
             const SizedBox(height: 18),
             _achievementGoalRow(),
           ],
+          ),
         ),
       ),
     );
@@ -270,14 +278,16 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hello, ' + first + ' \u{1F44B}',
-                  style: const TextStyle(
+              const Text('Dashboard',
+                  style: TextStyle(
                       fontSize: 14,
                       color: _muted,
                       fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              const Text('Dashboard',
-                  style: TextStyle(
+              Text('Hello, ' + first + ' \u{1F44B}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                       fontSize: 30,
                       height: 1.05,
                       fontWeight: FontWeight.w900,
@@ -286,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         _darkCircle(Icons.calendar_month_rounded,
-            () => widget.onOpenHistory(_activities)),
+            () => widget.onOpenHistory(_allActivities)),
       ],
     );
   }
@@ -454,13 +464,13 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 72,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: _softGreen,
-              border: Border.all(color: _green, width: 3),
+              color: _softBlue,
+              border: Border.all(color: _blue, width: 3),
             ),
             child: Center(
               child: Text(_initials,
                   style: TextStyle(
-                      color: _greenDark,
+                      color: _blueDark,
                       fontSize: 21,
                       fontWeight: FontWeight.w900)),
             ),
@@ -501,9 +511,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: LinearProgressIndicator(
                     value: Progression.progress(_xp),
                     minHeight: 7,
-                    backgroundColor: _softGreen,
+                    backgroundColor: _softBlue,
                     valueColor:
-                        const AlwaysStoppedAnimation<Color>(_green),
+                        const AlwaysStoppedAnimation<Color>(_blue),
                   ),
                 )],
               ],
@@ -558,14 +568,14 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.insights_rounded, color: _green, size: 23),
+              const Icon(Icons.insights_rounded, color: _blue, size: 23),
               const SizedBox(width: 7),
               const Expanded(
                 child: Text('Performance Path',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
               ),
               Text(p.trend.toUpperCase(),
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _greenDark)),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _blueDark)),
             ],
           ),
           const SizedBox(height: 12),
@@ -583,7 +593,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: _softGreen, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: _softBlue, borderRadius: BorderRadius.circular(14)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -599,11 +609,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(challenge.title + '  •  ' +
-                    (_challengeProgress * 100).round().toString() + '%',
+                child: Text('Challenge: ' + challenge.title,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ink)),
               ),
-              Text(challenge.target.toString(),
+              Text(_challengeLabel(challenge),
                   style: const TextStyle(fontSize: 11, color: _muted)),
             ],
           ),
@@ -614,12 +623,26 @@ class _HomeScreenState extends State<HomeScreen> {
               value: _challengeProgress,
               minHeight: 7,
               backgroundColor: _line,
-              valueColor: const AlwaysStoppedAnimation<Color>(_green),
+              valueColor: const AlwaysStoppedAnimation<Color>(_blue),
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _challengeLabel(Challenge c) {
+    final unit = switch (c.metric) {
+      ChallengeMetric.steps => 'steps',
+      ChallengeMetric.distanceKm => 'km',
+      ChallengeMetric.activeMinutes => 'min',
+      ChallengeMetric.activeDays => 'days',
+    };
+    String num(double v) {
+      final r = (v * 10).round() / 10;
+      return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toStringAsFixed(1);
+    }
+    return num(_challengeProgress * c.target) + ' / ' + num(c.target) + ' ' + unit;
   }
 
   Widget _phaseMetric(String value, String label) {
@@ -637,7 +660,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _weeklyCard() {
-    final progress = (_weekKm / _weeklyGoalKm).clamp(0.0, 1.0);
+    final progress = _weeklyGoalKm <= 0
+        ? 0.0
+        : (_weekKm / _weeklyGoalKm).clamp(0.0, 1.0);
     final today = DateUtils.dateOnly(DateTime.now());
     final labels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -650,7 +675,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               const Icon(Icons.local_fire_department_rounded,
-                  color: _green, size: 23),
+                  color: _blue, size: 23),
               const SizedBox(width: 7),
               const Expanded(
                 child: Text('Your Activity This Week',
@@ -660,7 +685,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: _ink)),
               ),
               TextButton(
-                onPressed: () => widget.onOpenHistory(_activities),
+                onPressed: () => widget.onOpenHistory(_allActivities),
                 style: TextButton.styleFrom(
                     foregroundColor: _ink, padding: EdgeInsets.zero),
                 child: const Text('View details'),
@@ -713,9 +738,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 final km = _week
                     .where((a) => DateUtils.dateOnly(a.started) == date)
                     .fold<double>(0, (s, a) => s + a.distanceKm);
-                final maxKm = _week.fold<double>(
-                    1, (max, a) => a.distanceKm > max ? a.distanceKm : max);
-                final h = km == 0 ? 7.0 : 9 + (km / maxKm) * 43;
+                final maxKm = List.generate(7, (j) {
+                  final d = today.subtract(Duration(days: 6 - j));
+                  return _week
+                      .where((a) => DateUtils.dateOnly(a.started) == d)
+                      .fold<double>(0, (s, a) => s + a.distanceKm);
+                }).fold<double>(1, (max, v) => v > max ? v : max);
+                final h = km <= 0 ? 7.0 : (9 + (km / maxKm) * 43).clamp(9.0, 52.0);
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -798,7 +827,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _darkCircle(Icons.map_rounded, widget.onOpenMap, size: 60),
         const SizedBox(width: 10),
         _darkCircle(Icons.bar_chart_rounded,
-            () => widget.onOpenHistory(_activities),
+            () => widget.onOpenHistory(_allActivities),
             size: 60),
       ],
     );
@@ -847,11 +876,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icons.directions_run_rounded),
                       ),
                       Positioned(
-                        left: 15,
+                        left: 12,
+                        right: 12,
                         bottom: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(.62),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                             Text(a.sport,
                                 style: const TextStyle(
                                     color: Colors.white,
@@ -870,7 +907,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700),
                             ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -900,10 +938,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const Text('View activity',
                       style: TextStyle(
-                          color: _greenDark,
+                          color: _blueDark,
                           fontSize: 12,
                           fontWeight: FontWeight.w900)),
-                  const Icon(Icons.chevron_right, color: _greenDark),
+                  const Icon(Icons.chevron_right, color: _blueDark),
                 ],
               ),
             ),
@@ -948,7 +986,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _cardHeader('Achievements', 'See all',
-                    () => widget.onOpenHistory(_activities)),
+                    () => widget.onOpenHistory(_allActivities), true),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -983,9 +1021,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           CircularProgressIndicator(
                             value: goal,
                             strokeWidth: 7,
-                            backgroundColor: _softGreen,
+                            backgroundColor: _softBlue,
                             valueColor:
-                                const AlwaysStoppedAnimation<Color>(_green),
+                                const AlwaysStoppedAnimation<Color>(_blue),
                           ),
                           Text((goal * 100).round().toString() + '%',
                               style: const TextStyle(
@@ -1011,9 +1049,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: LinearProgressIndicator(
                               value: goal,
                               minHeight: 5,
-                              backgroundColor: _softGreen,
+                              backgroundColor: _softBlue,
                               valueColor:
-                                  const AlwaysStoppedAnimation<Color>(_green),
+                                  const AlwaysStoppedAnimation<Color>(_blue),
                             ),
                           ),
                         ],
@@ -1029,25 +1067,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _cardHeader(String title, [String? action, VoidCallback? onTap]) {
+  Widget _cardHeader(String title, [String? action, VoidCallback? onTap, bool compact = false]) {
     return Row(
       children: [
-        Text(title,
-            style: const TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w900, color: _ink)),
-        const Spacer(),
-        if (action != null && onTap != null)
+        Expanded(
+          child: Text(title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w900, color: _ink)),
+        ),
+        if (action != null && onTap != null) ...[
+          const SizedBox(width: 8),
           InkWell(
             onTap: onTap,
             child: Row(
               children: [
-                Text(action,
-                    style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w800)),
-                const Icon(Icons.chevron_right, size: 15),
+                if (!compact)
+                  Text(action,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800)),
+                Icon(Icons.chevron_right, size: compact ? 20 : 15, semanticLabel: action),
               ],
             ),
           ),
+        ],
       ],
     );
   }
@@ -1060,8 +1104,8 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 39,
             height: 39,
             decoration:
-                const BoxDecoration(color: _softGreen, shape: BoxShape.circle),
-            child: Icon(icon, color: _greenDark, size: 20),
+                const BoxDecoration(color: _softBlue, shape: BoxShape.circle),
+            child: Icon(icon, color: _blueDark, size: 20),
           ),
           const SizedBox(height: 4),
           Text(value,
@@ -1082,9 +1126,9 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 56,
             height: 56,
             decoration: const BoxDecoration(
-                color: _softGreen, shape: BoxShape.circle),
+                color: _softBlue, shape: BoxShape.circle),
             child: const Icon(Icons.directions_run_rounded,
-                color: _green, size: 27),
+                color: _blue, size: 27),
           ),
           const SizedBox(height: 9),
           const Text('No activities yet',
@@ -1102,7 +1146,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Start Activity'),
             style: FilledButton.styleFrom(
-                backgroundColor: _green, foregroundColor: Colors.white),
+                backgroundColor: _blue, foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -1200,7 +1244,7 @@ class _RoutePainter extends CustomPainter {
           metrics.last.getTangentForOffset(metrics.last.length);
       if (first != null) {
         canvas.drawCircle(first.position, 8, Paint()..color = Colors.white);
-        canvas.drawCircle(first.position, 5, Paint()..color = _green);
+        canvas.drawCircle(first.position, 5, Paint()..color = _blue);
       }
       if (last != null) {
         canvas.drawCircle(last.position, 8, Paint()..color = Colors.white);

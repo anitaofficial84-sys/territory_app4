@@ -32,7 +32,7 @@ void main() {
   });
 
   tearDown(() {
-    ActivityStore.useDirectoryForTest(null);
+    ActivityStore.resetForTest();
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 
@@ -93,13 +93,36 @@ void main() {
       'territory_activities_v2': encodeActivities([_a('mine', t0)]),
     });
     ActivityStore.useDirectoryForTest(dir);
-    await ActivityStore.loadAll(); // migrates and writes the backup
+    await ActivityStore.loadAll();
     await ActivityStore.replaceAll([_a('cloud', t0.add(const Duration(days: 1)))]);
     expect((await ActivityStore.loadAll()).map((x) => x.id), ['cloud']);
     expect(File('${dir.path}/_legacy_backup.txt').existsSync(), isFalse);
   });
 
-  test('clear removes everything', () async {
+  test('each account reads and replaces only its own activity folder', () async {
+    await ActivityStore.add(_a('same-id', t0), ownerId: 'account-a');
+    await ActivityStore.add(_a('same-id', t0.add(const Duration(days: 1))), ownerId: 'account-b');
+
+    expect((await ActivityStore.loadAll(ownerId: 'account-a')).single.started, t0);
+    expect((await ActivityStore.loadAll(ownerId: 'account-b')).single.started,
+        t0.add(const Duration(days: 1)));
+
+    await ActivityStore.replaceAll([_a('b-cloud', t0)], ownerId: 'account-b');
+    expect((await ActivityStore.loadAll(ownerId: 'account-a')).single.id, 'same-id');
+    expect((await ActivityStore.loadAll(ownerId: 'account-b')).single.id, 'b-cloud');
+  });
+
+  test('clearing one account preserves another account activity history', () async {
+    await ActivityStore.add(_a('a', t0), ownerId: 'account-a');
+    await ActivityStore.add(_a('b', t0), ownerId: 'account-b');
+
+    await ActivityStore.clear(ownerId: 'account-a');
+
+    expect(await ActivityStore.loadAll(ownerId: 'account-a'), isEmpty);
+    expect((await ActivityStore.loadAll(ownerId: 'account-b')).single.id, 'b');
+  });
+
+  test('clear removes everything in the legacy test directory', () async {
     SharedPreferences.setMockInitialValues({
       'territory_activities_v2': encodeActivities([_a('a', t0)]),
     });

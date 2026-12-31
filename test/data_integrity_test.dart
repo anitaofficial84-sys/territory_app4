@@ -68,4 +68,63 @@ void main() {
 
     expect(DataIntegrity.isValidActivity(activity), isFalse);
   });
+
+
+  test('rejects activity end timestamps too far in the future', () {
+    final now = DateTime(2026, 12, 1, 12);
+    final activity = Activity(
+      id: 'future-end',
+      sport: 'Run',
+      started: DateTime(2026, 12, 1, 11),
+      ended: now.add(const Duration(minutes: 6)),
+      distanceKm: 1,
+      elapsedSeconds: 600,
+      movingSeconds: 500,
+      elevationGainM: 10,
+      maxSpeedKmh: 12,
+      newCells: 0,
+      points: const [],
+    );
+    expect(DataIntegrity.isValidActivity(activity, now: now), isFalse);
+  });
+
+  test('rejects GPS points outside their activity time window', () {
+    final now = DateTime(2026, 12, 1, 12);
+    Activity makeActivity(DateTime pointTime) => Activity(
+      id: 'time-window',
+      sport: 'Run',
+      started: DateTime(2026, 12, 1, 11),
+      ended: DateTime(2026, 12, 1, 11, 30),
+      distanceKm: 1,
+      elapsedSeconds: 1800,
+      movingSeconds: 1600,
+      elevationGainM: 10,
+      maxSpeedKmh: 12,
+      newCells: 0,
+      points: [
+        ActivityPoint(
+          lat: 28.6,
+          lng: 77.2,
+          time: pointTime,
+          accuracy: 5,
+          altitude: 0,
+        ),
+      ],
+    );
+
+    expect(
+      DataIntegrity.isValidActivity(
+        makeActivity(DateTime(2026, 12, 1, 10, 54)),
+        now: now,
+      ),
+      isFalse,
+    );
+    expect(
+      DataIntegrity.isValidActivity(
+        makeActivity(DateTime(2026, 12, 1, 11, 36)),
+        now: now,
+      ),
+      isFalse,
+    );
+  });
 }

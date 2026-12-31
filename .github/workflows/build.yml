@@ -2,6 +2,17 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_release:
+        description: "Skip APK release publishing"
+        required: false
+        default: false
+        type: boolean
+      retention_cleanup:
+        description: "Explicitly approve retention deletion"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [main]
   pull_request:
@@ -39,7 +50,25 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: false
+          cache: true
+
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.yaml') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
+      - name: Cache Gradle packages and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml', '.github/workflows/build.yml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Prepare Android project (keeps manifest and configures Firebase)
         run: |
@@ -190,6 +219,17 @@ jobs:
           print(f"Permanent release signing configured in {p}.")
           PY
 
+      - name: Set up Node.js for Firebase Emulator tests
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+
+      - name: Install Firebase Emulator test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Firebase Firestore Emulator contract tests
+        run: npm run test:emulator
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
@@ -199,8 +239,6 @@ jobs:
       - name: Build APK
         run: |
           set -o pipefail
-          flutter clean
-          flutter pub get
           flutter build apk --release --no-shrink --no-tree-shake-icons 2>&1 | tee build.log
 
       - name: Print APK signing certificate fingerprints
@@ -211,8 +249,17 @@ jobs:
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --print-certs "$APK"
 
+      - name: Upload successful APK artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: territory-release-apk-${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Publish APK to GitHub Release
-        if: success() && github.actor != 'dependabot[bot]'
+        if: success() && github.actor != 'dependabot[bot]' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.skip_release != true)
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -228,12 +275,112 @@ jobs:
             --prerelease \
             --title "Build ${{ github.run_number }} ($BUILD_REF)" \
             --notes "APK from workflow run ${{ github.run_id }}"
-          # Keep only the 5 newest build-* releases so storage never grows.
-          gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' \
-            | while read -r old; do
-                gh release delete "$old" --repo "${{ github.repository }}" --cleanup-tag --yes
-              done
+
+      - name: Preview release retention candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f protected-releases.txt || { echo "ERROR: protected-releases.txt is missing."; exit 1; }
+          mapfile -t protected < <(
+            sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
+                -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                protected-releases.txt
+          )
+          if (( ${#protected[@]} == 0 )); then
+            echo "ERROR: protected-releases.txt must contain at least one release tag."
+            exit 1
+          fi
+          declare -A seen=()
+          for tag in "${protected[@]}"; do
+            if [[ ! "$tag" =~ ^build-[0-9]+$ ]]; then
+              echo "ERROR: invalid protected release tag: $tag"
+              exit 1
+            fi
+            if [[ -n "${seen[$tag]+x}" ]]; then
+              echo "ERROR: duplicate protected release tag: $tag"
+              exit 1
+            fi
+            seen[$tag]=1
+          done
+          releases_json="$(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,createdAt)"
+          for tag in "${protected[@]}"; do
+            if ! jq -e --arg tag "$tag" 'any(.[]; .tagName == $tag)' <<< "$releases_json" >/dev/null; then
+              echo "ERROR: protected release does not exist: $tag"
+              exit 1
+            fi
+          done
+          protected_json="$(printf '%s\n' "${protected[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          candidates="$(jq -r --argjson protected "$protected_json" '
+            [.[] |
+              select(.tagName | startswith("build-")) |
+              select(.tagName as $tag | ($protected | index($tag) | not))
+            ] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName
+          ' <<< "$releases_json")"
+          echo "Protected releases: ${protected[*]}"
+          echo "Retention candidates (preview only; no deletion):"
+          if [[ -z "$candidates" ]]; then
+            echo "None"
+          else
+            printf '%s\n' "$candidates"
+          fi
+
+      - name: Delete approved retention candidates
+        if: success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.retention_cleanup == true && inputs.skip_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f protected-releases.txt || { echo "ERROR: protected-releases.txt is missing."; exit 1; }
+          mapfile -t protected < <(
+            sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
+                -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                protected-releases.txt
+          )
+          if (( ${#protected[@]} == 0 )); then
+            echo "ERROR: protected-releases.txt must contain at least one release tag."
+            exit 1
+          fi
+          declare -A seen=()
+          for tag in "${protected[@]}"; do
+            if [[ ! "$tag" =~ ^build-[0-9]+$ ]]; then
+              echo "ERROR: invalid protected release tag: $tag"
+              exit 1
+            fi
+            if [[ -n "${seen[$tag]+x}" ]]; then
+              echo "ERROR: duplicate protected release tag: $tag"
+              exit 1
+            fi
+            seen[$tag]=1
+          done
+          releases_json="$(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,createdAt)"
+          for tag in "${protected[@]}"; do
+            if ! jq -e --arg tag "$tag" 'any(.[]; .tagName == $tag)' <<< "$releases_json" >/dev/null; then
+              echo "ERROR: protected release does not exist: $tag"
+              exit 1
+            fi
+          done
+          protected_json="$(printf '%s\n' "${protected[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          candidates="$(jq -r --argjson protected "$protected_json" '
+            [.[] |
+              select(.tagName | startswith("build-")) |
+              select(.tagName as $tag | ($protected | index($tag) | not))
+            ] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName
+          ' <<< "$releases_json")"
+          echo "Approved cleanup candidates (recomputed):"
+          if [[ -z "$candidates" ]]; then
+            echo "None; nothing to delete."
+            exit 0
+          fi
+          printf '%s\n' "$candidates"
+          while IFS= read -r old; do
+            [[ -n "$old" ]] || continue
+            if [[ " ${protected[*]} " == *" $old "* ]]; then
+              echo "ERROR: refusing to delete protected release: $old"
+              exit 1
+            fi
+            gh release delete "$old" --repo "${{ github.repository }}" --cleanup-tag --yes
+          done <<< "$candidates"
 
       - name: Upload build log
         if: failure()
