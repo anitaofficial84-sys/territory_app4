@@ -168,7 +168,7 @@ class ActivityStore {
         legacy = <Activity>[];
       }
       final migrationOwner = prefs.getString(_lastOwnerKey) ?? capturedOwner;
-      final dir = await _dir(ownerId: migrationOwner);
+      final dir = await _dir(ownerId: _testDir == null ? migrationOwner : null);
       await File('${dir.path}/$_backupName').writeAsString(raw, flush: true);
       for (final a in legacy) {
         await _write(dir, a);
