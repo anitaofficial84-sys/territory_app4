@@ -1,5 +1,19 @@
 # Changelog
 
+## Planned — 2A.4 (not yet implemented)
+
+### Workout Player persistence — limitations when 2A.4 ships
+
+These limitations apply **only when** Workout Player persistence
+(2A.4) is implemented:
+
+- An in-progress workout may be lost if Android terminates the
+  app process before the workout is saved. Process-death recovery
+  is deferred to Phase 2.
+- Screen-off/background behavior is not yet protected by a
+  dedicated workout wakelock guarantee. This will be addressed
+  in a future phase.
+
 ## Unreleased
 - Home: the Achievements card title no longer truncates; the Performance Path challenge row now reads like the Insights challenges (for example 1 / 5 days) instead of a second percentage.
 - Recordings under 50 m: Finish asks before saving them, and they are not counted in Home stats, streak, Last Activity or the consistency score. Older short recordings stop counting too.
