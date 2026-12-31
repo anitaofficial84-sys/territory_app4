@@ -370,7 +370,8 @@ class CloudSync {
         localProgress: local,
       );
     } catch (_) {}
-  }}
+  }
+}
 
 class _LocalProgress {
   const _LocalProgress({
