@@ -25,7 +25,11 @@ class GpsSmoother {
   /// Feeds one raw fix and returns the smoothed (lat, lng).
   (double, double) update(
       double lat, double lng, double accuracyM, DateTime time) {
-    final acc = math.max(accuracyM, 1.0);
+    if (!lat.isFinite || !lng.isFinite) {
+      return (_lat ?? 0.0, _lng ?? 0.0);
+    }
+    final safeAcc = accuracyM.isFinite && accuracyM > 0 ? accuracyM : 1.0;
+    final acc = math.max(safeAcc, 1.0);
     final ms = time.millisecondsSinceEpoch;
     if (_lat == null || _lng == null || _variance < 0) {
       _lat = lat;

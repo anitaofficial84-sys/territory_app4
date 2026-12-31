@@ -279,14 +279,16 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hello, ' + first + ' \u{1F44B}',
-                  style: const TextStyle(
+              const Text('Dashboard',
+                  style: TextStyle(
                       fontSize: 14,
                       color: _muted,
                       fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              const Text('Dashboard',
-                  style: TextStyle(
+              Text('Hello, ' + first + ' \u{1F44B}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                       fontSize: 30,
                       height: 1.05,
                       fontWeight: FontWeight.w900,
@@ -659,7 +661,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _weeklyCard() {
-    final progress = (_weekKm / _weeklyGoalKm).clamp(0.0, 1.0);
+    final progress = _weeklyGoalKm <= 0
+        ? 0.0
+        : (_weekKm / _weeklyGoalKm).clamp(0.0, 1.0);
     final today = DateUtils.dateOnly(DateTime.now());
     final labels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -735,9 +739,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 final km = _week
                     .where((a) => DateUtils.dateOnly(a.started) == date)
                     .fold<double>(0, (s, a) => s + a.distanceKm);
-                final maxKm = _week.fold<double>(
-                    1, (max, a) => a.distanceKm > max ? a.distanceKm : max);
-                final h = km == 0 ? 7.0 : 9 + (km / maxKm) * 43;
+                final maxKm = List.generate(7, (j) {
+                  final d = today.subtract(Duration(days: 6 - j));
+                  return _week
+                      .where((a) => DateUtils.dateOnly(a.started) == d)
+                      .fold<double>(0, (s, a) => s + a.distanceKm);
+                }).fold<double>(1, (max, v) => v > max ? v : max);
+                final h = km <= 0 ? 7.0 : (9 + (km / maxKm) * 43).clamp(9.0, 52.0);
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,

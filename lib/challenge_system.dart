@@ -1,5 +1,6 @@
 import 'daily_activity.dart';
 import 'performance_snapshot.dart';
+import 'security/data_integrity.dart';
 
 enum ChallengeMetric { steps, distanceKm, activeMinutes, activeDays }
 
@@ -31,6 +32,7 @@ class Challenge {
     // duplicate legacy entries are not double counted (same as PerformanceEngine).
     final byDay = <DateTime, DailyActivity>{};
     for (final d in history) {
+      if (!DataIntegrity.isValidDailyActivity(d)) continue;
       final day = DateTime(d.date.year, d.date.month, d.date.day);
       if (!day.isBefore(start) && !day.isAfter(end)) {
         byDay[day] = d;

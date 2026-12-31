@@ -43,9 +43,12 @@ class TimerService {
   /// Starts one periodic ticker. Repeated calls are harmless.
   void start() {
     if (_disposed || _timer != null) return;
+    final safeTickMs = tickMs < 1 ? 1 : tickMs;
     _timer = Timer.periodic(
-      Duration(milliseconds: tickMs),
-      (_) => controller.tick(),
+      Duration(milliseconds: safeTickMs),
+      (_) {
+        if (!controller.isDisposed) controller.tick();
+      },
     );
   }
 

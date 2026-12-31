@@ -121,6 +121,14 @@ class SyncTracker {
     version.value++;
   }
 
+  /// Clears all cached sync states (for example on sign-out or account deletion).
+  static void reset() {
+    _states.clear();
+    _loaded = false;
+    lastError = null;
+    version.value++;
+  }
+
   static Future<void> _set(String id, SyncState s) async {
     await load();
     _states[id] = s;
