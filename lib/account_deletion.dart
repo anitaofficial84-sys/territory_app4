@@ -11,8 +11,8 @@ import 'sync_status.dart';
 
 enum DeleteAccountResult { deleted, cancelled, failed }
 
-/// Asks for confirmation, ensures recent authentication if needed, deletes
-/// cloud data and the Firebase account, then clears all local data.
+/// Deletes cloud data and the Firebase account, then clears this account's
+/// local activity and workout files.
 Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
@@ -28,7 +28,7 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
     builder: (ctx) => AlertDialog(
       title: const Text('Delete account?'),
       content: const Text(
-        'This permanently deletes your Territory account and clears all data '
+        'This permanently deletes your Territory account and clears its data '
         'stored on this device (activities, goals, plan data). It cannot be undone.\n\n'
         'If you have a Pro subscription, cancel it separately in Google Play.',
       ),
@@ -47,8 +47,6 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   if (confirmed != true) return DeleteAccountResult.cancelled;
   if (!context.mounted) return DeleteAccountResult.cancelled;
 
-  // Re-authenticate proactively if the last sign-in is older than 4 minutes
-  // so we don't wipe Firestore data before discovering `requires-recent-login`.
   final lastSignIn = user.metadata.lastSignInTime;
   final needsFreshLogin = lastSignIn == null ||
       DateTime.now().difference(lastSignIn) > const Duration(minutes: 4);
@@ -73,7 +71,7 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
 
   try {
     await CloudSync.deleteAll().timeout(const Duration(seconds: 30));
-  } catch (e) {
+  } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -115,8 +113,8 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   } catch (_) {}
   final prefs = await SharedPreferences.getInstance();
   await prefs.clear();
-  await ActivityStore.clear();
-  await WorkoutStore.clear();
+  await ActivityStore.clear(ownerId: user.uid);
+  await WorkoutStore.clear(ownerId: user.uid);
   await RecordingDraft.clear();
   SyncTracker.reset();
   if (context.mounted) {
@@ -154,7 +152,7 @@ String _message(FirebaseAuthException e) {
     case 'user-mismatch':
       return 'Please sign in with the same account to delete it.';
     default:
-      return 'Could not delete the account (${e.code}). Nothing was deleted.';
+      return 'Could not delete the account (\${e.code}). Nothing was deleted.';
   }
 }
 
