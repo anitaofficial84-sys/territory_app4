@@ -243,7 +243,8 @@ class ActivityStore {
     List<Activity> items, {
     String? ownerId,
   }) async {
-    await _ensureMigrated(ownerId: ownerId);
+    final capturedOwner = _owner(ownerId);
+    await _ensureMigrated(ownerId: capturedOwner);
     final dir = await _dir(ownerId: capturedOwner);
     final keep = items.map((a) => _fileName(a.id)).toSet();
     for (final a in items) {
