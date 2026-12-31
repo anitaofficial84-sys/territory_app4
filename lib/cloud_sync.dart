@@ -23,13 +23,15 @@ class CloudSync {
   // in the cloud copy only. The copy on the phone keeps every point.
   static const _maxPoints = 6000;
 
+  static CollectionReference<Map<String, dynamic>> _colFor(String uid) =>
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('activities');
+
   static CollectionReference<Map<String, dynamic>>? _col() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('activities');
+    return uid == null ? null : _colFor(uid);
   }
 
   static String _docId(String id) => id.replaceAll('/', '_');
@@ -54,17 +56,21 @@ class CloudSync {
   /// Uploads one finished activity and records its backup state. Safe to call
   /// without awaiting: Firestore queues the write while the phone is offline,
   /// so the state stays "waiting" until the server confirms it.
-  static Future<void> pushActivity(Activity a) async {
+  static Future<void> pushActivity(Activity a, {String? ownerId}) async {
+    final uid = ownerId ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || FirebaseAuth.instance.currentUser?.uid != uid) return;
     try {
-      final col = _col();
-      if (col == null) return;
+      final col = _colFor(uid);
       await SyncTracker.markPending(a.id);
-      col.doc(_docId(a.id)).set(_toDoc(a)).then(
-            (_) => SyncTracker.markSynced(a.id),
-            onError: (Object e) => SyncTracker.markFailed(a.id, e),
-          );
+      if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+      await col.doc(_docId(a.id)).set(_toDoc(a));
+      if (FirebaseAuth.instance.currentUser?.uid == uid) {
+        await SyncTracker.markSynced(a.id);
+      }
     } catch (e) {
-      unawaited(SyncTracker.markFailed(a.id, e));
+      if (FirebaseAuth.instance.currentUser?.uid == uid) {
+        await SyncTracker.markFailed(a.id, e);
+      }
     }
   }
 
@@ -80,9 +86,10 @@ class CloudSync {
   static Future<void> _syncImpl() async {
     try {
       final user = FirebaseAuth.instance.currentUser;
-      final col = _col();
-      if (user == null || col == null) return;
+      if (user == null) return;
+      final col = _colFor(user.uid);
       final snap = await col.get(const GetOptions(source: Source.server));
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
       final cloud = <String, Activity>{};
       for (final d in snap.docs) {
         try {
@@ -96,10 +103,17 @@ class CloudSync {
 
       // Fail closed: do not replace local history or claim the new owner until
       // the new account's progress has been read successfully from the server.
-      if (!await _syncProgress(prefs, switched: switched)) return;
+      if (!await _syncProgress(
+        prefs,
+        switched: switched,
+        expectedUid: user.uid,
+      )) return;
       if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
 
-      final local = switched ? <Activity>[] : await ActivityStore.loadAll();
+      final local = switched
+          ? <Activity>[]
+          : await ActivityStore.loadAll(ownerId: user.uid);
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
       final merged = <String, Activity>{...cloud};
       for (final a in local) {
         merged[a.id] = a;
@@ -107,11 +121,15 @@ class CloudSync {
       final list = merged.values.toList()
         ..sort((x, y) => x.started.compareTo(y.started));
       if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
-      await ActivityStore.replaceAll(list);
+      await ActivityStore.replaceAll(list, ownerId: user.uid);
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
       await prefs.setString(_ownerKey, user.uid);
       unawaited(SyncTracker.markManySynced(cloud.keys));
       for (final a in local) {
-        if (!cloud.containsKey(a.id)) unawaited(pushActivity(a));
+        if (!cloud.containsKey(a.id)) {
+          await pushActivity(a, ownerId: user.uid);
+          if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+        }
       }
       unawaited(WorkoutSync.sync());
       SyncTracker.clearError();
@@ -123,16 +141,26 @@ class CloudSync {
   /// Removes the signed-in user's cloud activities. Must run before the
   /// Firebase account itself is deleted.
   static Future<void> deleteAll() async {
-    final col = _col();
-    final progress = _progressDoc();
-    if (col == null || progress == null) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
       throw StateError('A signed-in account is required for cloud deletion.');
     }
+    final col = _colFor(uid);
+    final progress = _progressDocFor(uid);
 
-    await WorkoutSync.deleteAll();
+    await WorkoutSync.deleteAll(ownerId: uid);
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      throw StateError('The signed-in account changed during cloud deletion.');
+    }
     await progress.delete();
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      throw StateError('The signed-in account changed during cloud deletion.');
+    }
     final snap = await col.get(const GetOptions(source: Source.server));
     for (var offset = 0; offset < snap.docs.length; offset += 450) {
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('The signed-in account changed during cloud deletion.');
+      }
       final batch = FirebaseFirestore.instance.batch();
       final end = offset + 450 < snap.docs.length
           ? offset + 450
@@ -144,14 +172,16 @@ class CloudSync {
     }
   }
 
+  static DocumentReference<Map<String, dynamic>> _progressDocFor(String uid) =>
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('state')
+          .doc('progress');
+
   static DocumentReference<Map<String, dynamic>>? _progressDoc() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('state')
-        .doc('progress');
+    return uid == null ? null : _progressDocFor(uid);
   }
 
   /// Merges territory progress (claimed cells, coins, XP, coin carry
@@ -162,10 +192,11 @@ class CloudSync {
   static Future<bool> _syncProgress(
     SharedPreferences prefs, {
     required bool switched,
+    required String expectedUid,
   }) async {
     try {
-      final doc = _progressDoc();
-      if (doc == null) return false;
+      if (FirebaseAuth.instance.currentUser?.uid != expectedUid) return false;
+      final doc = _progressDocFor(expectedUid);
 
       final localCells = switched
           ? <String>{}
@@ -212,6 +243,7 @@ class CloudSync {
         },
       );
 
+      if (FirebaseAuth.instance.currentUser?.uid != expectedUid) return false;
       final cellsSaved = await prefs.setStringList(
         _cellsKey,
         merged.cells.toList(),
@@ -219,7 +251,8 @@ class CloudSync {
       final coinsSaved = await prefs.setInt(_coinsKey, merged.coins);
       final xpSaved = await prefs.setInt(_xpKey, merged.xp);
       final carrySaved = await prefs.setDouble(_carryKey, merged.carryMeters);
-      return cellsSaved && coinsSaved && xpSaved && carrySaved;
+      return FirebaseAuth.instance.currentUser?.uid == expectedUid &&
+          cellsSaved && coinsSaved && xpSaved && carrySaved;
     } catch (e) {
       SyncTracker.recordError(e);
       return false;
@@ -230,8 +263,11 @@ class CloudSync {
   /// awaiting.
   static Future<void> pushProgress() async {
     try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
       final prefs = await SharedPreferences.getInstance();
-      await _syncProgress(prefs, switched: false);
+      if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+      await _syncProgress(prefs, switched: false, expectedUid: uid);
     } catch (_) {}
   }
 }
