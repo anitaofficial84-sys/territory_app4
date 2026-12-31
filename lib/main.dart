@@ -1,5 +1,6 @@
 import 'ui_kit.dart';
 import 'strength_screen.dart';
+import 'exercise_guide_screen.dart';
 import 'activity_store.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -1314,6 +1315,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Log sets, reps and weight',
                   () => Navigator.of(c).push(MaterialPageRoute(
                       builder: (_) => const StrengthScreen()))),
+              const SizedBox(height: 10),
+              _menu(
+                  Icons.accessibility_new_rounded,
+                  Soft.lime,
+                  'Exercise guides',
+                  'Animated form, muscles and common mistakes',
+                  () => Navigator.of(c).push(MaterialPageRoute(
+                      builder: (_) => const ExerciseGuideListScreen()))),
               const SizedBox(height: 10),
               _menu(Icons.logout_rounded, Soft.pill, 'Log out', '', () async {
                 await _signOutEverywhere();
