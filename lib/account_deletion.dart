@@ -6,10 +6,15 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud_sync.dart';
+import 'account_deletion_guard.dart';
 import 'recording_draft.dart';
 import 'sync_status.dart';
 
 enum DeleteAccountResult { deleted, cancelled, failed }
+
+class _DeletionCancelled implements Exception {
+  const _DeletionCancelled();
+}
 
 /// Deletes cloud data and the Firebase account, then clears this account's
 /// local activity and workout files.
@@ -70,9 +75,21 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   }
 
   try {
-    await CloudSync.deleteAll(keepSyncPaused: true)
-        .timeout(const Duration(seconds: 30));
-  } catch (_) {
+    await deleteCloudThenAuth(
+      deleteCloudData: () => CloudSync.deleteAll(keepSyncPaused: true),
+      deleteAuthAccount: () async {
+        try {
+          await user.delete();
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'requires-recent-login') rethrow;
+          if (!context.mounted) throw const _DeletionCancelled();
+          final ok = await _reauthenticate(context, user);
+          if (!ok) throw const _DeletionCancelled();
+          await user.delete();
+        }
+      },
+    );
+  } on CloudDeletionFailure {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -83,18 +100,8 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
       );
     }
     return DeleteAccountResult.failed;
-  }
-
-  try {
-    try {
-      await user.delete();
-    } on FirebaseAuthException catch (e) {
-      if (e.code != 'requires-recent-login') rethrow;
-      if (!context.mounted) return DeleteAccountResult.cancelled;
-      final ok = await _reauthenticate(context, user);
-      if (!ok) return DeleteAccountResult.cancelled;
-      await user.delete();
-    }
+  } on _DeletionCancelled {
+    return DeleteAccountResult.cancelled;
   } on FirebaseAuthException catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
