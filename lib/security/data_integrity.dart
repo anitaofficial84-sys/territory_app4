@@ -33,6 +33,9 @@ class DataIntegrity {
       return false;
     }
     if (activity.ended.isBefore(activity.started)) return false;
+    if (activity.ended.isAfter(reference.add(const Duration(minutes: 5)))) {
+      return false;
+    }
     if (!activity.distanceKm.isFinite ||
         activity.distanceKm < 0 ||
         activity.distanceKm > maxDailyDistanceKm) return false;
@@ -51,6 +54,10 @@ class DataIntegrity {
     DateTime? previous;
     for (final point in activity.points) {
       if (!isValidActivityPoint(point, now: reference)) return false;
+      if (point.time.isBefore(activity.started.subtract(const Duration(minutes: 5))) ||
+          point.time.isAfter(activity.ended.add(const Duration(minutes: 5)))) {
+        return false;
+      }
       if (previous != null && point.time.isBefore(previous)) return false;
       previous = point.time;
     }
