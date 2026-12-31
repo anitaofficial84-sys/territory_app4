@@ -62,8 +62,7 @@ class GpsEngine {
     }
     final meters=_distance.as(LengthUnit.Meter,previous.position,sample.position);
     final fromAnchor=_distance.as(LengthUnit.Meter,_anchor??previous.position,sample.position);
-    final elapsedSec=elapsed.inMicroseconds/1000000.0;
-    final derivedSpeed=elapsedSec>0?meters/elapsedSec:0.0;
+    final derivedSpeed=meters/elapsed.inMilliseconds*1000;
     final reported=sample.speedMps;
     final hasReported=reported!=null&&reported.isFinite&&reported>=0;
     final effective=hasReported?math.max(derivedSpeed,reported):derivedSpeed;
@@ -87,10 +86,14 @@ class GpsEngine {
       // short flicker is credited once movement is confirmed again (see movingGrace). A real pause clears them.
       _hasMovement=false;
       _stationarySince??=previous.timestamp;
-      if(sample.timestamp.difference(_stationarySince!)>=_config.stationaryTimeout){_autoPaused=true;_pauseOrigin??=sample.position;_lastMovingAt=null;_recentSpeedMps=0;}
+      // Weak fixes (accuracy > 15 m) jitter a lot, so wait longer before declaring a real pause.
+      final timeout=sample.accuracyM>15?_config.stationaryTimeout*2.5:_config.stationaryTimeout;
+      if(sample.timestamp.difference(_stationarySince!)>=timeout){_autoPaused=true;_pauseOrigin??=sample.position;_lastMovingAt=null;_recentSpeedMps=0;}
     }else if(_autoPaused&&(resumeSpeed>=_config.resumeSpeedMps||slowResume)){
+      // A slow walker is only recognised after moving past the pause threshold. That walk is real movement, so credit it.
+      final credit=slowResume?fromPause:0.0;
       _autoPaused=false;_pauseOrigin=null;_recentSpeedMps=effective;_stationarySince=null;_lastMovingAt=sample.timestamp;_lastAccepted=sample;_anchor=sample.position;_hasMovement=true;
-      return _result(GpsSampleDecision.accepted,0,'resumed');
+      _distanceM+=credit;return _result(GpsSampleDecision.accepted,credit,'resumed');
     }else if(!_autoPaused){_stationarySince=null;}
     final movingNow=!_autoPaused&&!unsupported&&effective>_config.stationarySpeedMps;
     var acceptedDistance=0.0;
@@ -122,8 +125,7 @@ class GpsEngine {
   GpsEngineResult? _tryBridgeGap(GpsSample sample,Duration elapsed){
     if(_autoPaused||!_movedRecently()||_anchor==null||_recentSpeedMps<=0||elapsed>_config.maxBridgeGap)return null;
     final meters=_distance.as(LengthUnit.Meter,_anchor!,sample.position);
-    final elapsedSec=elapsed.inMicroseconds/1000000.0;
-    final speed=elapsedSec>0?meters/elapsedSec:0.0;
+    final speed=meters/elapsed.inMilliseconds*1000;
     if(speed<=_config.stationarySpeedMps||speed>_config.maxSpeedMps)return null;
     if(speed<_recentSpeedMps*0.4||speed>_recentSpeedMps*1.5)return null;
     _distanceM+=meters;_movingMs+=elapsed.inMilliseconds;_maxSpeedMps=math.max(_maxSpeedMps,speed);_gapsBridged++;_bridgedM+=meters;
