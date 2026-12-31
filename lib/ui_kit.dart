@@ -10,6 +10,69 @@ class Soft {
   static const lime = Color(0xFFCADB8B);
   static const orange = Color(0xFFF26B3A);
   static const pill = Color(0xFF1E2226);
+  static const skyDark = Color(0xFF216E8C);
+  static const softBlue = Color(0xFFEAF5FA);
+  static const muted = Color(0xFF6B7280);
+  static const line = Color(0xFFE5E7EB);
+  static const card = Color(0xFFFFFFFF);
+}
+
+/// One light theme for the whole app, so screens that use plain Material
+/// widgets (Card, ListTile, AppBar, buttons) match the soft dashboard look.
+ThemeData buildSoftTheme() {
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(seedColor: Soft.skyDeep),
+    scaffoldBackgroundColor: Soft.bg,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Soft.bg,
+      foregroundColor: Soft.ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: TextStyle(
+        color: Soft.ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: Soft.card,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Soft.line),
+      ),
+    ),
+    listTileTheme: const ListTileThemeData(
+      iconColor: Soft.skyDeep,
+      textColor: Soft.ink,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Soft.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Soft.card,
+      surfaceTintColor: Colors.transparent,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: Soft.pill,
+      contentTextStyle: const TextStyle(color: Colors.white),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: Soft.skyDeep,
+        foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
+      ),
+    ),
+    progressIndicatorTheme:
+        const ProgressIndicatorThemeData(color: Soft.skyDeep),
+  );
 }
 
 /// 270-degree gauge ring (like the Wellness Score gauge in the reference).
@@ -139,7 +202,7 @@ class PillNavBar extends StatelessWidget {
         : (selected ? Soft.sky : Colors.transparent);
     final Color fg = item.primary
         ? Colors.white
-        : (selected ? Soft.ink : const Color(0xFF6B7280));
+        : (selected ? Soft.ink : Soft.muted);
     return Semantics(
       button: true,
       label: item.label,
