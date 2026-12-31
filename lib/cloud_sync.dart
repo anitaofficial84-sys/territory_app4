@@ -19,6 +19,8 @@ class CloudSync {
   static const _coinsKey = 'territory_coins';
   static const _xpKey = 'territory_king_xp';
   static const _carryKey = 'territory_coin_carry_m';
+  static const _progressOwnerKey = 'territory_progress_owner_uid_v1';
+  static const _progressSnapshotPrefix = 'territory_progress_snapshot_v1_';
   // Firestore documents are limited to 1 MB, so very long routes are thinned
   // in the cloud copy only. The copy on the phone keeps every point.
   static const _maxPoints = 6000;
@@ -106,20 +108,32 @@ class CloudSync {
       final prefs = await SharedPreferences.getInstance();
       final owner = prefs.getString(_ownerKey);
       final switched = owner != null && owner != user.uid;
+      final progressOwner = prefs.getString(_progressOwnerKey) ?? owner;
+      if (progressOwner != null && progressOwner != user.uid) {
+        final savedPrevious = await _saveProgressSnapshot(
+          prefs,
+          progressOwner,
+          _LocalProgress.fromPrefs(prefs),
+        );
+        if (!savedPrevious) return;
+      }
+      final localProgress = progressOwner == null || progressOwner == user.uid
+          ? _LocalProgress.fromPrefs(prefs)
+          : _loadProgressSnapshot(prefs, user.uid);
 
-      // Fail closed: do not replace local history or claim the new owner until
-      // the new account's progress has been read successfully from the server.
+      // Do not overwrite the active local progress until the target account's
+      // server read/transaction has succeeded.
       if (!await _syncProgress(
         prefs,
-        switched: switched,
         expectedUid: user.uid,
+        localProgress: localProgress,
       )) return;
       if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
           _deletingUid == user.uid) return;
 
-      final local = switched
-          ? <Activity>[]
-          : await ActivityStore.loadAll(ownerId: user.uid);
+      // Local history is now account-scoped, so keep this account's unsynced
+      // records even when switching back from another signed-in account.
+      final local = await ActivityStore.loadAll(ownerId: user.uid);
       if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
           _deletingUid == user.uid) return;
       final merged = <String, Activity>{...cloud};
@@ -226,19 +240,16 @@ class CloudSync {
   /// reinstall can never overwrite real progress with an empty one.
   static Future<bool> _syncProgress(
     SharedPreferences prefs, {
-    required bool switched,
     required String expectedUid,
+    required _LocalProgress? localProgress,
   }) async {
     try {
       if (FirebaseAuth.instance.currentUser?.uid != expectedUid) return false;
       final doc = _progressDocFor(expectedUid);
-
-      final localCells = switched
-          ? <String>{}
-          : (prefs.getStringList(_cellsKey) ?? <String>[]).toSet();
-      final localCoins = switched ? 0 : (prefs.getInt(_coinsKey) ?? 0);
-      final localXp = switched ? 0 : (prefs.getInt(_xpKey) ?? 0);
-      final localCarry = switched ? 0.0 : (prefs.getDouble(_carryKey) ?? 0.0);
+      final localCells = localProgress?.cells ?? <String>{};
+      final localCoins = localProgress?.coins ?? 0;
+      final localXp = localProgress?.xp ?? 0;
+      final localCarry = localProgress?.carryMeters ?? 0.0;
 
       // A transaction prevents two devices from losing each other's progress
       // when both read and update the same progress document concurrently.
@@ -258,7 +269,7 @@ class CloudSync {
             localCoins: localCoins,
             localXp: localXp,
             localCarryMeters: localCarry,
-            includeLocal: !switched,
+            includeLocal: localProgress != null,
           );
           final changed = result.cells.length != cloudCells.length ||
               result.coins != ((data['coins'] as num?)?.toInt() ?? 0) ||
@@ -279,15 +290,48 @@ class CloudSync {
       );
 
       if (FirebaseAuth.instance.currentUser?.uid != expectedUid) return false;
-      final cellsSaved = await prefs.setStringList(
-        _cellsKey,
-        merged.cells.toList(),
-      );
+      final previous = _LocalProgress.fromPrefs(prefs);
+      final previousOwner = prefs.getString(_progressOwnerKey);
+      final cellsSaved = await prefs.setStringList(_cellsKey, merged.cells.toList());
+      if (!cellsSaved || FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+        await _restoreProgressPrefs(prefs, previous, previousOwner);
+        return false;
+      }
       final coinsSaved = await prefs.setInt(_coinsKey, merged.coins);
+      if (!coinsSaved || FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+        await _restoreProgressPrefs(prefs, previous, previousOwner);
+        return false;
+      }
       final xpSaved = await prefs.setInt(_xpKey, merged.xp);
+      if (!xpSaved || FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+        await _restoreProgressPrefs(prefs, previous, previousOwner);
+        return false;
+      }
       final carrySaved = await prefs.setDouble(_carryKey, merged.carryMeters);
-      return FirebaseAuth.instance.currentUser?.uid == expectedUid &&
-          cellsSaved && coinsSaved && xpSaved && carrySaved;
+      if (!carrySaved || FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+        await _restoreProgressPrefs(prefs, previous, previousOwner);
+        return false;
+      }
+      final ownerSaved = await prefs.setString(_progressOwnerKey, expectedUid);
+      if (!ownerSaved || FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+        await _restoreProgressPrefs(prefs, previous, previousOwner);
+        return false;
+      }
+      final snapshotSaved = await _saveProgressSnapshot(
+        prefs,
+        expectedUid,
+        MergedProgress(
+          cells: merged.cells,
+          coins: merged.coins,
+          xp: merged.xp,
+          carryMeters: merged.carryMeters,
+        ).toLocalProgress(),
+      );
+      if (!snapshotSaved || FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+        await _restoreProgressPrefs(prefs, previous, previousOwner);
+        return false;
+      }
+      return true;
     } catch (e) {
       SyncTracker.recordError(e);
       return false;
@@ -302,7 +346,82 @@ class CloudSync {
       if (uid == null || _deletingUid == uid) return;
       final prefs = await SharedPreferences.getInstance();
       if (FirebaseAuth.instance.currentUser?.uid != uid) return;
-      await _syncProgress(prefs, switched: false, expectedUid: uid);
+      final progressOwner = prefs.getString(_progressOwnerKey);
+      final local = progressOwner == null || progressOwner == uid
+          ? _LocalProgress.fromPrefs(prefs)
+          : _loadProgressSnapshot(prefs, uid);
+      await _syncProgress(
+        prefs,
+        expectedUid: uid,
+        localProgress: local,
+      );
     } catch (_) {}
+  }
+}
+
+class _LocalProgress {
+  const _LocalProgress({
+    required this.cells,
+    required this.coins,
+    required this.xp,
+    required this.carryMeters,
+  });
+
+  final Set<String> cells;
+  final int coins;
+  final int xp;
+  final double carryMeters;
+
+  factory _LocalProgress.fromPrefs(SharedPreferences prefs) => _LocalProgress(
+        cells: (prefs.getStringList('territory_hex_cells') ?? <String>[]).toSet(),
+        coins: prefs.getInt('territory_coins') ?? 0,
+        xp: prefs.getInt('territory_king_xp') ?? 0,
+        carryMeters: prefs.getDouble('territory_coin_carry_m') ?? 0.0,
+      );
+}
+
+String _progressSnapshotKey(String uid, String field) =>
+    'territory_progress_snapshot_v1_${Uri.encodeComponent(uid)}_$field';
+
+_LocalProgress? _loadProgressSnapshot(SharedPreferences prefs, String uid) {
+  final marker = _progressSnapshotKey(uid, 'saved');
+  if (prefs.getBool(marker) != true) return null;
+  return _LocalProgress(
+    cells: (prefs.getStringList(_progressSnapshotKey(uid, 'cells')) ?? <String>[]).toSet(),
+    coins: prefs.getInt(_progressSnapshotKey(uid, 'coins')) ?? 0,
+    xp: prefs.getInt(_progressSnapshotKey(uid, 'xp')) ?? 0,
+    carryMeters: prefs.getDouble(_progressSnapshotKey(uid, 'carry')) ?? 0.0,
+  );
+}
+
+Future<bool> _saveProgressSnapshot(
+  SharedPreferences prefs,
+  String uid,
+  _LocalProgress progress,
+) async {
+  final cells = await prefs.setStringList(
+    _progressSnapshotKey(uid, 'cells'),
+    progress.cells.toList(),
+  );
+  final coins = await prefs.setInt(_progressSnapshotKey(uid, 'coins'), progress.coins);
+  final xp = await prefs.setInt(_progressSnapshotKey(uid, 'xp'), progress.xp);
+  final carry = await prefs.setDouble(_progressSnapshotKey(uid, 'carry'), progress.carryMeters);
+  if (!cells || !coins || !xp || !carry) return false;
+  return prefs.setBool(_progressSnapshotKey(uid, 'saved'), true);
+}
+
+Future<void> _restoreProgressPrefs(
+  SharedPreferences prefs,
+  _LocalProgress progress,
+  String? owner,
+) async {
+  await prefs.setStringList('territory_hex_cells', progress.cells.toList());
+  await prefs.setInt('territory_coins', progress.coins);
+  await prefs.setInt('territory_king_xp', progress.xp);
+  await prefs.setDouble('territory_coin_carry_m', progress.carryMeters);
+  if (owner == null) {
+    await prefs.remove('territory_progress_owner_uid_v1');
+  } else {
+    await prefs.setString('territory_progress_owner_uid_v1', owner);
   }
 }
