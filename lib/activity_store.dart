@@ -211,7 +211,7 @@ class ActivityStore {
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getString(_legacyKey) == null) return false;
-    return (await loadAll(ownerId: ownerId)).any((a) => a.id == id);
+    return (await loadAll(ownerId: capturedOwner)).any((a) => a.id == id);
   }
 
   static Future<void> add(Activity a, {String? ownerId}) async {
@@ -264,8 +264,9 @@ class ActivityStore {
   /// Clears one owner's history when [ownerId] is supplied; otherwise clears
   /// all local activity folders for the legacy account-deletion path.
   static Future<void> clear({String? ownerId}) async {
+    final capturedOwner = ownerId == null ? null : _owner(ownerId);
     try {
-      if (ownerId != null) {
+      if (capturedOwner != null) {
         final dir = await _dir(ownerId: capturedOwner);
         if (await dir.exists()) await dir.delete(recursive: true);
       } else {
