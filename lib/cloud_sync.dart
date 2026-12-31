@@ -13,7 +13,6 @@ import 'progress_merge.dart';
 /// survives uninstall, reinstall and a new phone. Local storage stays the
 /// source the UI reads; everything here is best effort and never throws.
 class CloudSync {
-  static const _activitiesKey = 'territory_activities_v2';
   static const _ownerKey = 'territory_sync_uid';
   static const _cellsKey = 'territory_hex_cells';
   static const _coinsKey = 'territory_coins';
@@ -30,11 +29,6 @@ class CloudSync {
           .collection('users')
           .doc(uid)
           .collection('activities');
-
-  static CollectionReference<Map<String, dynamic>>? _col() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    return uid == null ? null : _colFor(uid);
-  }
 
   static String _docId(String id) => id.replaceAll('/', '_');
 
@@ -226,11 +220,6 @@ class CloudSync {
           .doc(uid)
           .collection('state')
           .doc('progress');
-
-  static DocumentReference<Map<String, dynamic>>? _progressDoc() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    return uid == null ? null : _progressDocFor(uid);
-  }
 
   /// Merges territory progress (claimed cells, coins, XP, coin carry
   /// distance) with the cloud copy. Cells are a union; the counters only ever

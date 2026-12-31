@@ -22,11 +22,6 @@ class WorkoutSync {
           .doc(uid)
           .collection('workouts');
 
-  static CollectionReference<Map<String, dynamic>>? _col() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    return uid == null ? null : _colFor(uid);
-  }
-
   static String _docId(String id) => Uri.encodeComponent(id);
   static String trackerId(String id) => 'workout:$id';
 

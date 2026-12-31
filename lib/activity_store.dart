@@ -193,7 +193,8 @@ class ActivityStore {
     } catch (_) {}
     try {
       final raw = (await SharedPreferences.getInstance()).getString(_legacyKey);
-      if (raw != null) {
+      final legacyOwner = prefs.getString(_lastOwnerKey);
+      if (raw != null && (legacyOwner == null || legacyOwner == capturedOwner)) {
         for (final a in decodeActivities(raw)) {
           byId.putIfAbsent(a.id, () => a);
         }

@@ -91,8 +91,6 @@ class WorkoutStore {
   static String _pendingKeyFor(String owner) =>
       'workout_pending_deletes_v1_${Uri.encodeComponent(owner)}';
 
-  static String get _pendingKey => _pendingKeyFor(_owner(null));
-
   static Future<Set<String>> pendingDeletes({String? ownerId}) async {
     final capturedOwner = _owner(ownerId);
     try {
