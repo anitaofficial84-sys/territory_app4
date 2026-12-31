@@ -320,12 +320,12 @@ class CloudSync {
       final snapshotSaved = await _saveProgressSnapshot(
         prefs,
         expectedUid,
-        MergedProgress(
+        _LocalProgress(
           cells: merged.cells,
           coins: merged.coins,
           xp: merged.xp,
           carryMeters: merged.carryMeters,
-        ).toLocalProgress(),
+        ),
       );
       if (!snapshotSaved || FirebaseAuth.instance.currentUser?.uid != expectedUid) {
         await _restoreProgressPrefs(prefs, previous, previousOwner);
