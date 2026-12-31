@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_model.dart';
 import 'sync_status.dart';
+import 'progress_merge.dart';
 
 /// Backs activities up to Firestore under users/{uid}/activities so history
 /// survives uninstall, reinstall and a new phone. Local storage stays the
@@ -91,21 +92,28 @@ class CloudSync {
       }
       final prefs = await SharedPreferences.getInstance();
       final owner = prefs.getString(_ownerKey);
-      final local = (owner != null && owner != user.uid)
-          ? <Activity>[]
-          : await ActivityStore.loadAll();
+      final switched = owner != null && owner != user.uid;
+
+      // Fail closed: do not replace local history or claim the new owner until
+      // the new account's progress has been read successfully from the server.
+      if (!await _syncProgress(prefs, switched: switched)) return;
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+
+      final local = switched ? <Activity>[] : await ActivityStore.loadAll();
       final merged = <String, Activity>{...cloud};
-      unawaited(SyncTracker.markManySynced(cloud.keys));
       for (final a in local) {
         merged[a.id] = a;
-        if (!cloud.containsKey(a.id)) unawaited(pushActivity(a));
       }
       final list = merged.values.toList()
         ..sort((x, y) => x.started.compareTo(y.started));
-      await _syncProgress(prefs, switched: owner != null && owner != user.uid);
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
       await ActivityStore.replaceAll(list);
-      unawaited(WorkoutSync.sync());
       await prefs.setString(_ownerKey, user.uid);
+      unawaited(SyncTracker.markManySynced(cloud.keys));
+      for (final a in local) {
+        if (!cloud.containsKey(a.id)) unawaited(pushActivity(a));
+      }
+      unawaited(WorkoutSync.sync());
       SyncTracker.clearError();
     } catch (e) {
       SyncTracker.recordError(e);
@@ -115,16 +123,25 @@ class CloudSync {
   /// Removes the signed-in user's cloud activities. Must run before the
   /// Firebase account itself is deleted.
   static Future<void> deleteAll() async {
-    try {
-      await WorkoutSync.deleteAll();
-      final col = _col();
-      if (col == null) return;
-      await _progressDoc()?.delete();
-      final snap = await col.get();
-      for (final d in snap.docs) {
-        await d.reference.delete();
+    final col = _col();
+    final progress = _progressDoc();
+    if (col == null || progress == null) {
+      throw StateError('A signed-in account is required for cloud deletion.');
+    }
+
+    await WorkoutSync.deleteAll();
+    await progress.delete();
+    final snap = await col.get(const GetOptions(source: Source.server));
+    for (var offset = 0; offset < snap.docs.length; offset += 450) {
+      final batch = FirebaseFirestore.instance.batch();
+      final end = offset + 450 < snap.docs.length
+          ? offset + 450
+          : snap.docs.length;
+      for (final doc in snap.docs.sublist(offset, end)) {
+        batch.delete(doc.reference);
       }
-    } catch (_) {}
+      await batch.commit();
+    }
   }
 
   static DocumentReference<Map<String, dynamic>>? _progressDoc() {
@@ -142,61 +159,71 @@ class CloudSync {
   /// grow, so the larger value wins. The cloud copy is only read from the
   /// server, and nothing is written when that read fails, so an offline
   /// reinstall can never overwrite real progress with an empty one.
-  static Future<void> _syncProgress(
+  static Future<bool> _syncProgress(
     SharedPreferences prefs, {
     required bool switched,
   }) async {
     try {
       final doc = _progressDoc();
-      if (doc == null) return;
-      final snap = await doc.get(const GetOptions(source: Source.server));
-      final data = snap.data() ?? <String, dynamic>{};
-      final cloudCells =
-          (data['cells'] as List?)?.map((e) => e.toString()).toSet() ??
-              <String>{};
-      final cloudCoins = (data['coins'] as num?)?.toInt() ?? 0;
-      final cloudXp = (data['xp'] as num?)?.toInt() ?? 0;
-      final cloudCarry = (data['carry_m'] as num?)?.toDouble() ?? 0.0;
+      if (doc == null) return false;
+
       final localCells = switched
           ? <String>{}
           : (prefs.getStringList(_cellsKey) ?? <String>[]).toSet();
       final localCoins = switched ? 0 : (prefs.getInt(_coinsKey) ?? 0);
       final localXp = switched ? 0 : (prefs.getInt(_xpKey) ?? 0);
       final localCarry = switched ? 0.0 : (prefs.getDouble(_carryKey) ?? 0.0);
-      final cells = <String>{...cloudCells, ...localCells};
-      final coins = math.max(cloudCoins, localCoins);
-      final xp = math.max(cloudXp, localXp);
-      final carry = math.max(cloudCarry, localCarry);
-      await prefs.setStringList(_cellsKey, cells.toList());
-      await prefs.setInt(_coinsKey, coins);
-      await prefs.setInt(_xpKey, xp);
-      await prefs.setDouble(_carryKey, carry);
-      final changed = cells.length != cloudCells.length ||
-          coins != cloudCoins ||
-          xp != cloudXp ||
-          carry != cloudCarry;
-      if (changed) {
-        unawaited(_writeProgress(doc, cells, coins, xp, carry));
-      }
-    } catch (_) {}
-  }
 
-  static Future<void> _writeProgress(
-    DocumentReference<Map<String, dynamic>> doc,
-    Set<String> cells,
-    int coins,
-    int xp,
-    double carry,
-  ) async {
-    try {
-      await doc.set({
-        'cells': cells.toList(),
-        'coins': coins,
-        'xp': xp,
-        'carry_m': carry,
-        'updated_at': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {}
+      // A transaction prevents two devices from losing each other's progress
+      // when both read and update the same progress document concurrently.
+      final merged = await FirebaseFirestore.instance.runTransaction(
+        (transaction) async {
+          final snap = await transaction.get(doc);
+          final data = snap.data() ?? <String, dynamic>{};
+          final cloudCells =
+              (data['cells'] as List?)?.map((e) => e.toString()).toSet() ??
+                  <String>{};
+          final result = mergeProgress(
+            cloudCells: cloudCells,
+            cloudCoins: (data['coins'] as num?)?.toInt() ?? 0,
+            cloudXp: (data['xp'] as num?)?.toInt() ?? 0,
+            cloudCarryMeters: (data['carry_m'] as num?)?.toDouble() ?? 0.0,
+            localCells: localCells,
+            localCoins: localCoins,
+            localXp: localXp,
+            localCarryMeters: localCarry,
+            includeLocal: !switched,
+          );
+          final changed = result.cells.length != cloudCells.length ||
+              result.coins != ((data['coins'] as num?)?.toInt() ?? 0) ||
+              result.xp != ((data['xp'] as num?)?.toInt() ?? 0) ||
+              result.carryMeters !=
+                  ((data['carry_m'] as num?)?.toDouble() ?? 0.0);
+          if (changed) {
+            transaction.set(doc, {
+              'cells': result.cells.toList(),
+              'coins': result.coins,
+              'xp': result.xp,
+              'carry_m': result.carryMeters,
+              'updated_at': FieldValue.serverTimestamp(),
+            });
+          }
+          return result;
+        },
+      );
+
+      final cellsSaved = await prefs.setStringList(
+        _cellsKey,
+        merged.cells.toList(),
+      );
+      final coinsSaved = await prefs.setInt(_coinsKey, merged.coins);
+      final xpSaved = await prefs.setInt(_xpKey, merged.xp);
+      final carrySaved = await prefs.setDouble(_carryKey, merged.carryMeters);
+      return cellsSaved && coinsSaved && xpSaved && carrySaved;
+    } catch (e) {
+      SyncTracker.recordError(e);
+      return false;
+    }
   }
 
   /// Uploads progress after an activity is finished. Safe to call without

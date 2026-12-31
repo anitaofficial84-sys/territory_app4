@@ -72,8 +72,19 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   }
 
   try {
-    await CloudSync.deleteAll().timeout(const Duration(seconds: 10), onTimeout: () {});
-  } catch (_) {}
+    await CloudSync.deleteAll().timeout(const Duration(seconds: 30));
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not safely delete cloud data. Your account and local data were kept. Try again.',
+          ),
+        ),
+      );
+    }
+    return DeleteAccountResult.failed;
+  }
 
   try {
     try {

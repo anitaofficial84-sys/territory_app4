@@ -134,13 +134,20 @@ class WorkoutSync {
   /// Removes this account's cloud workouts. Must run before the Firebase
   /// account itself is deleted.
   static Future<void> deleteAll() async {
-    try {
-      final col = _col();
-      if (col == null) return;
-      final snap = await col.get(const GetOptions(source: Source.server));
-      for (final d in snap.docs) {
-        await d.reference.delete();
+    final col = _col();
+    if (col == null) {
+      throw StateError('A signed-in account is required for workout deletion.');
+    }
+    final snap = await col.get(const GetOptions(source: Source.server));
+    for (var offset = 0; offset < snap.docs.length; offset += 450) {
+      final batch = FirebaseFirestore.instance.batch();
+      final end = offset + 450 < snap.docs.length
+          ? offset + 450
+          : snap.docs.length;
+      for (final doc in snap.docs.sublist(offset, end)) {
+        batch.delete(doc.reference);
       }
-    } catch (_) {}
+      await batch.commit();
+    }
   }
 }
