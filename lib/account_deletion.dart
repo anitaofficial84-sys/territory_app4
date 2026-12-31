@@ -70,7 +70,8 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   }
 
   try {
-    await CloudSync.deleteAll().timeout(const Duration(seconds: 30));
+    await CloudSync.deleteAll(keepSyncPaused: true)
+        .timeout(const Duration(seconds: 30));
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -106,6 +107,8 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
       );
     }
     return DeleteAccountResult.failed;
+  } finally {
+    CloudSync.releaseDeletionLock(user.uid);
   }
 
   try {
