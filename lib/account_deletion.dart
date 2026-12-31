@@ -146,7 +146,7 @@ Future<DeleteAccountResult> deleteAccountFlow(BuildContext context) async {
   await _clearDeletedAccountPreferences(prefs, user.uid);
   await ActivityStore.clear(ownerId: user.uid);
   await WorkoutStore.clear(ownerId: user.uid);
-  await RecordingDraft.clear();
+  await RecordingDraft.clear(ownerId: user.uid);
   SyncTracker.reset();
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account deleted.')));
