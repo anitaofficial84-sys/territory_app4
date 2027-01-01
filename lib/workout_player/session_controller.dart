@@ -9,6 +9,11 @@ abstract class RestNotificationCanceller {
   Future<void> cancelRestNotification();
 }
 
+/// Contract for scheduling and cancelling the current rest-complete alert.
+abstract class RestNotificationScheduler extends RestNotificationCanceller {
+  Future<void> scheduleRestNotification(DateTime deadline);
+}
+
 /// Minimal contract for stopping the rest timer ticker.
 abstract class RestTimerStopper {
   Future<void> stop();
@@ -46,17 +51,20 @@ class WorkoutSessionController extends ChangeNotifier {
     DateTime Function()? now,
     SessionIdGenerator? idGenerator,
     RestNotificationCanceller? notificationCanceller,
+    RestNotificationScheduler? notificationScheduler,
     RestTimerStopper? timerStopper,
     ScreenWakelockReleaser? wakelockReleaser,
   })  : _now = now ?? DateTime.now,
         _idGen = idGenerator ?? SessionIdGeneratorFactory.shared,
         _notificationCanceller = notificationCanceller,
+        _notificationScheduler = notificationScheduler,
         _timerStopper = timerStopper,
         _wakelockReleaser = wakelockReleaser;
 
   final DateTime Function() _now;
   final SessionIdGenerator _idGen;
   final RestNotificationCanceller? _notificationCanceller;
+  final RestNotificationScheduler? _notificationScheduler;
   final RestTimerStopper? _timerStopper;
   final ScreenWakelockReleaser? _wakelockReleaser;
 
@@ -262,6 +270,7 @@ class WorkoutSessionController extends ChangeNotifier {
         status: PlayerState.resting,
         restEndsAt: _now().add(ex.restBetweenExercises),
       );
+      unawaited(_scheduleRestNotification());
       notifyListeners();
       return;
     }
@@ -272,6 +281,7 @@ class WorkoutSessionController extends ChangeNotifier {
       status: PlayerState.resting,
       restEndsAt: _now().add(ex.restBetweenSets),
     );
+    unawaited(_scheduleRestNotification());
     notifyListeners();
   }
 
@@ -304,6 +314,7 @@ class WorkoutSessionController extends ChangeNotifier {
       status: PlayerState.resting,
       restEndsAt: _now().add(ex.restBetweenExercises),
     );
+    unawaited(_scheduleRestNotification());
     notifyListeners();
   }
 
@@ -318,6 +329,7 @@ class WorkoutSessionController extends ChangeNotifier {
       status: PlayerState.active,
       clearRestEndsAt: true,
     );
+    unawaited(_cancelRestNotification());
     notifyListeners();
   }
 
@@ -340,6 +352,7 @@ class WorkoutSessionController extends ChangeNotifier {
         pausedRemaining: clamped,
         clearRestEndsAt: true,
       );
+      unawaited(_cancelRestNotification());
     } else {
       _session = s.copyWith(
         status: PlayerState.paused,
@@ -375,6 +388,7 @@ class WorkoutSessionController extends ChangeNotifier {
           restEndsAt: newDeadline,
           clearPausedRemaining: true,
         );
+        unawaited(_scheduleRestNotification());
         notifyListeners();
       }
     } else {
@@ -532,11 +546,7 @@ class WorkoutSessionController extends ChangeNotifier {
   }
 
   Future<void> _performTerminalCleanup() async {
-    try {
-      await _notificationCanceller?.cancelRestNotification();
-    } catch (e) {
-      debugPrint('cleanup: notification cancel failed: $e');
-    }
+    await _cancelRestNotification();
 
     try {
       await _timerStopper?.stop();
@@ -559,6 +569,40 @@ class WorkoutSessionController extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------
+  // Rest notification lifecycle
+  // ---------------------------------------------------------------------
+
+  Future<void> _scheduleRestNotification() async {
+    final scheduler = _notificationScheduler;
+    final current = _session;
+    final deadline = current?.restEndsAt;
+    if (scheduler == null) return;
+
+    if (current?.status != PlayerState.resting ||
+        deadline == null ||
+        !deadline.isAfter(_now())) {
+      await _cancelRestNotification();
+      return;
+    }
+
+    try {
+      await scheduler.scheduleRestNotification(deadline);
+    } catch (e) {
+      // Permission denial or a platform error must not interrupt the workout.
+      debugPrint('rest notification schedule failed: $e');
+    }
+  }
+
+  Future<void> _cancelRestNotification() async {
+    final canceller = _notificationScheduler ?? _notificationCanceller;
+    try {
+      await canceller?.cancelRestNotification();
+    } catch (e) {
+      debugPrint('rest notification cancel failed: $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------
   // Internal helpers
   // ---------------------------------------------------------------------
 
@@ -569,5 +613,6 @@ class WorkoutSessionController extends ChangeNotifier {
       status: PlayerState.active,
       clearRestEndsAt: true,
     );
+    unawaited(_cancelRestNotification());
   }
 }

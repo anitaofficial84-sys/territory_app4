@@ -56,10 +56,20 @@ class _RecordingIdGenerator implements SessionIdGenerator {
   String generate(DateTime now) => onGenerate(now);
 }
 
-class _FakeNotification implements RestNotificationCanceller {
+class _FakeNotification implements RestNotificationScheduler {
   int cancelCount = 0;
+  int scheduleCount = 0;
+  bool throwOnSchedule = false;
+  final scheduledDeadlines = <DateTime>[];
   bool throwOnCancel = false;
   Completer<void>? holdCompleter;
+
+  @override
+  Future<void> scheduleRestNotification(DateTime deadline) async {
+    scheduleCount++;
+    scheduledDeadlines.add(deadline);
+    if (throwOnSchedule) throw StateError('schedule failed');
+  }
 
   @override
   Future<void> cancelRestNotification() async {
@@ -132,7 +142,7 @@ class _Harness {
       return now;
     },
     idGenerator: generator,
-    notificationCanceller: notification,
+    notificationScheduler: notification,
     timerStopper: timer,
     wakelockReleaser: wakelock,
   );
@@ -799,4 +809,80 @@ void main() {
       expect(h.controller.remainingRest, const Duration(seconds: 60));
     });
   });
+
+
+  group('G11 — Rest notification lifecycle', () {
+    test('completed set schedules the absolute rest deadline', () async {
+      final h = _Harness();
+      h.controller.startSession([_ex(sets: 3)]);
+      h.controller.markSetDone(weightKg: 50, reps: 8);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.status, PlayerState.resting);
+      expect(h.notification.scheduleCount, 1);
+      expect(h.notification.scheduledDeadlines.single,
+          h.now.add(const Duration(seconds: 90)));
+    });
+
+    test('Skip Rest cancels the pending notification', () async {
+      final h = _Harness();
+      h.controller.startSession([_ex(sets: 3)]);
+      h.controller.markSetDone(weightKg: 50, reps: 8);
+      h.controller.skipRest();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.status, PlayerState.active);
+      expect(h.notification.cancelCount, 1);
+    });
+
+    test('pause cancels and resume schedules the remaining rest', () async {
+      final h = _Harness();
+      h.controller.startSession([_ex(sets: 3)]);
+      h.controller.markSetDone(weightKg: 50, reps: 8);
+      h.advance(const Duration(seconds: 15));
+      h.controller.pause();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.notification.cancelCount, 1);
+      h.advance(const Duration(seconds: 10));
+      h.controller.resume();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.status, PlayerState.resting);
+      expect(h.notification.scheduleCount, 2);
+      expect(h.notification.scheduledDeadlines.last,
+          h.now.add(const Duration(seconds: 75)));
+    });
+
+    test('natural rest expiry cancels the pending notification', () async {
+      final h = _Harness();
+      h.controller.startSession([_ex(sets: 3)]);
+      h.controller.markSetDone(weightKg: 50, reps: 8);
+      h.advance(const Duration(seconds: 91));
+      h.controller.tick();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.status, PlayerState.active);
+      expect(h.notification.cancelCount, 1);
+    });
+
+    test('notification scheduling failure does not block the workout', () async {
+      final h = _Harness();
+      h.notification.throwOnSchedule = true;
+      h.controller.startSession([_ex(sets: 3)]);
+      h.controller.markSetDone(weightKg: 50, reps: 8);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.status, PlayerState.resting);
+      expect(h.controller.remainingRest, const Duration(seconds: 90));
+    });
+
+    test('skipping an exercise schedules the exercise rest duration', () async {
+      final h = _Harness();
+      h.controller.startSession([
+        _ex(id: 'one', restExs: const Duration(seconds: 120)),
+        _ex(id: 'two'),
+      ]);
+      h.controller.skipExercise();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.status, PlayerState.resting);
+      expect(h.notification.scheduledDeadlines.single,
+          h.now.add(const Duration(seconds: 120)));
+    });
+  });
+
 }

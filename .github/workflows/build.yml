@@ -124,7 +124,54 @@ jobs:
           new_gradle, n_lint = re.subn(r"(\nandroid\s*\{\n)", r"\1    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n", new_gradle, count=1)
           if n_lint != 1:
               raise SystemExit("Could not disable release lint (Android lint crashes on in_app_purchase_android).")
-          app_lines = new_gradle.splitlines(keepends=True)
+          gradle_text = new_gradle
+          if app_gradle.suffix == ".kts":
+              if "isCoreLibraryDesugaringEnabled" not in gradle_text:
+                  gradle_text, n_desugar = re.subn(
+                      r"(compileOptions\s*\{\s*\n)",
+                      lambda m: m.group(1) + "        isCoreLibraryDesugaringEnabled = true" + nl,
+                      gradle_text, count=1)
+                  if n_desugar != 1:
+                      raise SystemExit("Could not enable core library desugaring for local notifications.")
+              if "multiDexEnabled" not in gradle_text:
+                  gradle_text, n_multidex = re.subn(
+                      r"(defaultConfig\s*\{\s*\n)",
+                      lambda m: m.group(1) + "        multiDexEnabled = true" + nl,
+                      gradle_text, count=1)
+                  if n_multidex != 1:
+                      raise SystemExit("Could not enable multidex for local notifications.")
+              dependency = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+              if dependency not in gradle_text:
+                  gradle_text, n_dependency = re.subn(
+                      r"(dependencies\s*\{\s*\n)",
+                      lambda m: m.group(1) + "    " + dependency + nl,
+                      gradle_text, count=1)
+                  if n_dependency != 1:
+                      raise SystemExit("Could not add desugar_jdk_libs dependency.")
+          else:
+              if "coreLibraryDesugaringEnabled true" not in gradle_text:
+                  gradle_text, n_desugar = re.subn(
+                      r"(compileOptions\s*\{\s*\n)",
+                      lambda m: m.group(1) + "        coreLibraryDesugaringEnabled true" + nl,
+                      gradle_text, count=1)
+                  if n_desugar != 1:
+                      raise SystemExit("Could not enable core library desugaring for local notifications.")
+              if "multiDexEnabled true" not in gradle_text:
+                  gradle_text, n_multidex = re.subn(
+                      r"(defaultConfig\s*\{\s*\n)",
+                      lambda m: m.group(1) + "        multiDexEnabled true" + nl,
+                      gradle_text, count=1)
+                  if n_multidex != 1:
+                      raise SystemExit("Could not enable multidex for local notifications.")
+              dependency = 'coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"'
+              if dependency not in gradle_text:
+                  gradle_text, n_dependency = re.subn(
+                      r"(dependencies\s*\{\s*\n)",
+                      lambda m: m.group(1) + "    " + dependency + nl,
+                      gradle_text, count=1)
+                  if n_dependency != 1:
+                      raise SystemExit("Could not add desugar_jdk_libs dependency.")
+          app_lines = gradle_text.splitlines(keepends=True)
 
           activities = list(Path("android/app/src/main").rglob("MainActivity.kt"))
           if len(activities) != 1:

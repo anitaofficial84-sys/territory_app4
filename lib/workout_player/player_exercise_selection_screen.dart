@@ -4,6 +4,7 @@ import '../exercise.dart';
 import '../exercise_catalogue.dart';
 import '../strength_models.dart';
 import 'session_controller.dart';
+import 'rest_notification_service.dart';
 import 'session_state.dart';
 
 class SelectionConfig {
@@ -114,7 +115,9 @@ class _PlayerExerciseSelectionScreenState
             ))
         .toList();
 
-    final controller = WorkoutSessionController();
+    final controller = WorkoutSessionController(
+      notificationScheduler: RestNotificationService.instance,
+    );
     try {
       controller.startSession(exercises);
     } catch (e) {

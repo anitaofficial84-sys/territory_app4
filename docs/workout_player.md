@@ -2,56 +2,65 @@
 
 ## 1. Current implementation status
 
-Status verified 19 December 2026 at main commit:
-`2c06cd86e8c88890562148deba6672c8163827bd`
+Status verified 1 January 2027 against `main` commit
+`13f9c22501de0df26b0b8b7be0ef73e63a9b2b11`.
 
-The Workout Player session engine has been merged into `main`.
+- **2A.4 persistence:** merged in PR #80. Completed Player sets are
+  saved through the existing workout history store; cloud sync remains
+  best-effort after local save.
+- **2B.1 rest timer:** `TimerService` is present on `main` and drives
+  the controller's absolute rest deadline.
+- **2B.2 rest notifications:** implementation is isolated on
+  `feature/workout-player-2b2-notifications`. CI and Android device
+  validation are pending; this branch is not yet merged.
 
-The merged engine includes:
+No parallel workout-history database is used. The existing `Workout`,
+`ExerciseEntry`, `StrengthSet` and `WorkoutStore` remain the history system.
 
-- Workout session state and controller.
-- Exercise selection screen.
-- Active, paused, resting and summary views.
-- Timer service for rest intervals.
-- Session and completed-set models.
+## 2. Phase 2B.2 — Rest-complete notifications
 
-The following integration work is still pending:
+### Intended behavior
 
-- Saving a completed Player session into the existing workout history.
-- Automatic local persistence when Summary opens.
-- Cloud sync integration after successful local save.
-- Launching the Player from the Strength Tracker.
+- Schedule one local Android notification for the current rest deadline.
+- Use the device's IANA timezone; do not interpret local rest deadlines as UTC.
+- Replace an older pending rest notification when a newer rest begins.
+- Cancel the notification when the user skips rest, pauses, the rest
+  deadline is reached in the foreground, or the workout exits/completes.
+- When a paused rest resumes, schedule only the remaining rest duration.
+- Request notification permission when a rest notification is first needed.
+  If permission is denied or the notification platform fails, the workout
+  timer and workout saving continue normally.
+- Keep notifications local-only; no Firebase or cloud notification service.
 
-The Summary screen currently displays a disabled
-`Save Workout (coming in 2A.4)` action.
+### Android delivery and permission boundaries
 
-Therefore, the engine is merged, but the complete Player workout
-flow is not yet available as an end-to-end user feature.
+The app requests the standard Android notification permission on Android
+13+ when notifications are disabled. It does not request exact-alarm special
+access. Rest notifications use `inexactAllowWhileIdle`, so Android Doze,
+manufacturer battery policies, notification settings, or force-stop behavior
+may delay or suppress delivery. A notification is a reminder, not the source
+of truth for the rest timer; the controller's absolute deadline remains the
+source of truth.
 
-## 2. Scope and authorization
+`RECEIVE_BOOT_COMPLETED` and the plugin's boot receiver are configured so
+pending scheduled notifications can be restored after a device reboot.
+This does not add in-progress workout recovery; that remains a separate Phase 2 task.
 
-2A.4 covers Workout Player save/persistence integration.
+### Architecture and tests
 
-The architecture and acceptance contract below are frozen.
-Documentation approval does not authorize implementation.
+`RestNotificationService` serializes schedule/cancel operations and ignores
+stale queued schedules. `WorkoutSessionController` owns lifecycle decisions;
+the platform driver only schedules or cancels the fixed local notification.
+Scheduling failures are caught and must not block workout progression.
 
-Implementation requires a separate explicit GO decision after
-the documentation has been applied and verified on `main`.
-
-No parallel workout-history database is permitted.
-The existing `Workout`, `ExerciseEntry`, `StrengthSet` and
-`WorkoutStore` remain the history system.
+The branch adds controller tests for schedule, skip, pause/resume, natural
+expiry and scheduling failure, plus service tests for stale-request ordering
+and cancellation ordering. CI and device results must be recorded before merge.
 
 ### Legacy branch — do not merge
 
-The branch `feature/workout-player-phase2` was found to be
-diverged from `main` (19 commits ahead, 15 commits behind as
-of the 19 December 2026 audit). Its last inspected commit
-reverted an automatic-save attempt. The clean engine extraction
-from PR #64 is already merged into `main`.
-
-Do not merge `feature/workout-player-phase2` into `main`.
-Treat this branch as superseded and archive it.
+`feature/workout-player-phase2` is superseded and divergent. Do not merge it
+or use it as the base for new work. The active source of truth is `main`.
 
 ## 3. Frozen 2A.4 save contract
 
@@ -196,26 +205,24 @@ The following items are explicitly deferred:
 These items must receive their own scope and acceptance review
 before implementation.
 
-## 10. Implementation-time verification checklist
+## 10. 2A.4 verification record
 
-Before implementing 2A.4, verify:
+2A.4 was implemented and merged in PR #80. The verified contract includes:
 
-- `WorkoutStore.save()` exception and replacement behavior.
-- `WorkoutSync.pushWorkout()` completion and failure semantics.
-- SummaryView binding and retry behavior.
-- Mapping of completed sets into existing history models.
-- Duplicate-ID and retry idempotency.
-- Empty-session no-save behavior.
+- Mapping completed Player sets into the existing workout history models.
+- Duplicate-ID retry idempotency and empty-session no-save behavior.
 - Skipped/unattempted exercise omission.
-- Existing PR calculations and historical grouping compatibility.
-- Local save failure and cloud failure independence.
-- When 2A.4 is implemented and its release notes are prepared,
-  rename the planned `CHANGELOG.md` section to the actual release
-  version and move the entry into that release section.
+- Local save failure/retry and cloud failure independence.
+- Summary auto-save and history persistence after app restart.
 
-The frozen acceptance plan also requires tests for mapping,
-partial/early finish, storage failure/retry, SaveState,
-history visibility, restart persistence and cloud failure.
+The post-merge main workflow completed Firestore Emulator contract tests,
+Flutter Analyze, Flutter Tests, release APK build, APK signing verification,
+artifact upload and GitHub Release publishing. The user also confirmed on
+an Android device that Summary auto-save, Strength Tracker history visibility,
+and force-close/reopen history persistence worked.
+
+The 2B.2 branch's CI and device validation are tracked separately above;
+this historical 2A.4 record does not imply that 2B.2 is merged or verified.
 
 ## 11. Historical source note
 
