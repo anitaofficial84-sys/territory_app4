@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:territory_app/strength_models.dart';
 import 'package:territory_app/workout_player/session_state.dart';
 import 'package:territory_app/workout_player/workout_persistence.dart';
 import 'package:territory_app/workout_store.dart';
