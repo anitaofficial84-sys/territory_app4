@@ -3,16 +3,17 @@
 ## 1. Current implementation status
 
 Status verified 1 January 2027 against `main` commit
-`13f9c22501de0df26b0b8b7be0ef73e63a9b2b11`.
+`eb41b90fae9781ba9d18be5429835ba69bcc269d`.
 
 - **2A.4 persistence:** merged in PR #80. Completed Player sets are
   saved through the existing workout history store; cloud sync remains
   best-effort after local save.
 - **2B.1 rest timer:** `TimerService` is present on `main` and drives
   the controller's absolute rest deadline.
-- **2B.2 rest notifications:** implementation is isolated on
-  `feature/workout-player-2b2-notifications`. CI and Android device
-  validation are pending; this branch is not yet merged.
+- **2B.2 rest notifications:** merged in PR #81. GitHub Actions passed
+  on the merge candidate and Android phone testing was confirmed by the user.
+- **2B.3 screen wakelock:** implementation is in progress on
+  `feature/workout-player-2b3-wakelock`; CI and device QA are pending.
 
 No parallel workout-history database is used. The existing `Workout`,
 `ExerciseEntry`, `StrengthSet` and `WorkoutStore` remain the history system.
@@ -61,6 +62,30 @@ and cancellation ordering. CI and device results must be recorded before merge.
 
 `feature/workout-player-phase2` is superseded and divergent. Do not merge it
 or use it as the base for new work. The active source of truth is `main`.
+
+
+## 2B.3 — Workout screen wakelock
+
+### Intended behavior
+
+- Keep the display awake while a workout is active or resting in the foreground.
+- Release the screen wakelock when the user pauses, finishes, discards, or exits
+  the workout; normal Android screen timeout behavior then resumes.
+- Reacquire the wakelock when a paused workout resumes.
+- Use `wakelock_plus` as a screen-only implementation. It does not keep the CPU
+  awake in the background, does not promise background workout execution, and
+  does not request special Android permissions.
+- Treat platform failures as non-fatal: workout progression and local saving
+  must continue even if enabling or disabling the wakelock fails.
+
+### Architecture and tests
+
+`ScreenWakelockService` adapts `wakelock_plus` to the controller's injectable
+wakelock contract. `WorkoutSessionController` owns acquire/release decisions:
+acquire on session start and resume, release on pause and terminal cleanup.
+Unit tests cover service delegation, lifecycle transitions, and failure safety.
+Android device testing is required before merge to verify timeout suppression
+and restoration on pause/finish.
 
 ## 3. Frozen 2A.4 save contract
 
@@ -170,11 +195,10 @@ Process-death recovery is deferred to Phase 2.
 
 ### Screen-off and background behavior
 
-A dedicated workout wakelock guarantee is not included in 2A.4.
-Users should not assume an in-progress session will survive
-every screen-off or background scenario.
-
-This will be addressed in a future phase.
+The 2B.3 screen wakelock is intended to prevent automatic display sleep while
+the workout Player is active/resting in the foreground. It does not keep the
+CPU awake in the background and does not provide process-death recovery. These
+behaviors require separate testing and recovery work.
 
 ## 9. Phase 2 technical debt
 
@@ -199,7 +223,6 @@ The following items are explicitly deferred:
 ### Reliability and sync
 
 - Process-death recovery for in-progress sessions.
-- Dedicated wakelock/background behavior, with device testing.
 - Cloud sync retry queue and automatic/manual retry mechanism.
 
 These items must receive their own scope and acceptance review
@@ -221,8 +244,8 @@ artifact upload and GitHub Release publishing. The user also confirmed on
 an Android device that Summary auto-save, Strength Tracker history visibility,
 and force-close/reopen history persistence worked.
 
-The 2B.2 branch's CI and device validation are tracked separately above;
-this historical 2A.4 record does not imply that 2B.2 is merged or verified.
+The 2B.2 validation is recorded in the current status above. The 2B.3
+implementation and device validation remain tracked separately.
 
 ## 11. Historical source note
 
