@@ -75,11 +75,16 @@ void main() {
     ));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.saved);
-    final workouts = await tester.runAsync(() => WorkoutStore.loadAll(ownerId: 'u1'));
-    expect(workouts, hasLength(1));
-    expect(workouts.single.id, 'session_summary_test');
-    expect(workouts.single.exercises.single.name, 'Squat');
-    expect(workouts.single.exercises.single.sets, hasLength(1));
+    final workouts = await tester.runAsync(
+      () => WorkoutStore.loadAll(ownerId: 'u1'),
+    );
+    // WidgetTester.runAsync is nullable by contract; assert before dereferencing.
+    expect(workouts, isNotNull);
+    final savedWorkouts = workouts!;
+    expect(savedWorkouts, hasLength(1));
+    expect(savedWorkouts.single.id, 'session_summary_test');
+    expect(savedWorkouts.single.exercises.single.name, 'Squat');
+    expect(savedWorkouts.single.exercises.single.sets, hasLength(1));
   });
 
   testWidgets('shows retry after local failure and saves on retry', (tester) async {
