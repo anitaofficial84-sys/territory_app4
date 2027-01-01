@@ -14,11 +14,16 @@ Future<void> _pumpUntilSaveSettles(
 ) async {
   await tester.pump();
   await tester.runAsync(() async {
-    for (var i = 0; i < 40 && controller.saveState == SaveState.saving; i++) {
+    // File-system writes are real async work under WidgetTester. Allow a
+    // generous bounded window, then pump the completion back into the widget.
+    for (var i = 0; i < 200 && controller.saveState == SaveState.saving; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   });
   await tester.pump();
+  if (controller.saveState == SaveState.saving) {
+    fail('Workout history save did not settle within 10 seconds.');
+  }
 }
 
 class _FixedIdGenerator implements SessionIdGenerator {

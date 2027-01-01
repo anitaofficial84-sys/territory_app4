@@ -72,11 +72,15 @@ Future<void> _waitForSummarySave(
   if (controller.status != PlayerState.summary ||
       controller.saveState != SaveState.saving) return;
   await tester.runAsync(() async {
-    for (var i = 0; i < 40 && controller.saveState == SaveState.saving; i++) {
+    // Local persistence uses real file-system I/O; wait with a bounded timeout.
+    for (var i = 0; i < 200 && controller.saveState == SaveState.saving; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   });
   await tester.pump();
+  if (controller.saveState == SaveState.saving) {
+    fail('Workout history save did not settle within 10 seconds.');
+  }
 }
 
 Future<void> _pumpPlayerViaLauncher(
