@@ -43,7 +43,7 @@ class _SummaryViewState extends State<SummaryView> {
 
     widget.controller.markSaving();
     if (mounted) setState(() => _saveError = null);
-    final ownerId = WorkoutStore.ownerProvider();
+    final ownerId = WorkoutStore.currentOwnerId();
 
     try {
       await WorkoutStore.save(workout, ownerId: ownerId);
