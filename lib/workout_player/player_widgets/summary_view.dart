@@ -2,21 +2,29 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../strength_models.dart';
 import '../../workout_store.dart';
 import '../../workout_sync.dart';
 import '../workout_persistence.dart';
 import '../session_controller.dart';
 import '../session_state.dart';
 
+typedef WorkoutSaveCallback = Future<void> Function(
+  Workout workout, {
+  String? ownerId,
+});
+
 class SummaryView extends StatefulWidget {
   const SummaryView({
     super.key,
     required this.controller,
     required this.onExit,
+    this.saveWorkout,
   });
 
   final WorkoutSessionController controller;
   final VoidCallback onExit;
+  final WorkoutSaveCallback? saveWorkout;
 
   @override
   State<SummaryView> createState() => _SummaryViewState();
@@ -46,7 +54,10 @@ class _SummaryViewState extends State<SummaryView> {
     final ownerId = WorkoutStore.currentOwnerId();
 
     try {
-      await WorkoutStore.save(workout, ownerId: ownerId);
+      await (widget.saveWorkout ?? WorkoutStore.save)(
+        workout,
+        ownerId: ownerId,
+      );
       widget.controller.markSaved();
       unawaited(syncPlayerWorkoutBestEffort(
         workout,

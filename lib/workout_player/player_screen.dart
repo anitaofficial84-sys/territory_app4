@@ -16,10 +16,12 @@ class PlayerScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.timerService,
+    this.saveWorkout,
   });
 
   final WorkoutSessionController controller;
   final TimerService? timerService;
+  final WorkoutSaveCallback? saveWorkout;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -183,6 +185,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return SummaryView(
           controller: widget.controller,
           onExit: () => _handleBack(context),
+          saveWorkout: widget.saveWorkout,
         );
       case PlayerState.idle:
         return const Center(child: Text('No active session'));
