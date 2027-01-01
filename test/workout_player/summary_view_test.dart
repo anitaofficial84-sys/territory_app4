@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:territory_app/workout_player/player_widgets/summary_view.dart';
+import 'package:territory_app/workout_player/player_screen.dart';
 import 'package:territory_app/workout_player/session_controller.dart';
 import 'package:territory_app/workout_player/session_state.dart';
 import 'package:territory_app/workout_store.dart';
@@ -86,6 +87,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.saveState, SaveState.saved);
     expect(await WorkoutStore.loadAll(ownerId: 'u1'), hasLength(1));
+  });
+
+  testWidgets('back cannot discard a workout whose local save needs retry', (tester) async {
+    final controller = makeController();
+    await controller.finishEarly();
+    final blockedPath = '\${tempDir.path}/u1';
+    File(blockedPath).writeAsStringSync('not a directory');
+
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerScreen(controller: controller),
+    ));
+    await tester.pumpAndSettle();
+    expect(controller.saveState, SaveState.notSaved);
+    expect(find.text('Retry save'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to Strength'));
+    await tester.pumpAndSettle();
+    expect(find.text('Workout Complete'), findsOneWidget);
+    expect(find.text('Retry save'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    controllers.remove(controller);
   });
 
   testWidgets('does not save an empty session and allows Done', (tester) async {
