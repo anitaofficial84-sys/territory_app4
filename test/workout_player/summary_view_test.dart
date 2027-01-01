@@ -7,23 +7,18 @@ import 'package:territory_app/workout_player/player_screen.dart';
 import 'package:territory_app/workout_player/session_controller.dart';
 import 'package:territory_app/workout_player/session_state.dart';
 import 'package:territory_app/workout_store.dart';
+import 'package:territory_app/strength_models.dart';
 
 Future<void> _pumpUntilSaveSettles(
   WidgetTester tester,
   WorkoutSessionController controller,
 ) async {
   await tester.pump();
-  await tester.runAsync(() async {
-    // File-system writes are real async work under WidgetTester. Allow a
-    // generous bounded window, then pump the completion back into the widget.
-    for (var i = 0; i < 200 && controller.saveState == SaveState.saving; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-  });
+  // Save callbacks in these widget tests are deterministic Futures; pump the
+  // fake-async microtask queue instead of waiting on real filesystem I/O.
   await tester.pump();
-  if (controller.saveState == SaveState.saving) {
-    fail('Workout history save did not settle within 10 seconds.');
-  }
+  await tester.pump();
+  expect(controller.saveState, isNot(SaveState.saving));
 }
 
 class _FixedIdGenerator implements SessionIdGenerator {
@@ -34,6 +29,12 @@ class _FixedIdGenerator implements SessionIdGenerator {
 void main() {
   late Directory tempDir;
   final controllers = <WorkoutSessionController>[];
+  final savedWorkouts = <Workout>[];
+
+  Future<void> saveWorkout(Workout workout, {String? ownerId}) async {
+    savedWorkouts.removeWhere((saved) => saved.id == workout.id);
+    savedWorkouts.add(workout);
+  }
 
   WorkoutSessionController makeController({bool completeOneSet = true}) {
     final controller = WorkoutSessionController(
@@ -68,6 +69,7 @@ void main() {
       controller.dispose();
     }
     controllers.clear();
+    savedWorkouts.clear();
     WorkoutStore.resetForTest();
     if (await tempDir.exists()) await tempDir.delete(recursive: true);
   });
@@ -76,16 +78,10 @@ void main() {
     final controller = makeController();
     await controller.finishEarly();
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: SummaryView(controller: controller, onExit: () {})),
+      home: Scaffold(body: SummaryView(controller: controller, onExit: () {}, saveWorkout: saveWorkout)),
     ));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.saved);
-    final workouts = await tester.runAsync(
-      () => WorkoutStore.loadAll(ownerId: 'u1'),
-    );
-    // WidgetTester.runAsync is nullable by contract; assert before dereferencing.
-    expect(workouts, isNotNull);
-    final savedWorkouts = workouts!;
     expect(savedWorkouts, hasLength(1));
     expect(savedWorkouts.single.id, 'session_summary_test');
     expect(savedWorkouts.single.exercises.single.name, 'Squat');
@@ -95,31 +91,36 @@ void main() {
   testWidgets('shows retry after local failure and saves on retry', (tester) async {
     final controller = makeController();
     await controller.finishEarly();
-    final blockedPath = '${tempDir.path}/u1';
-    File(blockedPath).writeAsStringSync('not a directory');
+    var failFirstSave = true;
+    Future<void> saveWithRetry(Workout workout, {String? ownerId}) async {
+      if (failFirstSave) {
+        failFirstSave = false;
+        throw FileSystemException('simulated local save failure');
+      }
+      await saveWorkout(workout, ownerId: ownerId);
+    }
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: SummaryView(controller: controller, onExit: () {})),
+      home: Scaffold(body: SummaryView(controller: controller, onExit: () {}, saveWorkout: saveWithRetry)),
     ));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.notSaved);
     expect(find.text('Retry save'), findsOneWidget);
     expect(find.text('Could not save this workout. Your session is still here. Retry the save.'), findsOneWidget);
-    File(blockedPath).deleteSync();
-    Directory(blockedPath).createSync();
     await tester.tap(find.text('Retry save'));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.saved);
-    expect(await tester.runAsync(() => WorkoutStore.loadAll(ownerId: 'u1')), hasLength(1));
+    expect(savedWorkouts, hasLength(1));
   });
 
   testWidgets('back cannot discard a workout whose local save needs retry', (tester) async {
     final controller = makeController();
     await controller.finishEarly();
-    final blockedPath = '${tempDir.path}/u1';
-    File(blockedPath).writeAsStringSync('not a directory');
+    Future<void> failSave(Workout workout, {String? ownerId}) async {
+      throw FileSystemException('simulated local save failure');
+    }
 
     await tester.pumpWidget(MaterialApp(
-      home: PlayerScreen(controller: controller),
+      home: PlayerScreen(controller: controller, saveWorkout: failSave),
     ));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.notSaved);
@@ -138,12 +139,12 @@ void main() {
     final controller = makeController(completeOneSet: false);
     await controller.finishEarly();
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: SummaryView(controller: controller, onExit: () {})),
+      home: Scaffold(body: SummaryView(controller: controller, onExit: () {}, saveWorkout: saveWorkout)),
     ));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.notSaved);
     expect(find.textContaining('No completed sets to save'), findsOneWidget);
-    expect(await tester.runAsync(() => WorkoutStore.loadAll(ownerId: 'u1')), isEmpty);
+    expect(savedWorkouts, isEmpty);
     expect(
       tester.widget<OutlinedButton>(
         find.widgetWithText(OutlinedButton, 'Done'),
