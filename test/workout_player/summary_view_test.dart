@@ -92,7 +92,7 @@ void main() {
   testWidgets('back cannot discard a workout whose local save needs retry', (tester) async {
     final controller = makeController();
     await controller.finishEarly();
-    final blockedPath = '\${tempDir.path}/u1';
+    final blockedPath = '${tempDir.path}/u1';
     File(blockedPath).writeAsStringSync('not a directory');
 
     await tester.pumpWidget(MaterialApp(
