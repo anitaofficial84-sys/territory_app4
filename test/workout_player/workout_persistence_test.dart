@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:territory_app/strength_models.dart';
 import 'package:territory_app/workout_player/session_state.dart';
 import 'package:territory_app/workout_player/workout_persistence.dart';
+import 'package:territory_app/workout_store.dart';
 
 void main() {
   final started = DateTime.utc(2027, 1, 1, 10);
@@ -73,17 +76,28 @@ void main() {
     expect(buildWorkoutFromSession(makeSession()), isNull);
   });
 
-  test('cloud sync failure is swallowed and does not mutate the workout', () async {
-    final workout = buildWorkoutFromSession(makeSession(completed: {
-      'squat': const [CompletedSet(setNumber: 1, weightKg: 20, reps: 8)],
-    }))!;
-    var called = false;
-    await syncPlayerWorkoutBestEffort(workout, (_) async {
-      called = true;
-      throw StateError('offline');
-    });
-    expect(called, isTrue);
-    expect(workout.id, 'session_fixed_1');
-    expect(workout.exercises.single.sets.single.reps, 8);
+  test('cloud sync failure leaves the local workout in history', () async {
+    final directory = await Directory.systemTemp.createTemp('territory_cloud_failure_');
+    WorkoutStore.useDirectoryForTest(directory);
+    WorkoutStore.ownerProvider = () => 'u1';
+    try {
+      final workout = buildWorkoutFromSession(makeSession(completed: {
+        'squat': const [CompletedSet(setNumber: 1, weightKg: 20, reps: 8)],
+      }))!;
+      await WorkoutStore.save(workout, ownerId: WorkoutStore.currentOwnerId());
+      var called = false;
+      await syncPlayerWorkoutBestEffort(workout, (_) async {
+        called = true;
+        throw StateError('offline');
+      });
+      expect(called, isTrue);
+      final local = await WorkoutStore.loadAll(ownerId: 'u1');
+      expect(local, hasLength(1));
+      expect(local.single.id, 'session_fixed_1');
+      expect(local.single.exercises.single.sets.single.reps, 8);
+    } finally {
+      WorkoutStore.resetForTest();
+      if (await directory.exists()) await directory.delete(recursive: true);
+    }
   });
 }
