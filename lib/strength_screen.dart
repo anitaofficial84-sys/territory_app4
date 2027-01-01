@@ -16,6 +16,9 @@ import 'sync_status.dart';
 import 'units_pref.dart';
 import 'workout_store.dart';
 import 'workout_sync.dart';
+import 'workout_player/player_exercise_selection_screen.dart';
+import 'workout_player/player_screen.dart';
+import 'workout_player/session_controller.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -79,6 +82,22 @@ class _StrengthScreenState extends State<StrengthScreen> {
       ),
     );
     if (saved == true) await _reload();
+  }
+
+  Future<void> _startPlayer() async {
+    final controller = await Navigator.of(context).push<WorkoutSessionController>(
+      MaterialPageRoute(
+        builder: (_) => const PlayerExerciseSelectionScreen(),
+      ),
+    );
+    if (!mounted || controller == null) return;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(controller: controller),
+      ),
+    );
+    if (mounted) await _reload();
   }
 
   Future<void> _confirmDelete(Workout w) async {
@@ -161,6 +180,11 @@ class _StrengthScreenState extends State<StrengthScreen> {
       appBar: AppBar(
         title: const Text('Strength training'),
         actions: [
+          TextButton.icon(
+            onPressed: _startPlayer,
+            icon: const Icon(Icons.play_circle_outline),
+            label: const Text('Player'),
+          ),
           ValueListenableBuilder<int>(
             valueListenable: SyncTracker.version,
             builder: (_, __, ___) {

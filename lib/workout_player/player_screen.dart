@@ -8,6 +8,7 @@ import 'player_widgets/resting_view.dart';
 import 'player_widgets/summary_view.dart';
 import 'session_controller.dart';
 import 'session_state.dart';
+import 'workout_persistence.dart';
 import 'timer_service.dart';
 
 class PlayerScreen extends StatefulWidget {
@@ -15,10 +16,12 @@ class PlayerScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.timerService,
+    this.saveWorkout,
   });
 
   final WorkoutSessionController controller;
   final TimerService? timerService;
+  final WorkoutSaveCallback? saveWorkout;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -66,6 +69,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final status = widget.controller.status;
 
       if (status == PlayerState.summary) {
+        final workout = buildWorkoutFromSession(widget.controller.session);
+        if (workout != null &&
+            widget.controller.saveState != SaveState.saved) {
+          // Keep the completed session on Summary until its local save succeeds.
+          return;
+        }
         await widget.controller.safeExitFromError();
       } else {
         final confirmed = await showDialog<bool>(
@@ -176,6 +185,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return SummaryView(
           controller: widget.controller,
           onExit: () => _handleBack(context),
+          saveWorkout: widget.saveWorkout,
         );
       case PlayerState.idle:
         return const Center(child: Text('No active session'));

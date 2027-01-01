@@ -17,6 +17,9 @@ class WorkoutStore {
   @visibleForTesting
   static String Function() ownerProvider = _defaultOwner;
 
+  /// Captures the current local owner for operations that must share one account.
+  static String currentOwnerId() => _owner(null);
+
   static String _defaultOwner() {
     try {
       return FirebaseAuth.instance.currentUser?.uid ?? 'local';
