@@ -7,6 +7,7 @@ import 'package:territory_app/workout_player/session_controller.dart';
 import 'package:territory_app/workout_player/session_state.dart';
 import 'package:territory_app/workout_player/timer_service.dart';
 import 'package:territory_app/workout_store.dart';
+import 'package:territory_app/strength_models.dart';
 
 class _SpyController extends WorkoutSessionController {
   _SpyController({super.now});
@@ -57,6 +58,7 @@ Future<void> _pumpPlayer(
   await tester.pumpWidget(MaterialApp(
     home: PlayerScreen(
       controller: controller,
+      saveWorkout: (Workout workout, {String? ownerId}) async {},
       timerService: timerService ??
           TimerService(controller: controller, tickMs: 9999999),
     ),
@@ -71,16 +73,9 @@ Future<void> _waitForSummarySave(
 ) async {
   if (controller.status != PlayerState.summary ||
       controller.saveState != SaveState.saving) return;
-  await tester.runAsync(() async {
-    // Local persistence uses real file-system I/O; wait with a bounded timeout.
-    for (var i = 0; i < 200 && controller.saveState == SaveState.saving; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-  });
   await tester.pump();
-  if (controller.saveState == SaveState.saving) {
-    fail('Workout history save did not settle within 10 seconds.');
-  }
+  await tester.pump();
+  expect(controller.saveState, isNot(SaveState.saving));
 }
 
 Future<void> _pumpPlayerViaLauncher(
@@ -98,6 +93,7 @@ Future<void> _pumpPlayerViaLauncher(
                 MaterialPageRoute(
                   builder: (_) => PlayerScreen(
                     controller: controller,
+                    saveWorkout: (Workout workout, {String? ownerId}) async {},
                     timerService: timerService ??
                         TimerService(
                             controller: controller, tickMs: 9999999),
