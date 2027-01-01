@@ -8,6 +8,17 @@ import 'package:territory_app/workout_player/session_controller.dart';
 import 'package:territory_app/workout_player/session_state.dart';
 import 'package:territory_app/workout_store.dart';
 
+Future<void> _pumpUntilSaveSettles(
+  WidgetTester tester,
+  WorkoutSessionController controller,
+) async {
+  await tester.pump();
+  for (var i = 0; i < 40 && controller.saveState == SaveState.saving; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await tester.pump();
+}
+
 class _FixedIdGenerator implements SessionIdGenerator {
   @override
   String generate(DateTime now) => 'session_summary_test';
@@ -60,7 +71,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: SummaryView(controller: controller, onExit: () {})),
     ));
-    await tester.pumpAndSettle();
+    await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.saved);
     final workouts = await WorkoutStore.loadAll(ownerId: 'u1');
     expect(workouts, hasLength(1));
@@ -77,14 +88,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: SummaryView(controller: controller, onExit: () {})),
     ));
-    await tester.pumpAndSettle();
+    await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.notSaved);
     expect(find.text('Retry save'), findsOneWidget);
     expect(find.text('Could not save this workout. Your session is still here. Retry the save.'), findsOneWidget);
     File(blockedPath).deleteSync();
     Directory(blockedPath).createSync();
     await tester.tap(find.text('Retry save'));
-    await tester.pumpAndSettle();
+    await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.saved);
     expect(await WorkoutStore.loadAll(ownerId: 'u1'), hasLength(1));
   });
@@ -98,12 +109,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: PlayerScreen(controller: controller),
     ));
-    await tester.pumpAndSettle();
+    await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.notSaved);
     expect(find.text('Retry save'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back to Strength'));
-    await tester.pumpAndSettle();
+    await _pumpUntilSaveSettles(tester, controller);
     expect(find.text('Workout Complete'), findsOneWidget);
     expect(find.text('Retry save'), findsOneWidget);
 
@@ -117,7 +128,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: SummaryView(controller: controller, onExit: () {})),
     ));
-    await tester.pumpAndSettle();
+    await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.notSaved);
     expect(find.textContaining('No completed sets to save'), findsOneWidget);
     expect(await WorkoutStore.loadAll(ownerId: 'u1'), isEmpty);
