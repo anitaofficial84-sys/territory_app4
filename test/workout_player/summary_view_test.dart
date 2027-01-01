@@ -13,9 +13,11 @@ Future<void> _pumpUntilSaveSettles(
   WorkoutSessionController controller,
 ) async {
   await tester.pump();
-  for (var i = 0; i < 40 && controller.saveState == SaveState.saving; i++) {
-    await tester.pump(const Duration(milliseconds: 50));
-  }
+  await tester.runAsync(() async {
+    for (var i = 0; i < 40 && controller.saveState == SaveState.saving; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  });
   await tester.pump();
 }
 
@@ -73,7 +75,7 @@ void main() {
     ));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.saved);
-    final workouts = await WorkoutStore.loadAll(ownerId: 'u1');
+    final workouts = await tester.runAsync(() => WorkoutStore.loadAll(ownerId: 'u1'));
     expect(workouts, hasLength(1));
     expect(workouts.single.id, 'session_summary_test');
     expect(workouts.single.exercises.single.name, 'Squat');
@@ -97,7 +99,7 @@ void main() {
     await tester.tap(find.text('Retry save'));
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.saved);
-    expect(await WorkoutStore.loadAll(ownerId: 'u1'), hasLength(1));
+    expect(await tester.runAsync(() => WorkoutStore.loadAll(ownerId: 'u1')), hasLength(1));
   });
 
   testWidgets('back cannot discard a workout whose local save needs retry', (tester) async {
@@ -131,7 +133,7 @@ void main() {
     await _pumpUntilSaveSettles(tester, controller);
     expect(controller.saveState, SaveState.notSaved);
     expect(find.textContaining('No completed sets to save'), findsOneWidget);
-    expect(await WorkoutStore.loadAll(ownerId: 'u1'), isEmpty);
+    expect(await tester.runAsync(() => WorkoutStore.loadAll(ownerId: 'u1')), isEmpty);
     expect(
       tester.widget<OutlinedButton>(
         find.widgetWithText(OutlinedButton, 'Done'),

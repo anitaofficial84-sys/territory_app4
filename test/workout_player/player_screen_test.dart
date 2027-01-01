@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:territory_app/workout_player/player_screen.dart';
 import 'package:territory_app/workout_player/session_controller.dart';
 import 'package:territory_app/workout_player/session_state.dart';
 import 'package:territory_app/workout_player/timer_service.dart';
+import 'package:territory_app/workout_store.dart';
 
 class _SpyController extends WorkoutSessionController {
   _SpyController({super.now});
@@ -59,6 +62,21 @@ Future<void> _pumpPlayer(
     ),
   ));
   await tester.pumpAndSettle();
+  await _waitForSummarySave(tester, controller);
+}
+
+Future<void> _waitForSummarySave(
+  WidgetTester tester,
+  WorkoutSessionController controller,
+) async {
+  if (controller.status != PlayerState.summary ||
+      controller.saveState != SaveState.saving) return;
+  await tester.runAsync(() async {
+    for (var i = 0; i < 40 && controller.saveState == SaveState.saving; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  });
+  await tester.pump();
 }
 
 Future<void> _pumpPlayerViaLauncher(
@@ -91,9 +109,25 @@ Future<void> _pumpPlayerViaLauncher(
   ));
   await tester.tap(find.byKey(const ValueKey('player_launcher')));
   await tester.pumpAndSettle();
+  await _waitForSummarySave(tester, controller);
 }
 
 void main() {
+  late Directory testDirectory;
+
+  setUp(() async {
+    testDirectory = await Directory.systemTemp.createTemp('territory_player_screen_');
+    WorkoutStore.useDirectoryForTest(testDirectory);
+    WorkoutStore.ownerProvider = () => 'player_test';
+  });
+
+  tearDown(() async {
+    WorkoutStore.resetForTest();
+    if (await testDirectory.exists()) {
+      await testDirectory.delete(recursive: true);
+    }
+  });
+
   group('PS1 — Active view', () {
     testWidgets('renders exercise name, set counter, target reps',
         (tester) async {
@@ -155,12 +189,8 @@ void main() {
       expect(find.text('Workout Complete'), findsWidgets);
       expect(find.textContaining('Completed'), findsOneWidget);
       expect(find.textContaining('1/1'), findsOneWidget);
-      expect(find.text('Save Workout (coming in 2A.4)'), findsOneWidget);
-
-      final saveBtn = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Save Workout (coming in 2A.4)'),
-      );
-      expect(saveBtn.onPressed, isNull);
+      expect(find.text('Saved to workout history.'), findsOneWidget);
+      expect(c.saveState, SaveState.saved);
     });
 
     testWidgets('shows skipped exercise from actual data', (tester) async {
