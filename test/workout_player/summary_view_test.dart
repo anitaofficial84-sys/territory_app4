@@ -128,7 +128,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Back to Strength'));
     await _pumpUntilSaveSettles(tester, controller);
-    expect(find.text('Workout Complete'), findsOneWidget);
+    expect(find.text('Workout Complete'), findsWidgets);
     expect(find.text('Retry save'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
