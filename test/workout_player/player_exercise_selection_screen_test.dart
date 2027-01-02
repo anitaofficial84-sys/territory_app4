@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:territory_app/exercise.dart';
 import 'package:territory_app/workout_player/player_exercise_selection_screen.dart';
 import 'package:territory_app/workout_player/session_controller.dart';
 
 WorkoutSessionController? _captured;
 
-Future<void> _launch(WidgetTester tester) async {
+Future<void> _launch(
+  WidgetTester tester, {
+  List<Exercise> customExercises = const <Exercise>[],
+}) async {
   _captured = null;
   await tester.pumpWidget(MaterialApp(
     home: Builder(
@@ -17,7 +21,9 @@ Future<void> _launch(WidgetTester tester) async {
               _captured = await Navigator.push<WorkoutSessionController>(
                 ctx,
                 MaterialPageRoute(
-                  builder: (_) => const PlayerExerciseSelectionScreen(),
+                  builder: (_) => PlayerExerciseSelectionScreen(
+                    customExercises: customExercises,
+                  ),
                 ),
               );
             },
@@ -342,6 +348,71 @@ void main() {
       expect(_captured!.session.status.name, 'active');
 
       _captured!.dispose();
+    });
+  });
+
+  group('SS8 — Custom exercise integration', () {
+    final custom = Exercise.custom(
+      id: 'custom_user_band_row',
+      name: 'User Band Row',
+      primaryMuscle: MuscleGroup.back,
+      secondaryMuscles: const <MuscleGroup>[MuscleGroup.biceps],
+      equipment: Equipment.band,
+      aliases: const <String>['band row'],
+    );
+
+    testWidgets('custom exercises appear and participate in search',
+        (tester) async {
+      await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
+      await tester.enterText(_searchField(), 'band row');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
+      expect(find.text('Barbell Bench Press'), findsNothing);
+    });
+
+    testWidgets('custom exercises participate in muscle and equipment filters',
+        (tester) async {
+      await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Back'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Band'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Band'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
+      expect(find.text('Barbell Back Squat'), findsNothing);
+    });
+
+    testWidgets('selected custom exercise starts with its stable ID',
+        (tester) async {
+      await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'User Band Row'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start (1)'));
+      await tester.pumpAndSettle();
+
+      expect(_captured, isNotNull);
+      expect(_captured!.session.exercises.single.exerciseId,
+          'custom_user_band_row');
+      expect(_captured!.session.exercises.single.displayName, 'User Band Row');
+      _captured!.dispose();
+    });
+
+    testWidgets('secondary muscle assignments match the muscle filter',
+        (tester) async {
+      await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Biceps'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Biceps'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
     });
   });
 }

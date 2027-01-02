@@ -110,7 +110,7 @@ Editing a custom exercise retains its stable Library ID. Deleting a custom exerc
 - Custom exercise data is not backed up to Firestore or any other cloud storage. Local file loss (for example, from app uninstall or manual data clear) is not recoverable from cloud.
 - Signed-out use is stored under the shared `local` identity on that device.
 - The custom exercise picker integration is in Strength Tracker.
-- Workout Player custom-exercise integration is not included in this feature scope.
+- Custom exercises are also available in Workout Player when loaded from the current user's local store. They remain device-local and are not synced across devices.
 - A storage failure is shown to the user; the form retains entered values so the user can retry manually.
 - There is no automatic retry mechanism.
 
@@ -128,5 +128,5 @@ These results verify the tested build and scenarios; they do not imply cross-dev
 
 ## 10. Workout Player catalogue filtering
 
-The Workout Player exercise-selection screen uses the same versioned built-in catalogue and now supports combined search, primary-muscle and equipment filters. The equipment filter exposes all eight equipment categories and can be cleared independently without discarding selected exercises or their set/rep/rest configuration. Custom-exercise selection in Workout Player remains outside this increment.
+The Workout Player exercise-selection screen uses the same versioned built-in catalogue and now supports combined search, primary-muscle and equipment filters. The equipment filter exposes all eight equipment categories and can be cleared independently without discarding selected exercises or their set/rep/rest configuration. Workout Player now loads the current user's device-local custom exercises alongside the built-in catalogue. Custom exercises participate in text search, primary-muscle filtering and equipment filtering, and their stable IDs are retained in session records.
 

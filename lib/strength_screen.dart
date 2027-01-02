@@ -85,9 +85,31 @@ class _StrengthScreenState extends State<StrengthScreen> {
   }
 
   Future<void> _startPlayer() async {
+    String userId;
+    try {
+      userId = FirebaseAuth.instance.currentUser?.uid ?? 'local';
+    } catch (_) {
+      userId = 'local';
+    }
+    List<Exercise> customExercises;
+    try {
+      customExercises = await CustomExerciseStore(userId: userId).load();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not load custom exercises. Try again.'),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+
     final controller = await Navigator.of(context).push<WorkoutSessionController>(
       MaterialPageRoute(
-        builder: (_) => const PlayerExerciseSelectionScreen(),
+        builder: (_) => PlayerExerciseSelectionScreen(
+          customExercises: customExercises,
+        ),
       ),
     );
     if (!mounted || controller == null) return;
