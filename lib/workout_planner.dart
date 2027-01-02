@@ -15,7 +15,7 @@ class PlannedExercise {
   factory PlannedExercise.fromJson(Map<String, dynamic> j) {
     final id = j['exerciseId'], name = j['name'];
     if (id is! String || id.isEmpty || name is! String || name.isEmpty) throw const FormatException('Invalid planned exercise');
-    return PlannedExercise(exerciseId: id, name: name, sets: ((j['sets'] as num?)?.toInt() ?? 2).clamp(1, 5), reps: ((j['reps'] as num?)?.toInt() ?? 8).clamp(1, 30), restSeconds: ((j['restSeconds'] as num?)?.toInt() ?? 60).clamp(0, 300));
+    return PlannedExercise(exerciseId: id, name: name, sets: ((j['sets'] as num?)?.toInt() ?? 2).clamp(1, 5).toInt(), reps: ((j['reps'] as num?)?.toInt() ?? 8).clamp(1, 30).toInt(), restSeconds: ((j['restSeconds'] as num?)?.toInt() ?? 60).clamp(0, 300).toInt());
   }
 }
 
@@ -72,13 +72,13 @@ class WorkoutPlanGenerator {
     final result = <Equipment>{};
     for (final label in labels) {
       switch (label.toLowerCase()) {
-        case 'bodyweight': result.add(Equipment.bodyweight);
-        case 'dumbbells': result.add(Equipment.dumbbell);
-        case 'barbell': result.add(Equipment.barbell);
-        case 'machines': result.add(Equipment.machine);
-        case 'resistance bands': result.add(Equipment.band);
-        case 'kettlebell': result.add(Equipment.kettlebell);
-        case 'bench': result.addAll({Equipment.other, Equipment.bodyweight});
+        case 'bodyweight': result.add(Equipment.bodyweight); break;
+        case 'dumbbells': result.add(Equipment.dumbbell); break;
+        case 'barbell': result.add(Equipment.barbell); break;
+        case 'machines': result.add(Equipment.machine); break;
+        case 'resistance bands': result.add(Equipment.band); break;
+        case 'kettlebell': result.add(Equipment.kettlebell); break;
+        case 'bench': result.addAll({Equipment.other, Equipment.bodyweight}); break;
       }
     }
     return result;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'training_profile.dart';
 import 'ui_kit.dart';
+import 'workout_planner_screen.dart';
 
 class TrainingProfileScreen extends StatefulWidget {
   const TrainingProfileScreen({super.key});
@@ -77,6 +78,20 @@ class _TrainingProfileScreenState extends State<TrainingProfileScreen> {
           const Text('Help your coach understand your training preferences.',
               style: TextStyle(color: Soft.muted)),
           const SizedBox(height: 18),
+          _section('Smart workout planner', [
+            const Text('Build a weekly schedule from your saved training preferences.'),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const WorkoutPlannerScreen()),
+                ),
+                icon: const Icon(Icons.calendar_month_rounded),
+                label: const Text('Open workout planner'),
+              ),
+            ),
+          ]),
           _section('Main goal', [
             DropdownButtonFormField<TrainingGoal>(
               value: _profile.goal,
