@@ -43,7 +43,13 @@ class SelectionConfig {
 }
 
 class PlayerExerciseSelectionScreen extends StatefulWidget {
-  const PlayerExerciseSelectionScreen({super.key});
+  const PlayerExerciseSelectionScreen({
+    super.key,
+    this.customExercises = const <Exercise>[],
+  });
+
+  /// Custom exercises loaded from the current user's device-local store.
+  final List<Exercise> customExercises;
 
   @override
   State<PlayerExerciseSelectionScreen> createState() =>
@@ -67,7 +73,10 @@ class _PlayerExerciseSelectionScreenState
     final raw = _query.text;
     final normalized = normalizeExerciseName(raw);
 
-    Iterable<Exercise> source = kBuiltinExercises;
+    Iterable<Exercise> source = <Exercise>[
+      ...kBuiltinExercises,
+      ...widget.customExercises,
+    ];
     if (_muscleFilter != null) {
       source = source.where((e) => e.primaryMuscle == _muscleFilter);
     }
