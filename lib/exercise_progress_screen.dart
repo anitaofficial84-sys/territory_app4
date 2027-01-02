@@ -6,9 +6,10 @@ import 'strength_stats.dart';
 import 'workout_store.dart';
 
 class ExerciseProgressScreen extends StatefulWidget {
-  const ExerciseProgressScreen({super.key, this.initialExerciseName});
+  const ExerciseProgressScreen({super.key, this.initialExerciseName, this.onApplyRepsProgression});
 
   final String? initialExerciseName;
+  final Future<bool> Function(String exerciseName)? onApplyRepsProgression;
 
   @override
   State<ExerciseProgressScreen> createState() => _ExerciseProgressScreenState();
@@ -18,6 +19,7 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
   List<Workout> _workouts = const [];
   String? _selected;
   bool _loading = true;
+  bool _applying = false;
 
   @override
   void initState() {
@@ -47,6 +49,23 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
       }
     }
     return names.values.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  Future<void> _applySuggestion(String exerciseName) async {
+    final apply = widget.onApplyRepsProgression;
+    if (apply == null || _applying) return;
+    setState(() => _applying = true);
+    var applied = false;
+    try {
+      applied = await apply(exerciseName);
+    } catch (_) {
+      applied = false;
+    }
+    if (!mounted) return;
+    setState(() => _applying = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(applied ? 'A +1 rep adjustment was saved to your plan.' : 'Could not apply this suggestion to the current plan.'),
+    ));
   }
 
   @override
@@ -93,6 +112,14 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
                       Text(insight.advice),
                       const SizedBox(height: 6),
                       const Text('Suggestions are optional and based only on saved completed workouts.', style: TextStyle(fontSize: 12)),
+                      if (insight.adviceKind == ProgressionAdviceKind.gradualProgression && widget.onApplyRepsProgression != null) ...[
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _applying ? null : () => _applySuggestion(insight.exerciseName),
+                          icon: const Icon(Icons.add),
+                          label: Text(_applying ? 'Updating plan...' : 'Apply +1 rep to plan'),
+                        ),
+                      ],
                     ]),
                   )),
                   const SizedBox(height: 8),

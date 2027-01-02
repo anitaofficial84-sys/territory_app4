@@ -61,6 +61,48 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
     });
   }
 
+  Future<bool> _applyRepsProgression(String exerciseName) async {
+    if (_saving || _plan == null) return false;
+    final key = exerciseName.trim().toLowerCase();
+    var found = false;
+    final sessions = <PlannedSession>[];
+    for (final session in _plan!.sessions) {
+      final exercises = <PlannedExercise>[];
+      for (final exercise in session.exercises) {
+        if (!found && exercise.name.trim().toLowerCase() == key && exercise.reps < 30) {
+          exercises.add(PlannedExercise(
+            exerciseId: exercise.exerciseId,
+            name: exercise.name,
+            sets: exercise.sets,
+            reps: exercise.reps + 1,
+            restSeconds: exercise.restSeconds,
+          ));
+          found = true;
+        } else {
+          exercises.add(exercise);
+        }
+      }
+      sessions.add(PlannedSession(weekday: session.weekday, title: session.title, exercises: exercises));
+    }
+    if (!found) return false;
+    setState(() => _saving = true);
+    try {
+      final updated = WorkoutPlan(createdAt: DateTime.now(), sessions: sessions);
+      await WorkoutPlanStore.save(updated);
+      final history = await WorkoutPlanStore.loadHistory();
+      if (!mounted) return false;
+      setState(() {
+        _plan = updated;
+        _history = history;
+      });
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _savePlan(WorkoutPlan plan, {String message = 'Plan saved on this device.'}) async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -353,7 +395,7 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
           IconButton(
             tooltip: 'Exercise progress',
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ExerciseProgressScreen()),
+              MaterialPageRoute(builder: (_) => ExerciseProgressScreen(onApplyRepsProgression: _applyRepsProgression)),
             ),
             icon: const Icon(Icons.insights_outlined),
           ),
