@@ -45,11 +45,21 @@ class TrainingProfile {
 
   static TrainingProfile fromJson(Map<String, dynamic> json) {
     T enumValue<T extends Enum>(List<T> values, Object? raw, T fallback) =>
-        values.where((v) => v.name == raw).firstOrNull ?? fallback;
+        values.firstWhere((v) => v.name == raw, orElse: () => fallback);
+
     final rawDays = json['trainingDays'];
-    final days = rawDays is List
-        ? rawDays.whereType<num>().map((v) => v.toInt()).where((v) => v >= 1 && v <= 7).toSet().toList()..sort()
-        : <int>[1, 3, 5];
+    final List<int> days;
+    if (rawDays is List) {
+      days = rawDays
+          .whereType<num>()
+          .map((v) => v.toInt())
+          .where((v) => v >= 1 && v <= 7)
+          .toSet()
+          .toList();
+      days.sort();
+    } else {
+      days = <int>[1, 3, 5];
+    }
     final rawMinutes = json['sessionMinutes'];
     final minutes = rawMinutes is num ? rawMinutes.toInt().clamp(10, 180) : 30;
     final rawEquipment = json['equipment'];
