@@ -71,10 +71,12 @@ class WorkoutPlanGenerator {
     }
     return WorkoutPlan(createdAt: now ?? DateTime.now(), sessions: sessions);
   }
-  static List<Exercise> availableExercises(TrainingProfile profile, {List<Exercise>? catalogue}) {
+  static List<Exercise> availableExercises(TrainingProfile profile, {List<Exercise>? catalogue, int sessionIndex = 0}) {
     final source = catalogue ?? kBuiltinExercises;
     final allowed = _allowedEquipment(profile.equipment);
-    return source.where((e) => allowed.contains(e.equipment)).toList();
+    final focus = _focus(profile.goal, sessionIndex);
+    return source.where((e) => allowed.contains(e.equipment) &&
+      (focus.isEmpty || focus.contains(e.primaryMuscle) || e.secondaryMuscles.any(focus.contains))).toList();
   }
   static Set<Equipment> _allowedEquipment(List<String> labels) {
     final result = <Equipment>{};

@@ -167,7 +167,8 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
   Future<void> _addExercise(int sessionIndex) async {
     if (_saving) return;
     final options = WorkoutPlanGenerator.availableExercises(
-      _profile, catalogue: <Exercise>[...kBuiltinExercises, ..._customExercises],
+      _profile, sessionIndex: sessionIndex,
+      catalogue: <Exercise>[...kBuiltinExercises, ..._customExercises],
     );
     if (options.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -222,7 +223,8 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
     if (_saving) return;
     final session = _plan!.sessions[sessionIndex];
     final options = WorkoutPlanGenerator.availableExercises(
-      _profile, catalogue: <Exercise>[...kBuiltinExercises, ..._customExercises],
+      _profile, sessionIndex: sessionIndex,
+      catalogue: <Exercise>[...kBuiltinExercises, ..._customExercises],
     );
     if (options.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
