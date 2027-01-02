@@ -62,7 +62,9 @@ class ExerciseProgressionInsight {
         bestWeightKg: bestWeight,
         bestReps: bestReps,
         volumeKg: sets.fold<double>(0, (sum, s) => sum + s.weightKg * s.reps),
-        averageRpe: rpes.isEmpty ? null : rpes.reduce((a, b) => a + b) / rpes.length,
+        averageRpe: rpes.length != sets.length || rpes.any((rpe) => rpe < 1 || rpe > 10)
+            ? null
+            : rpes.reduce((a, b) => a + b) / rpes.length,
       ));
     }
     final relevant = ordered.where((w) => w.exercises.any((e) => e.key == key));
