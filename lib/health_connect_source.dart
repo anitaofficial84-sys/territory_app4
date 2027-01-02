@@ -3,9 +3,10 @@ import 'package:health/health.dart';
 
 import 'health_sync.dart';
 import 'pro_engine/resting_hr.dart';
+import 'vitals.dart';
 
 /// Android Health Connect implementation of [HealthDataSource].
-class HealthConnectSource implements HealthDataSource, RestingHeartRateSource {
+class HealthConnectSource implements HealthDataSource, RestingHeartRateSource, VitalsSource {
   final Health _health = Health();
   bool _configured = false;
 
@@ -22,6 +23,24 @@ class HealthConnectSource implements HealthDataSource, RestingHeartRateSource {
     HealthDataType.RESTING_HEART_RATE,
   ];
   static const List<HealthDataAccess> _hrAccess = <HealthDataAccess>[
+    HealthDataAccess.READ,
+  ];
+
+  static const List<HealthDataType> _spo2Types = <HealthDataType>[
+    HealthDataType.BLOOD_OXYGEN,
+  ];
+  static const List<HealthDataType> _bpTypes = <HealthDataType>[
+    HealthDataType.BLOOD_PRESSURE_SYSTOLIC,
+    HealthDataType.BLOOD_PRESSURE_DIASTOLIC,
+  ];
+  static const List<HealthDataType> _vitalsTypes = <HealthDataType>[
+    HealthDataType.BLOOD_OXYGEN,
+    HealthDataType.BLOOD_PRESSURE_SYSTOLIC,
+    HealthDataType.BLOOD_PRESSURE_DIASTOLIC,
+  ];
+  static const List<HealthDataAccess> _vitalsAccess = <HealthDataAccess>[
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
     HealthDataAccess.READ,
   ];
 
@@ -97,6 +116,68 @@ class HealthConnectSource implements HealthDataSource, RestingHeartRateSource {
     return [
       for (final e in byDay.entries) RestingHrSample(date: e.key, bpm: e.value),
     ];
+  }
+
+  Future<bool> _hasRead(List<HealthDataType> types) async {
+    await _ensureConfigured();
+    final granted = await _health.hasPermissions(
+      types,
+      permissions: List<HealthDataAccess>.filled(types.length, HealthDataAccess.READ),
+    );
+    return granted == true;
+  }
+
+  @override
+  Future<bool> hasSpO2Permission() => _hasRead(_spo2Types);
+
+  @override
+  Future<bool> hasBloodPressurePermission() => _hasRead(_bpTypes);
+
+  @override
+  Future<bool> requestVitalsPermission() async {
+    await _ensureConfigured();
+    return _health.requestAuthorization(_vitalsTypes, permissions: _vitalsAccess);
+  }
+
+  @override
+  Future<List<SpO2Reading>> fetchSpO2(DateTime start, DateTime end) async {
+    await _ensureConfigured();
+    final points = await _health.getHealthDataFromTypes(
+      types: _spo2Types,
+      startTime: start,
+      endTime: end,
+    );
+    final out = <SpO2Reading>[];
+    for (final p in points) {
+      final v = p.value;
+      if (v is NumericHealthValue) {
+        out.add(SpO2Reading(time: p.dateFrom, percent: v.numericValue.toDouble()));
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<List<BloodPressureReading>> fetchBloodPressure(DateTime start, DateTime end) async {
+    await _ensureConfigured();
+    final points = await _health.getHealthDataFromTypes(
+      types: _bpTypes,
+      startTime: start,
+      endTime: end,
+    );
+    final systolic = <(DateTime, double)>[];
+    final diastolic = <(DateTime, double)>[];
+    for (final p in points) {
+      final v = p.value;
+      if (v is! NumericHealthValue) continue;
+      final value = v.numericValue.toDouble();
+      if (p.type == HealthDataType.BLOOD_PRESSURE_SYSTOLIC) {
+        systolic.add((p.dateFrom, value));
+      } else if (p.type == HealthDataType.BLOOD_PRESSURE_DIASTOLIC) {
+        diastolic.add((p.dateFrom, value));
+      }
+    }
+    return VitalsRules.pairBloodPressure(systolic, diastolic);
   }
 
   @override
