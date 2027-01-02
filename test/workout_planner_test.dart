@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:territory_app/exercise.dart';
 import 'package:territory_app/training_profile.dart';
 import 'package:territory_app/workout_planner.dart';
 
@@ -10,6 +11,21 @@ void main() {
       expect(plan.sessions.map((s) => s.weekday).toList(), [1, 4, 6]);
       expect(plan.sessions.every((s) => s.exercises.isNotEmpty), isTrue);
     });
+    test('includes supplied custom exercises in generated sessions', () {
+      final custom = Exercise.custom(
+        id: 'custom_9001_user_press',
+        name: 'My Custom Press',
+        primaryMuscle: MuscleGroup.chest,
+        equipment: Equipment.bodyweight,
+      );
+      final plan = WorkoutPlanGenerator.generate(
+        const TrainingProfile(trainingDays: [1], equipment: ['Bodyweight']),
+        catalogue: [custom],
+      );
+      expect(plan.sessions.single.exercises.single.exerciseId, custom.id);
+      expect(plan.sessions.single.exercises.single.name, custom.name);
+    });
+
     test('strength plan rotates focus labels', () {
       final plan = WorkoutPlanGenerator.generate(const TrainingProfile(goal: TrainingGoal.strength, trainingDays: [1, 3, 5], equipment: ['Bodyweight', 'Dumbbells']));
       final titles = plan.sessions.map((s) => s.title).join('|');
