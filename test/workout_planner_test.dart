@@ -29,6 +29,23 @@ void main() {
       await WorkoutPlanStore.save(plan);
       expect((await WorkoutPlanStore.load())?.sessions.length, plan.sessions.length);
     });
+    test('history snapshots the previous plan and restore saves the current plan', () async {
+      final first = WorkoutPlanGenerator.generate(const TrainingProfile(goal: TrainingGoal.generalFitness));
+      final second = WorkoutPlanGenerator.generate(const TrainingProfile(goal: TrainingGoal.strength));
+      await WorkoutPlanStore.save(first);
+      await WorkoutPlanStore.save(second);
+
+      final historyAfterUpdate = await WorkoutPlanStore.loadHistory();
+      expect(historyAfterUpdate, hasLength(1));
+      expect(historyAfterUpdate.single.sessions.first.title, first.sessions.first.title);
+      expect((await WorkoutPlanStore.load())?.sessions.first.title, second.sessions.first.title);
+
+      await WorkoutPlanStore.restore(first);
+      expect((await WorkoutPlanStore.load())?.sessions.first.title, first.sessions.first.title);
+      final historyAfterRestore = await WorkoutPlanStore.loadHistory();
+      expect(historyAfterRestore, hasLength(2));
+      expect(historyAfterRestore.first.sessions.first.title, second.sessions.first.title);
+    });
     test('ignores corrupt stored plan', () async {
       SharedPreferences.setMockInitialValues({WorkoutPlanStore.storageKey: '{bad json'});
       expect(await WorkoutPlanStore.load(), isNull);
