@@ -56,17 +56,17 @@ void main() {
 
   test('partial effort ratings do not produce a progression suggestion', () {
     final insight = ExerciseProgressionInsight.analyze('Bench Press', [
-      Workout(id: 'a', started: DateTime.utc(2027, 1, 1), exercises: [
+      workout('a', 1),
+      workout('b', 2),
+      Workout(id: 'c', started: DateTime.utc(2027, 1, 3), exercises: [
         const ExerciseEntry(name: 'Bench Press', sets: [
           StrengthSet(weightKg: 40, reps: 8, rpe: 7),
           StrengthSet(weightKg: 40, reps: 7),
         ]),
       ]),
-      workout('b', 2),
-      workout('c', 3),
     ]);
     expect(insight.adviceKind, ProgressionAdviceKind.keepSteady);
-    expect(insight.history.first.averageRpe, isNull);
+    expect(insight.history.last.averageRpe, isNull);
   });
 
   test('warmup-only exercise entries are not treated as performance sessions', () {
