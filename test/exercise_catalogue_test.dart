@@ -108,8 +108,28 @@ void main() {
       expect(invalidIds, isEmpty, reason: 'Invalid prefixes: $invalidIds');
     });
 
-    test('catalogue size is in the accepted range', () {
-      expect(kBuiltinExercises.length, inInclusiveRange(125, 140));
+    test('catalogue contains exactly 140 built-in exercises', () {
+      expect(kBuiltinExercises, hasLength(140));
+    });
+
+    test('every primary muscle group is represented', () {
+      for (final muscle in MuscleGroup.values) {
+        expect(
+          kBuiltinExercises.any((exercise) => exercise.primaryMuscle == muscle),
+          isTrue,
+          reason: 'No built-in exercise has primary muscle $muscle',
+        );
+      }
+    });
+
+    test('every equipment category is represented', () {
+      for (final equipment in Equipment.values) {
+        expect(
+          kBuiltinExercises.any((exercise) => exercise.equipment == equipment),
+          isTrue,
+          reason: 'No built-in exercise uses equipment $equipment',
+        );
+      }
     });
 
     test('catalogue version is 1', () {
