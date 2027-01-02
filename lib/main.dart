@@ -31,6 +31,7 @@ import 'cloud_sync.dart';
 import 'background_guard.dart';
 import 'recording_draft.dart';
 import 'legacy_game_preferences.dart';
+import 'training_profile_screen.dart';
 
 const _cellsKey='territory_hex_cells', _activitiesKey='territory_activities_v2', _coinsKey='territory_coins', _xpKey='territory_king_xp', _carryKey='territory_coin_carry_m';
 Future<void> main() async {
@@ -1409,6 +1410,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Log sets, reps and weight',
                   () => Navigator.of(c).push(MaterialPageRoute(
                       builder: (_) => const StrengthScreen()))),
+              const SizedBox(height: 10),
+              _menu(
+                  Icons.tune_rounded,
+                  Soft.sky,
+                  'Personal training profile',
+                  'Goals, experience, schedule and equipment',
+                  () => Navigator.of(c).push(MaterialPageRoute(
+                      builder: (_) => const TrainingProfileScreen()))),
               const SizedBox(height: 10),
               _menu(
                   Icons.accessibility_new_rounded,
