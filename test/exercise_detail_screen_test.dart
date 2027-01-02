@@ -56,6 +56,9 @@ void main() {
 
     expect(find.text('Exercise details'), findsOneWidget);
     expect(find.text('Barbell Bench Press'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('Start'), findsOneWidget);
   });
 }
