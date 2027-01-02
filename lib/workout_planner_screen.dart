@@ -10,6 +10,7 @@ import 'training_profile.dart';
 import 'training_profile_screen.dart';
 import 'ui_kit.dart';
 import 'workout_planner.dart';
+import 'exercise_progress_screen.dart';
 
 class WorkoutPlannerScreen extends StatefulWidget {
   const WorkoutPlannerScreen({super.key});
@@ -58,6 +59,48 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
       _customExercises = custom;
       _loading = false;
     });
+  }
+
+  Future<bool> _applyRepsProgression(String exerciseName) async {
+    if (_saving || _plan == null) return false;
+    final key = exerciseName.trim().toLowerCase();
+    var found = false;
+    final sessions = <PlannedSession>[];
+    for (final session in _plan!.sessions) {
+      final exercises = <PlannedExercise>[];
+      for (final exercise in session.exercises) {
+        if (!found && exercise.name.trim().toLowerCase() == key && exercise.reps < 30) {
+          exercises.add(PlannedExercise(
+            exerciseId: exercise.exerciseId,
+            name: exercise.name,
+            sets: exercise.sets,
+            reps: exercise.reps + 1,
+            restSeconds: exercise.restSeconds,
+          ));
+          found = true;
+        } else {
+          exercises.add(exercise);
+        }
+      }
+      sessions.add(PlannedSession(weekday: session.weekday, title: session.title, exercises: exercises));
+    }
+    if (!found) return false;
+    setState(() => _saving = true);
+    try {
+      final updated = WorkoutPlan(createdAt: DateTime.now(), sessions: sessions);
+      await WorkoutPlanStore.save(updated);
+      final history = await WorkoutPlanStore.loadHistory();
+      if (!mounted) return false;
+      setState(() {
+        _plan = updated;
+        _history = history;
+      });
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _savePlan(WorkoutPlan plan, {String message = 'Plan saved on this device.'}) async {
@@ -349,6 +392,13 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
       appBar: AppBar(
         title: const Text('Workout planner'),
         actions: [
+          IconButton(
+            tooltip: 'Exercise progress',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ExerciseProgressScreen(onApplyRepsProgression: _applyRepsProgression)),
+            ),
+            icon: const Icon(Icons.insights_outlined),
+          ),
           IconButton(
             tooltip: 'Plan history',
             onPressed: _saving ? null : _showHistory,
