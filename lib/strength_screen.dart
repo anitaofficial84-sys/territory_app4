@@ -85,7 +85,12 @@ class _StrengthScreenState extends State<StrengthScreen> {
   }
 
   Future<void> _startPlayer() async {
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? 'local';
+    String userId;
+    try {
+      userId = FirebaseAuth.instance.currentUser?.uid ?? 'local';
+    } catch (_) {
+      userId = 'local';
+    }
     List<Exercise> customExercises;
     try {
       customExercises = await CustomExerciseStore(userId: userId).load();

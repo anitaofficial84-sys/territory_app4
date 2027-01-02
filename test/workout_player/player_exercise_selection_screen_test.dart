@@ -364,6 +364,8 @@ void main() {
     testWidgets('custom exercises appear and participate in search',
         (tester) async {
       await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
       expect(find.text('User Band Row'), findsOneWidget);
       await tester.enterText(_searchField(), 'band row');
       await tester.pumpAndSettle();
@@ -374,8 +376,11 @@ void main() {
     testWidgets('custom exercises participate in muscle and equipment filters',
         (tester) async {
       await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, 'Back'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Band'));
       await tester.tap(find.widgetWithText(ChoiceChip, 'Band'));
       await tester.pumpAndSettle();
       expect(find.text('User Band Row'), findsOneWidget);
@@ -385,6 +390,8 @@ void main() {
     testWidgets('selected custom exercise starts with its stable ID',
         (tester) async {
       await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ListTile, 'User Band Row'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start (1)'));
