@@ -61,6 +61,7 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
   }
 
   Future<void> _savePlan(WorkoutPlan plan, {String message = 'Plan saved on this device.'}) async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       await WorkoutPlanStore.save(plan);
@@ -82,6 +83,7 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
   }
 
   Future<void> _generate() async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       final profile = await TrainingProfileStore.load();
@@ -111,6 +113,7 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
   }
 
   Future<void> _editExercise(int sessionIndex, int exerciseIndex) async {
+    if (_saving) return;
     final session = _plan!.sessions[sessionIndex];
     final current = session.exercises[exerciseIndex];
     final sets = TextEditingController(text: current.sets.toString());
@@ -162,7 +165,16 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
   }
 
   Future<void> _addExercise(int sessionIndex) async {
-    final options = <Exercise>[...kBuiltinExercises, ..._customExercises];
+    if (_saving) return;
+    final options = WorkoutPlanGenerator.availableExercises(
+      _profile, catalogue: <Exercise>[...kBuiltinExercises, ..._customExercises],
+    );
+    if (options.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No exercises match your selected equipment. Update your training profile first.'),
+      ));
+      return;
+    }
     final selected = await showDialog<Exercise>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -193,6 +205,12 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
       );
       return;
     }
+    if (session.exercises.length >= WorkoutPlanGenerator.maxExercisesPerSession) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('A session can contain up to 6 exercises.'),
+      ));
+      return;
+    }
     final exercises = List<PlannedExercise>.from(session.exercises)
       ..add(PlannedExercise(exerciseId: selected.id, name: selected.name));
     await _replaceSession(sessionIndex, PlannedSession(
@@ -201,8 +219,17 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
   }
 
   Future<void> _replaceExercise(int sessionIndex, int exerciseIndex) async {
+    if (_saving) return;
     final session = _plan!.sessions[sessionIndex];
-    final options = <Exercise>[...kBuiltinExercises, ..._customExercises];
+    final options = WorkoutPlanGenerator.availableExercises(
+      _profile, catalogue: <Exercise>[...kBuiltinExercises, ..._customExercises],
+    );
+    if (options.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No exercises match your selected equipment. Update your training profile first.'),
+      ));
+      return;
+    }
     final selected = await showDialog<Exercise>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -227,6 +254,13 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
     );
     if (selected == null || !mounted) return;
     final old = session.exercises[exerciseIndex];
+    if (session.exercises.asMap().entries.any((entry) =>
+        entry.key != exerciseIndex && entry.value.exerciseId == selected.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('This exercise is already in the session.'),
+      ));
+      return;
+    }
     final exercises = List<PlannedExercise>.from(session.exercises);
     exercises[exerciseIndex] = PlannedExercise(
       exerciseId: selected.id,
@@ -241,6 +275,7 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
   }
 
   Future<void> _removeExercise(int sessionIndex, int exerciseIndex) async {
+    if (_saving) return;
     final session = _plan!.sessions[sessionIndex];
     final exercises = List<PlannedExercise>.from(session.exercises)..removeAt(exerciseIndex);
     await _replaceSession(sessionIndex, PlannedSession(
@@ -314,7 +349,7 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
         actions: [
           IconButton(
             tooltip: 'Plan history',
-            onPressed: _showHistory,
+            onPressed: _saving ? null : _showHistory,
             icon: const Icon(Icons.history),
           ),
         ],
@@ -356,8 +391,13 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
               child: Text('Generate a plan to see your training days and exercise suggestions.'))
           else if (_plan!.sessions.isEmpty)
             const Padding(padding: EdgeInsets.all(20),
-              child: Text('Choose at least one training day in your profile, then regenerate your plan.'))
-          else
+              child: Text('No matching sessions are available. Choose training days and equipment that match your exercise library, then regenerate.'))
+          else if (_plan!.sessions.length < _profile.trainingDays.length)
+            const Padding(padding: EdgeInsets.all(12), child: Text(
+              'Some preferred days have no matching exercises for the selected equipment and goal. Update your profile or equipment, then regenerate.',
+              style: TextStyle(color: Soft.muted),
+            )),
+          if (_plan != null && _plan!.sessions.isNotEmpty)
             for (var sessionIndex = 0; sessionIndex < _plan!.sessions.length; sessionIndex++)
               _sessionCard(_plan!.sessions[sessionIndex], sessionIndex),
           const SizedBox(height: 8),
@@ -391,6 +431,7 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
                     Text('${session.exercises[exerciseIndex].sets} × ${session.exercises[exerciseIndex].reps}',
                       style: const TextStyle(color: Soft.muted)),
                     PopupMenuButton<String>(
+                      enabled: !_saving,
                       onSelected: (action) {
                         if (action == 'edit') _editExercise(sessionIndex, exerciseIndex);
                         if (action == 'replace') _replaceExercise(sessionIndex, exerciseIndex);

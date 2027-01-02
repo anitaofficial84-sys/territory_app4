@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:territory_app/exercise.dart';
@@ -26,6 +28,26 @@ void main() {
       expect(plan.sessions.single.exercises.single.name, custom.name);
     });
 
+    test('does not use exercises outside selected equipment', () {
+      final bodyweight = Exercise.custom(id: 'bw_only', name: 'Bodyweight only', primaryMuscle: MuscleGroup.chest, equipment: Equipment.bodyweight);
+      final dumbbell = Exercise.custom(id: 'db_only', name: 'Dumbbell only', primaryMuscle: MuscleGroup.chest, equipment: Equipment.dumbbell);
+      final plan = WorkoutPlanGenerator.generate(const TrainingProfile(trainingDays: [1], equipment: ['Bodyweight']), catalogue: [bodyweight, dumbbell]);
+      expect(plan.sessions.single.exercises.map((e) => e.exerciseId), ['bw_only']);
+    });
+    test('returns no sessions when equipment or goal has no matching exercise', () {
+      final dumbbell = Exercise.custom(id: 'db_only', name: 'Dumbbell only', primaryMuscle: MuscleGroup.chest, equipment: Equipment.dumbbell);
+      final noEquipment = WorkoutPlanGenerator.generate(const TrainingProfile(trainingDays: [1], equipment: []), catalogue: [dumbbell]);
+      final noGoalMatch = WorkoutPlanGenerator.generate(const TrainingProfile(goal: TrainingGoal.strength, trainingDays: [1], equipment: ['Dumbbells']), catalogue: [Exercise.custom(id: 'pull', name: 'Pull movement', primaryMuscle: MuscleGroup.back, equipment: Equipment.dumbbell)]);
+      expect(noEquipment.sessions, isEmpty);
+      expect(noGoalMatch.sessions, isEmpty);
+    });
+    test('session exercise count follows available session duration', () {
+      final shortPlan = WorkoutPlanGenerator.generate(const TrainingProfile(trainingDays: [1], sessionMinutes: 10));
+      final longPlan = WorkoutPlanGenerator.generate(const TrainingProfile(trainingDays: [1], sessionMinutes: 60));
+      expect(shortPlan.sessions.single.exercises, hasLength(1));
+      expect(longPlan.sessions.single.exercises.length, greaterThan(shortPlan.sessions.single.exercises.length));
+      expect(longPlan.sessions.single.exercises.length, lessThanOrEqualTo(6));
+    });
     test('strength plan rotates focus labels', () {
       final plan = WorkoutPlanGenerator.generate(const TrainingProfile(goal: TrainingGoal.strength, trainingDays: [1, 3, 5], equipment: ['Bodyweight', 'Dumbbells']));
       final titles = plan.sessions.map((s) => s.title).join('|');
@@ -61,6 +83,11 @@ void main() {
       final historyAfterRestore = await WorkoutPlanStore.loadHistory();
       expect(historyAfterRestore, hasLength(2));
       expect(historyAfterRestore.first.sessions.first.title, second.sessions.first.title);
+    });
+    test('keeps valid history entries when one snapshot is corrupt', () async {
+      final valid = WorkoutPlanGenerator.generate(const TrainingProfile()).toJson();
+      SharedPreferences.setMockInitialValues({WorkoutPlanStore.historyKey: jsonEncode([valid, {'version': 999}, 'bad'])});
+      expect(await WorkoutPlanStore.loadHistory(), hasLength(1));
     });
     test('ignores corrupt stored plan', () async {
       SharedPreferences.setMockInitialValues({WorkoutPlanStore.storageKey: '{bad json'});

@@ -28,7 +28,9 @@ class PlannedSession {
   factory PlannedSession.fromJson(Map<String, dynamic> j) {
     final day = (j['weekday'] as num?)?.toInt() ?? 1;
     if (day < 1 || day > 7 || j['title'] is! String || j['exercises'] is! List) throw const FormatException('Invalid planned session');
-    return PlannedSession(weekday: day, title: j['title'] as String, exercises: (j['exercises'] as List).whereType<Map>().map((e) => PlannedExercise.fromJson(Map<String, dynamic>.from(e))).toList());
+    final rawExercises = j['exercises'] as List;
+    if (rawExercises.any((e) => e is! Map)) throw const FormatException('Invalid planned exercises');
+    return PlannedSession(weekday: day, title: j['title'] as String, exercises: rawExercises.map((e) => PlannedExercise.fromJson(Map<String, dynamic>.from(e as Map))).toList());
   }
 }
 
@@ -39,24 +41,26 @@ class WorkoutPlan {
   Map<String, Object?> toJson() => {'version': 1, 'createdAt': createdAt.toUtc().toIso8601String(), 'sessions': sessions.map((s) => s.toJson()).toList()};
   factory WorkoutPlan.fromJson(Map<String, dynamic> j) {
     if (j['version'] != 1 || j['sessions'] is! List || j['createdAt'] is! String) throw const FormatException('Unsupported workout plan');
-    return WorkoutPlan(createdAt: DateTime.parse(j['createdAt'] as String), sessions: (j['sessions'] as List).whereType<Map>().map((e) => PlannedSession.fromJson(Map<String, dynamic>.from(e))).toList());
+    final rawSessions = j['sessions'] as List;
+    if (rawSessions.any((e) => e is! Map)) throw const FormatException('Invalid planned sessions');
+    return WorkoutPlan(createdAt: DateTime.parse(j['createdAt'] as String), sessions: rawSessions.map((e) => PlannedSession.fromJson(Map<String, dynamic>.from(e as Map))).toList());
   }
 }
 
 class WorkoutPlanGenerator {
+  static const maxExercisesPerSession = 6;
   static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   static WorkoutPlan generate(TrainingProfile profile, {DateTime? now, List<Exercise>? catalogue}) {
     final source = catalogue ?? kBuiltinExercises;
     final allowed = _allowedEquipment(profile.equipment);
-    final matching = source.where((e) => allowed.contains(e.equipment)).toList();
-    final pool = matching.isEmpty ? source : matching;
+    final pool = source.where((e) => allowed.contains(e.equipment)).toList();
     final days = profile.trainingDays.toSet().where((d) => d >= 1 && d <= 7).toList()..sort();
-    final count = (profile.sessionMinutes ~/ 12).clamp(3, 6);
+    final count = ((profile.sessionMinutes - 10) ~/ 8 + 1).clamp(1, maxExercisesPerSession);
     final sessions = <PlannedSession>[];
     for (var i = 0; i < days.length; i++) {
       final focus = _focus(profile.goal, i);
       final filtered = pool.where((e) => focus.isEmpty || focus.contains(e.primaryMuscle) || e.secondaryMuscles.any(focus.contains)).toList();
-      final candidates = filtered.isEmpty ? pool : filtered;
+      final candidates = filtered;
       final chosen = <Exercise>[];
       final ids = <String>{};
       for (final e in candidates) { if (ids.add(e.id)) chosen.add(e); if (chosen.length == count) break; }
@@ -66,6 +70,11 @@ class WorkoutPlanGenerator {
       sessions.add(PlannedSession(weekday: days[i], title: '${_days[days[i] - 1]} • ${_label(profile.goal, i)}', exercises: chosen.map((e) => PlannedExercise(exerciseId: e.id, name: e.name, sets: sets, reps: reps)).toList()));
     }
     return WorkoutPlan(createdAt: now ?? DateTime.now(), sessions: sessions);
+  }
+  static List<Exercise> availableExercises(TrainingProfile profile, {List<Exercise>? catalogue}) {
+    final source = catalogue ?? kBuiltinExercises;
+    final allowed = _allowedEquipment(profile.equipment);
+    return source.where((e) => allowed.contains(e.equipment)).toList();
   }
   static Set<Equipment> _allowedEquipment(List<String> labels) {
     final result = <Equipment>{};
@@ -114,7 +123,12 @@ class WorkoutPlanStore {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return <WorkoutPlan>[];
-      return decoded.whereType<Map>().map((e) => WorkoutPlan.fromJson(Map<String, dynamic>.from(e))).toList();
+      final valid = <WorkoutPlan>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        try { valid.add(WorkoutPlan.fromJson(Map<String, dynamic>.from(item))); } catch (_) { /* Skip only the invalid snapshot. */ }
+      }
+      return valid;
     } catch (_) { return <WorkoutPlan>[]; }
   }
   static Future<void> save(WorkoutPlan plan) async {
