@@ -161,6 +161,45 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
     ));
   }
 
+  Future<void> _addExercise(int sessionIndex) async {
+    final options = <Exercise>[...kBuiltinExercises, ..._customExercises];
+    final selected = await showDialog<Exercise>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add exercise'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 420,
+          child: ListView.builder(
+            itemCount: options.length,
+            itemBuilder: (_, index) {
+              final item = options[index];
+              return ListTile(
+                dense: true,
+                title: Text(item.name),
+                subtitle: Text(item.isCustom ? 'Custom exercise' : item.equipment.name),
+                onTap: () => Navigator.pop(dialogContext, item),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    final session = _plan!.sessions[sessionIndex];
+    if (session.exercises.any((item) => item.exerciseId == selected.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This exercise is already in the session.')),
+      );
+      return;
+    }
+    final exercises = List<PlannedExercise>.from(session.exercises)
+      ..add(PlannedExercise(exerciseId: selected.id, name: selected.name));
+    await _replaceSession(sessionIndex, PlannedSession(
+      weekday: session.weekday, title: session.title, exercises: exercises,
+    ));
+  }
+
   Future<void> _replaceExercise(int sessionIndex, int exerciseIndex) async {
     final session = _plan!.sessions[sessionIndex];
     final options = <Exercise>[...kBuiltinExercises, ..._customExercises];
@@ -367,6 +406,14 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
                 ),
               ),
             const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _saving ? null : () => _addExercise(sessionIndex),
+                icon: const Icon(Icons.add),
+                label: const Text('Add exercise'),
+              ),
+            ),
             OutlinedButton.icon(
               onPressed: session.exercises.isEmpty ? null : () => Navigator.of(context).push(
                 MaterialPageRoute(
