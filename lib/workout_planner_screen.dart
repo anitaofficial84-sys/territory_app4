@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'workout_player/player_exercise_selection_screen.dart';
-import 'strength_models.dart';
+import 'workout_player/session_state.dart';
 import 'training_profile.dart';
 import 'training_profile_screen.dart';
 import 'ui_kit.dart';
