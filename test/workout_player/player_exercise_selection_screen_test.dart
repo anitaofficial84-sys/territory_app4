@@ -403,5 +403,16 @@ void main() {
       expect(_captured!.session.exercises.single.displayName, 'User Band Row');
       _captured!.dispose();
     });
+
+    testWidgets('secondary muscle assignments match the muscle filter',
+        (tester) async {
+      await _launch(tester, customExercises: <Exercise>[custom]);
+      await tester.enterText(_searchField(), 'User Band Row');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Biceps'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Biceps'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
+    });
   });
 }

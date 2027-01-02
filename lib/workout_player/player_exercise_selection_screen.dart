@@ -78,7 +78,9 @@ class _PlayerExerciseSelectionScreenState
       ...widget.customExercises,
     ];
     if (_muscleFilter != null) {
-      source = source.where((e) => e.primaryMuscle == _muscleFilter);
+      source = source.where((e) =>
+          e.primaryMuscle == _muscleFilter ||
+          e.secondaryMuscles.contains(_muscleFilter));
     }
     if (_equipmentFilter != null) {
       source = source.where((e) => e.equipment == _equipmentFilter);
