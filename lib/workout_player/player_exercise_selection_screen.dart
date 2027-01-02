@@ -49,10 +49,14 @@ class PlayerExerciseSelectionScreen extends StatefulWidget {
   const PlayerExerciseSelectionScreen({
     super.key,
     this.customExercises = const <Exercise>[],
+    this.initialExercises = const <SessionExercise>[],
   });
 
   /// Custom exercises loaded from the current user's device-local store.
   final List<Exercise> customExercises;
+
+  /// Optional planned session seed. Manual selection remains unchanged.
+  final List<SessionExercise> initialExercises;
 
   @override
   State<PlayerExerciseSelectionScreen> createState() =>
@@ -65,6 +69,21 @@ class _PlayerExerciseSelectionScreenState
   final _selected = <String, SelectionConfig>{};
   MuscleGroup? _muscleFilter;
   Equipment? _equipmentFilter;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final item in widget.initialExercises) {
+      _selected[item.exerciseId] = SelectionConfig(
+        exerciseId: item.exerciseId,
+        displayName: item.displayName,
+        reps: item.targetReps,
+        sets: item.plannedSets,
+        restBetweenSets: item.restBetweenSets,
+        restBetweenExercises: item.restBetweenExercises,
+      );
+    }
+  }
 
   @override
   void dispose() {

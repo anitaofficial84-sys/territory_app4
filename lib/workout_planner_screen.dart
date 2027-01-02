@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'strength_screen.dart';
+import 'workout_player/player_exercise_selection_screen.dart';
+import 'strength_models.dart';
 import 'training_profile.dart';
 import 'training_profile_screen.dart';
 import 'ui_kit.dart';
@@ -78,7 +79,22 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
                 Text('${exercise.sets} × ${exercise.reps}', style: const TextStyle(color: Soft.muted)),
               ])),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrengthScreen())), child: const Text('Open workout player')),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PlayerExerciseSelectionScreen(
+                  initialExercises: session.exercises.map((exercise) => SessionExercise(
+                    exerciseId: exercise.exerciseId,
+                    displayName: exercise.name,
+                    targetReps: exercise.reps,
+                    plannedSets: exercise.sets,
+                    restBetweenSets: Duration(seconds: exercise.restSeconds),
+                    restBetweenExercises: const Duration(seconds: 90),
+                  )).toList(),
+                ),
+              )),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Start this planned session'),
+            ),
           ]))),
         const SizedBox(height: 8),
         const Text('Suggestions are a starting template, not a medical assessment. Review exercises and choose a comfortable level before starting.', style: TextStyle(fontSize: 12, color: Soft.muted)),

@@ -113,10 +113,37 @@ class WorkoutPlanStore {
     try { final value = jsonDecode(raw); if (value is Map<String, dynamic>) return WorkoutPlan.fromJson(value); } catch (_) { /* Ignore corrupt or unsupported plans. */ }
     return null;
   }
+  static const historyKey = 'territory_workout_plan_history_v1';
+
+  static Future<List<WorkoutPlan>> loadHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(historyKey);
+    if (raw == null) return const <WorkoutPlan>[];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const <WorkoutPlan>[];
+      return decoded.whereType<Map>().map((e) => WorkoutPlan.fromJson(Map<String, dynamic>.from(e))).toList();
+    } catch (_) { return const <WorkoutPlan>[]; }
+  }
+
   static Future<void> save(WorkoutPlan plan) async {
     final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getString(storageKey);
+    if (current != null) {
+      try {
+        final decoded = jsonDecode(current);
+        if (decoded is Map<String, dynamic>) {
+          final history = await loadHistory();
+          history.insert(0, WorkoutPlan.fromJson(decoded));
+          await prefs.setString(historyKey, jsonEncode(history.take(10).map((p) => p.toJson()).toList()));
+        }
+      } catch (_) { /* Corrupt snapshots are never preserved. */ }
+    }
     await prefs.setString(storageKey, jsonEncode(plan.toJson()));
   }
+
+  static Future<void> restore(WorkoutPlan plan) => save(plan);
+
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(storageKey);
