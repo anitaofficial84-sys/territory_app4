@@ -130,3 +130,10 @@ These results verify the tested build and scenarios; they do not imply cross-dev
 
 The Workout Player exercise-selection screen uses the same versioned built-in catalogue and now supports combined search, primary-muscle and equipment filters. The equipment filter exposes all eight equipment categories and can be cleared independently without discarding selected exercises or their set/rep/rest configuration. Workout Player now loads the current user's device-local custom exercises alongside the built-in catalogue. Custom exercises participate in text search, primary-muscle filtering and equipment filtering, and their stable IDs are retained in session records.
 
+
+
+## 11. Exercise details
+
+Workout Player rows expose an Exercise details action. The detail page shows the exercise name, primary muscle, equipment, secondary muscles and aliases available in the catalogue. User-created exercises are labelled Custom.
+
+The detail page links to the existing animated form guide only when an authored guide matches the exercise ID. The current illustrated guide dataset contains three exercises; other exercises show an explicit unavailable message rather than generated or unverified technique instructions.

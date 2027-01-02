@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../exercise.dart';
 import '../exercise_labels.dart';
 import '../exercise_catalogue.dart';
+import '../exercise_detail_screen.dart';
+import '../exercise_guide.dart';
+import '../exercise_guide_screen.dart';
 import '../strength_models.dart';
 import 'session_controller.dart';
 import 'rest_notification_service.dart';
@@ -95,6 +98,14 @@ class _PlayerExerciseSelectionScreenState
       return e.aliases
           .any((a) => normalizeExerciseName(a).contains(normalized));
     }).toList();
+  }
+
+  void _openDetails(Exercise exercise) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExerciseDetailScreen(exercise: exercise),
+      ),
+    );
   }
 
   void _toggleSelection(Exercise exercise) {
@@ -261,6 +272,7 @@ class _PlayerExerciseSelectionScreenState
                   config: config,
                   isSelected: isSelected,
                   onToggle: () => _toggleSelection(exercise),
+                  onDetails: () => _openDetails(exercise),
                   onConfigChanged: () => setState(() {}),
                 );
               },
@@ -279,6 +291,7 @@ class _ExerciseRow extends StatelessWidget {
     required this.config,
     required this.isSelected,
     required this.onToggle,
+    required this.onDetails,
     required this.onConfigChanged,
   });
 
@@ -286,6 +299,7 @@ class _ExerciseRow extends StatelessWidget {
   final SelectionConfig? config;
   final bool isSelected;
   final VoidCallback onToggle;
+  final VoidCallback onDetails;
   final VoidCallback onConfigChanged;
 
   @override
@@ -298,6 +312,11 @@ class _ExerciseRow extends StatelessWidget {
             onChanged: (_) => onToggle(),
           ),
           title: Text(exercise.name),
+          trailing: IconButton(
+            tooltip: 'Exercise details',
+            icon: const Icon(Icons.info_outline),
+            onPressed: onDetails,
+          ),
           subtitle: Text(
             exercise.primaryMuscle.name + ' · ' + exercise.equipment.name,
           ),
