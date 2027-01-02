@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../exercise.dart';
 import '../exercise_labels.dart';
 import '../exercise_catalogue.dart';
+import '../exercise_detail_screen.dart';
 import '../exercise_guide.dart';
 import '../exercise_guide_screen.dart';
 import '../strength_models.dart';
