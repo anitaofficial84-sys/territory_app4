@@ -366,10 +366,10 @@ void main() {
       await _launch(tester, customExercises: <Exercise>[custom]);
       await tester.enterText(_searchField(), 'User Band Row');
       await tester.pumpAndSettle();
-      expect(find.text('User Band Row'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
       await tester.enterText(_searchField(), 'band row');
       await tester.pumpAndSettle();
-      expect(find.text('User Band Row'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
       expect(find.text('Barbell Bench Press'), findsNothing);
     });
 
@@ -383,7 +383,7 @@ void main() {
       await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Band'));
       await tester.tap(find.widgetWithText(ChoiceChip, 'Band'));
       await tester.pumpAndSettle();
-      expect(find.text('User Band Row'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'User Band Row'), findsOneWidget);
       expect(find.text('Barbell Back Squat'), findsNothing);
     });
 
