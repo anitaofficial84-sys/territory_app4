@@ -91,8 +91,16 @@ class _FakeTimer implements RestTimerStopper {
 }
 
 class _FakeWakelock implements ScreenWakelockReleaser {
+  int acquireCount = 0;
   int releaseCount = 0;
+  bool throwOnAcquire = false;
   bool throwOnRelease = false;
+
+  @override
+  Future<void> acquire() async {
+    acquireCount++;
+    if (throwOnAcquire) throw StateError('acquire failed');
+  }
 
   @override
   Future<void> release() async {
@@ -163,6 +171,16 @@ void main() {
       expect(h.controller.session.status, PlayerState.active);
       expect(h.controller.session.progressExerciseIndex, 0);
       expect(h.controller.session.progressSetIndex, 0);
+      expect(h.wakelock.acquireCount, 1);
+    });
+
+    test('wakelock acquisition failure does not block session start', () async {
+      final h = _Harness();
+      h.wakelock.throwOnAcquire = true;
+      h.controller.startSession([_ex()]);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.status, PlayerState.active);
+      expect(h.wakelock.acquireCount, 1);
     });
 
     test('startSession empty exercises → ArgumentError', () {
@@ -405,11 +423,22 @@ void main() {
   });
 
   group('G5 — Pause / resume', () {
-    test('pause from active → paused', () {
+    test('pause from active → paused and releases screen wakelock', () {
       final h = _Harness();
       h.controller.startSession([_ex()]);
       h.controller.pause();
       expect(h.controller.status, PlayerState.paused);
+      expect(h.wakelock.releaseCount, 1);
+    });
+
+    test('resume from paused reacquires screen wakelock', () {
+      final h = _Harness();
+      h.controller.startSession([_ex()]);
+      h.controller.pause();
+      h.controller.resume();
+      expect(h.controller.status, PlayerState.active);
+      expect(h.wakelock.acquireCount, 2);
+      expect(h.wakelock.releaseCount, 1);
     });
 
     test('pause from resting → paused with snapshot AND cleared deadline',

@@ -5,6 +5,7 @@ import '../exercise_catalogue.dart';
 import '../strength_models.dart';
 import 'session_controller.dart';
 import 'rest_notification_service.dart';
+import 'screen_wakelock_service.dart';
 import 'session_state.dart';
 
 class SelectionConfig {
@@ -117,6 +118,7 @@ class _PlayerExerciseSelectionScreenState
 
     final controller = WorkoutSessionController(
       notificationScheduler: RestNotificationService.instance,
+      wakelockReleaser: ScreenWakelockService.instance,
     );
     try {
       controller.startSession(exercises);

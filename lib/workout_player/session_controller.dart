@@ -19,8 +19,12 @@ abstract class RestTimerStopper {
   Future<void> stop();
 }
 
-/// Minimal contract for releasing the screen wakelock.
+/// Contract for keeping the screen awake during an active workout.
+///
+/// Implementations must be safe to call repeatedly. The controller acquires
+/// on start/resume and releases on pause or terminal cleanup.
 abstract class ScreenWakelockReleaser {
+  Future<void> acquire();
   Future<void> release();
 }
 
@@ -201,6 +205,7 @@ class WorkoutSessionController extends ChangeNotifier {
       status: PlayerState.active,
     );
 
+    unawaited(_acquireScreenWakelock());
     notifyListeners();
   }
 
@@ -359,6 +364,7 @@ class WorkoutSessionController extends ChangeNotifier {
         clearPausedRemaining: true,
       );
     }
+    unawaited(_releaseScreenWakelock());
     notifyListeners();
   }
 
@@ -373,6 +379,7 @@ class WorkoutSessionController extends ChangeNotifier {
       return;
     }
 
+    unawaited(_acquireScreenWakelock());
     if (_priorStatus == PlayerState.resting && s.pausedRemaining != null) {
       if (s.pausedRemaining == Duration.zero) {
         _session = s.copyWith(
@@ -556,10 +563,24 @@ class WorkoutSessionController extends ChangeNotifier {
 
     _session = _session?.copyWith(clearRestEndsAt: true);
 
+    await _releaseScreenWakelock();
+  }
+
+  Future<void> _acquireScreenWakelock() async {
+    try {
+      await _wakelockReleaser?.acquire();
+    } catch (e) {
+      // A platform failure must never block workout progression or saving.
+      debugPrint('workout wakelock acquire failed: $e');
+    }
+  }
+
+  Future<void> _releaseScreenWakelock() async {
     try {
       await _wakelockReleaser?.release();
     } catch (e) {
-      debugPrint('cleanup: wakelock release failed: $e');
+      // A platform failure must never block workout progression or saving.
+      debugPrint('workout wakelock release failed: $e');
     }
   }
 
