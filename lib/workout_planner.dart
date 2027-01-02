@@ -38,7 +38,7 @@ class WorkoutPlan {
   final List<PlannedSession> sessions;
   Map<String, Object?> toJson() => {'version': 1, 'createdAt': createdAt.toUtc().toIso8601String(), 'sessions': sessions.map((s) => s.toJson()).toList()};
   factory WorkoutPlan.fromJson(Map<String, dynamic> j) {
-    if (j['version'] != 1 || j['sessions'] is! List) throw const FormatException('Unsupported workout plan');
+    if (j['version'] != 1 || j['sessions'] is! List || j['createdAt'] is! String) throw const FormatException('Unsupported workout plan');
     return WorkoutPlan(createdAt: DateTime.parse(j['createdAt'] as String), sessions: (j['sessions'] as List).whereType<Map>().map((e) => PlannedSession.fromJson(Map<String, dynamic>.from(e))).toList());
   }
 }
@@ -67,7 +67,6 @@ class WorkoutPlanGenerator {
     }
     return WorkoutPlan(createdAt: now ?? DateTime.now(), sessions: sessions);
   }
-
   static Set<Equipment> _allowedEquipment(List<String> labels) {
     final result = <Equipment>{};
     for (final label in labels) {
@@ -83,17 +82,11 @@ class WorkoutPlanGenerator {
     }
     return result;
   }
-
   static Set<MuscleGroup> _focus(TrainingGoal goal, int i) => switch (goal) {
-    TrainingGoal.strength => switch (i % 3) {
-      0 => {MuscleGroup.chest, MuscleGroup.shoulders, MuscleGroup.triceps},
-      1 => {MuscleGroup.back, MuscleGroup.biceps, MuscleGroup.forearms},
-      _ => {MuscleGroup.quads, MuscleGroup.hamstrings, MuscleGroup.glutes, MuscleGroup.calves},
-    },
+    TrainingGoal.strength => switch (i % 3) { 0 => {MuscleGroup.chest, MuscleGroup.shoulders, MuscleGroup.triceps}, 1 => {MuscleGroup.back, MuscleGroup.biceps, MuscleGroup.forearms}, _ => {MuscleGroup.quads, MuscleGroup.hamstrings, MuscleGroup.glutes, MuscleGroup.calves} },
     TrainingGoal.mobility => {MuscleGroup.fullBody, MuscleGroup.core, MuscleGroup.glutes},
     _ => {MuscleGroup.fullBody, MuscleGroup.core, MuscleGroup.quads, MuscleGroup.back, MuscleGroup.chest},
   };
-
   static String _label(TrainingGoal goal, int i) => switch (goal) {
     TrainingGoal.strength => const ['Push', 'Pull', 'Lower body'][i % 3],
     TrainingGoal.endurance => 'Endurance',
@@ -106,6 +99,7 @@ class WorkoutPlanGenerator {
 class WorkoutPlanStore {
   WorkoutPlanStore._();
   static const storageKey = 'territory_workout_plan_v1';
+  static const historyKey = 'territory_workout_plan_history_v1';
   static Future<WorkoutPlan?> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(storageKey);
@@ -113,19 +107,16 @@ class WorkoutPlanStore {
     try { final value = jsonDecode(raw); if (value is Map<String, dynamic>) return WorkoutPlan.fromJson(value); } catch (_) { /* Ignore corrupt or unsupported plans. */ }
     return null;
   }
-  static const historyKey = 'territory_workout_plan_history_v1';
-
   static Future<List<WorkoutPlan>> loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(historyKey);
-    if (raw == null) return const <WorkoutPlan>[];
+    if (raw == null) return <WorkoutPlan>[];
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return const <WorkoutPlan>[];
+      if (decoded is! List) return <WorkoutPlan>[];
       return decoded.whereType<Map>().map((e) => WorkoutPlan.fromJson(Map<String, dynamic>.from(e))).toList();
-    } catch (_) { return const <WorkoutPlan>[]; }
+    } catch (_) { return <WorkoutPlan>[]; }
   }
-
   static Future<void> save(WorkoutPlan plan) async {
     final prefs = await SharedPreferences.getInstance();
     final current = prefs.getString(storageKey);
@@ -141,9 +132,7 @@ class WorkoutPlanStore {
     }
     await prefs.setString(storageKey, jsonEncode(plan.toJson()));
   }
-
   static Future<void> restore(WorkoutPlan plan) => save(plan);
-
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(storageKey);
