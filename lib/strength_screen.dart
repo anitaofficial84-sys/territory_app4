@@ -12,6 +12,7 @@ import 'unclassified_chip.dart';
 
 import 'strength_models.dart';
 import 'strength_stats.dart';
+import 'exercise_progress_screen.dart';
 import 'sync_status.dart';
 import 'units_pref.dart';
 import 'workout_store.dart';
@@ -170,24 +171,37 @@ class _StrengthScreenState extends State<StrengthScreen> {
             ),
             const SizedBox(height: 8),
             for (final k in keys.take(8))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        names[k] ?? k,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+              InkWell(
+                key: ValueKey('exercise-progress-${k}'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ExerciseProgressScreen(
+                      initialExerciseName: names[k] ?? k,
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          names[k] ?? k,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-                    Text(
-                      prs[k]!.maxWeightKg > 0
-                          ? '${formatWeight(prs[k]!.maxWeightKg, unit)} $label'
-                              '${prs[k]!.bestE1rmKg > 0 ? ' - est. 1RM ${formatWeight(prs[k]!.bestE1rmKg, unit)}' : ''}'
-                          : '${prs[k]!.maxReps} reps',
-                    ),
-                  ],
+                      Text(
+                        prs[k]!.maxWeightKg > 0
+                            ? '${formatWeight(prs[k]!.maxWeightKg, unit)} $label'
+                                '${prs[k]!.bestE1rmKg > 0 ? ' - est. 1RM ${formatWeight(prs[k]!.bestE1rmKg, unit)}' : ''}'
+                            : '${prs[k]!.maxReps} reps',
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.chevron_right, size: 18),
+                    ],
+                  ),
                 ),
               ),
           ],

@@ -10,6 +10,7 @@ import 'training_profile.dart';
 import 'training_profile_screen.dart';
 import 'ui_kit.dart';
 import 'workout_planner.dart';
+import 'exercise_progress_screen.dart';
 
 class WorkoutPlannerScreen extends StatefulWidget {
   const WorkoutPlannerScreen({super.key});
@@ -349,6 +350,13 @@ class _WorkoutPlannerScreenState extends State<WorkoutPlannerScreen> {
       appBar: AppBar(
         title: const Text('Workout planner'),
         actions: [
+          IconButton(
+            tooltip: 'Exercise progress',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ExerciseProgressScreen()),
+            ),
+            icon: const Icon(Icons.insights_outlined),
+          ),
           IconButton(
             tooltip: 'Plan history',
             onPressed: _saving ? null : _showHistory,
