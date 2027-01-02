@@ -41,7 +41,7 @@ void main() {
 
       expect(find.text('Select Exercises'), findsOneWidget);
       expect(find.byType(TextField), findsWidgets);
-      expect(find.byType(ChoiceChip), findsNWidgets(13));
+      expect(find.byType(ChoiceChip), findsNWidgets(22));
       expect(find.text('All'), findsOneWidget);
       expect(find.text('Chest'), findsOneWidget);
       expect(find.text('Back'), findsOneWidget);
@@ -200,6 +200,40 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Start (2)'), findsOneWidget);
+    });
+  });
+
+  group('SS3b — Equipment filter', () {
+    testWidgets('equipment filter shows only matching exercises',
+        (tester) async {
+      await _launch(tester);
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Dumbbell'));
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Dumbbell'));
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Dumbbell'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Dumbbell'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dumbbell Flat Bench Press'), findsOneWidget);
+      expect(find.text('Barbell Bench Press'), findsNothing);
+    });
+
+    testWidgets('equipment filter combines with muscle filter',
+        (tester) async {
+      await _launch(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Chest'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Dumbbell'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dumbbell Flat Bench Press'), findsOneWidget);
+      expect(find.text('Barbell Back Squat'), findsNothing);
+    });
+
+    testWidgets('All equipment restores equipment results', (tester) async {
+      await _launch(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Dumbbell'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All equipment'));
+      await tester.pumpAndSettle();
+      expect(find.text('Barbell Bench Press'), findsOneWidget);
     });
   });
 

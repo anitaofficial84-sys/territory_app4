@@ -125,3 +125,8 @@ Exercise Library v1.1 Scope B verification:
 Phone QA covered creation, immediate picker refresh, persistence after app restart, editing, duplicate rejection, delete confirmation, cancellation and confirmed deletion.
 
 These results verify the tested build and scenarios; they do not imply cross-device sync or Workout Player integration.
+
+## 10. Workout Player catalogue filtering
+
+The Workout Player exercise-selection screen uses the same versioned built-in catalogue and now supports combined search, primary-muscle and equipment filters. The equipment filter exposes all eight equipment categories and can be cleared independently without discarding selected exercises or their set/rep/rest configuration. Custom-exercise selection in Workout Player remains outside this increment.
+

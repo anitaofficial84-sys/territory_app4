@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../exercise.dart';
+import '../exercise_labels.dart';
 import '../exercise_catalogue.dart';
 import '../strength_models.dart';
 import 'session_controller.dart';
@@ -54,6 +55,7 @@ class _PlayerExerciseSelectionScreenState
   final _query = TextEditingController();
   final _selected = <String, SelectionConfig>{};
   MuscleGroup? _muscleFilter;
+  Equipment? _equipmentFilter;
 
   @override
   void dispose() {
@@ -68,6 +70,9 @@ class _PlayerExerciseSelectionScreenState
     Iterable<Exercise> source = kBuiltinExercises;
     if (_muscleFilter != null) {
       source = source.where((e) => e.primaryMuscle == _muscleFilter);
+    }
+    if (_equipmentFilter != null) {
+      source = source.where((e) => e.equipment == _equipmentFilter);
     }
 
     if (normalized.isEmpty) {
@@ -199,6 +204,32 @@ class _PlayerExerciseSelectionScreenState
                       selected: _muscleFilter == m,
                       onSelected: (_) => setState(() {
                         _muscleFilter = _muscleFilter == m ? null : m;
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('All equipment'),
+                  selected: _equipmentFilter == null,
+                  onSelected: (_) => setState(() => _equipmentFilter = null),
+                ),
+                for (final equipment in Equipment.values)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: ChoiceChip(
+                      label: Text(equipmentLabel(equipment)),
+                      selected: _equipmentFilter == equipment,
+                      onSelected: (_) => setState(() {
+                        _equipmentFilter = _equipmentFilter == equipment
+                            ? null
+                            : equipment;
                       }),
                     ),
                   ),
